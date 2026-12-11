@@ -12,4 +12,4 @@ templates:
     title: "{{title}}"
     prompt: "{{why}}"
     url: "{{url}}"
-    concepts: ["lang.spanish.about"]
+    concepts: ["lang.spanish.about.spanish"]

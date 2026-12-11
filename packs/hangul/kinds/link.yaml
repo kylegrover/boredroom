@@ -12,4 +12,4 @@ templates:
     title: "{{title}}"
     prompt: "{{why}}"
     url: "{{url}}"
-    concepts: ["lang.korean.about"]
+    concepts: ["lang.korean.about.hangul"]

@@ -120,11 +120,11 @@ var Scopes = map[string]string{
 
 // Token is an API token's record (never the secret).
 type Token struct {
-	ID        string
-	Actor     string
-	Scopes    []string
-	CreatedAt time.Time
-	Revoked   bool
+	ID        string    `json:"id"`
+	Actor     string    `json:"actor"`
+	Scopes    []string  `json:"scopes,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	Revoked   bool      `json:"revoked"`
 }
 
 // Has reports whether the token carries a scope (admin carries all).
@@ -284,8 +284,11 @@ func (e *Engine) Save(actor, sessionID, cardID string) error {
 
 // SavedItem is a bookmarked card.
 type SavedItem struct {
-	CardID, Title, Detail, URL string
-	At                         time.Time
+	CardID string    `json:"card_id"`
+	Title  string    `json:"title"`
+	Detail string    `json:"detail"`
+	URL    string    `json:"url"`
+	At     time.Time `json:"at"`
 }
 
 // Saved lists bookmarks, newest first.
@@ -325,25 +328,28 @@ func (e *Engine) Saved(limit int) ([]SavedItem, error) {
 
 // Subject is one top-level area in the learner summary.
 type Subject struct {
-	ID, Title           string
-	Cards, Seen, Mature int
-	Due                 int
-	Ability             float64 // 0..1, predicted success on an average card
-	Attempts            int
-	Interest            float64
-	Off                 bool
+	ID       string  `json:"id"`
+	Title    string  `json:"title"`
+	Cards    int     `json:"cards"`
+	Seen     int     `json:"seen"`
+	Mature   int     `json:"mature"`
+	Due      int     `json:"due"`
+	Ability  float64 `json:"ability"` // 0..1, predicted success on an average card
+	Attempts int     `json:"attempts"`
+	Interest float64 `json:"interest"`
+	Off      bool    `json:"off"`
 }
 
 // Summary is the learner's state at a glance.
 type Summary struct {
-	Now          time.Time
-	Limits       session.Limits
-	SessionToday int
-	AnsweredDay  int
-	CorrectDay   int
-	Streak       int // days in a row with at least one answer
-	Subjects     []Subject
-	Recent       []*session.State
+	Now          time.Time        `json:"now"`
+	Limits       session.Limits   `json:"limits"`
+	SessionToday int              `json:"session_today"`
+	AnsweredDay  int              `json:"answered_day"`
+	CorrectDay   int              `json:"correct_day"`
+	Streak       int              `json:"streak"` // days in a row with at least one answer
+	Subjects     []Subject        `json:"subjects,omitempty"`
+	Recent       []*session.State `json:"recent,omitempty"`
 }
 
 // LearnerSummary computes the summary shown on /me and over the API.
@@ -355,14 +361,14 @@ func (e *Engine) LearnerSummary() (*Summary, error) {
 		return nil, err
 	}
 	day := session.DayStart(e.DB, now)
-	e.DB.QueryRow(`SELECT count(*) FROM event WHERE verb='session_started' AND ts>=?`, day.UnixMilli()).Scan(&s.SessionToday)
-	e.DB.QueryRow(`SELECT count(*), coalesce(sum(correct),0) FROM event WHERE verb='answered' AND correct IS NOT NULL AND ts>=?`,
+	e.DB.QueryRow(`SELECT count(*) FROM event WHERE verb='session_started' AND ts>=? AND `+ledger.Live, day.UnixMilli()).Scan(&s.SessionToday)
+	e.DB.QueryRow(`SELECT count(*), coalesce(sum(correct),0) FROM event WHERE verb='answered' AND correct IS NOT NULL AND ts>=? AND `+ledger.Live,
 		day.UnixMilli()).Scan(&s.AnsweredDay, &s.CorrectDay)
 	// streak
 	for d := 0; d < 3650; d++ {
 		from := day.AddDate(0, 0, -d)
 		var n int
-		e.DB.QueryRow(`SELECT count(*) FROM event WHERE verb IN ('answered','revealed','finished') AND ts>=? AND ts<?`,
+		e.DB.QueryRow(`SELECT count(*) FROM event WHERE verb IN ('answered','revealed','finished') AND ts>=? AND ts<? AND `+ledger.Live,
 			from.UnixMilli(), from.AddDate(0, 0, 1).UnixMilli()).Scan(&n)
 		if n == 0 {
 			if d == 0 {
@@ -449,3 +455,30 @@ func (e *Engine) LearnerSummary() (*Summary, error) {
 }
 
 func expNeg(a float64) float64 { return math.Exp(-a) }
+
+// ---- events from API clients ----
+
+// appendable are the verbs an API client may write directly. Sessions,
+// catalog changes, settings and voids go through their own operations.
+var appendable = map[string]bool{
+	ledger.Answered: true, ledger.Asserted: true, ledger.Steered: true,
+	ledger.Rated: true, ledger.Saved: true,
+}
+
+// AppendEvent writes an event for an API client, as that client's actor.
+func (e *Engine) AppendEvent(actor string, ev *ledger.Event) (string, error) {
+	if !appendable[ev.Verb] && !strings.HasPrefix(ev.Verb, "x.") {
+		return "", fmt.Errorf("verb %q can't be written directly", ev.Verb)
+	}
+	ev.Actor = actor
+	ev.ID = ""
+	if ev.CardID != "" {
+		c, err := e.Cat.Card(e.DB, ev.CardID)
+		if err != nil {
+			return "", fmt.Errorf("no card %s", ev.CardID)
+		}
+		ev.NoteID = c.NoteID
+	}
+	err := e.Runner.Write(func(tx *model.Tx) error { return tx.Emit(ev) })
+	return ev.ID, err
+}

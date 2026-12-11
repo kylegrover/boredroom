@@ -8,4 +8,4 @@ templates:
   fact:
     exercise: fact
     prompt: "{{text}}"
-    concepts: ["lang.spanish.about"]
+    concepts: ["lang.spanish.about.spanish"]

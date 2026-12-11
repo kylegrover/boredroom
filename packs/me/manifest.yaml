@@ -6,4 +6,4 @@ provides: [me]
 description: >
   The kinds behind quick add: a question and answer, a fact worth seeing
   once, and a link to read. It ships no notes; everything in it is yours.
-license: "MIT"
+license: "Written for this project; same license as the repository"

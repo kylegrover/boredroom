@@ -1,0 +1,9 @@
+# Environment for the boredroom service. Values here override the unit's.
+#
+# Address to listen on. The page has no login: anyone who can reach this
+# address can use it as you. Keep it on localhost, a private network or a VPN
+# interface, or put a reverse proxy with authentication in front of it.
+BOREDROOM_ADDR=127.0.0.1:8080
+
+# Data folder (ledger, backups, exports). The unit sets this already.
+#BOREDROOM_DATA=/var/lib/boredroom

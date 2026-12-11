@@ -29,53 +29,54 @@ type Presented struct {
 
 // Content is a prompt or option: text, an image, or both.
 type Content struct {
-	Text  string
-	Image string
+	Text  string `json:"text"`
+	Image string `json:"image"`
 }
 
 // Option is one choice or order item.
 type Option struct {
-	Value string
+	Value string `json:"value"`
 	Content
 }
 
 // MapShape is one country (or other shape) drawn on a map.
 type MapShape struct {
-	Value  string
-	Title  string
-	D      string
-	Class  string
-	Dot    bool
-	CX, CY float64
-	R      float64
+	Value string  `json:"value"`
+	Title string  `json:"title"`
+	D     string  `json:"d"`
+	Class string  `json:"class"`
+	Dot   bool    `json:"dot"`
+	CX    float64 `json:"cx"`
+	CY    float64 `json:"cy"`
+	R     float64 `json:"r"`
 }
 
 // MapView is an SVG map in lon/-lat coordinates, scaled in x by ScaleX.
 type MapView struct {
-	ViewBox   string
-	ScaleX    float64
-	Shapes    []MapShape
-	Clickable bool
+	ViewBox   string     `json:"view_box"`
+	ScaleX    float64    `json:"scale_x"`
+	Shapes    []MapShape `json:"shapes,omitempty"`
+	Clickable bool       `json:"clickable"`
 }
 
 // View is everything a page needs to draw a card.
 type View struct {
-	CardID      string
-	Exercise    string
-	Title       string
-	Prompt      Content
-	Options     []Option
-	Map         *MapView
-	ClozeBefore string
-	ClozeAfter  string
-	ClozeHint   string
-	Items       []Option
-	Answer      string // reveal and fact: the back of the card
-	Extra       string
-	Hint        string
-	LinkURL     string
-	LinkTitle   string
-	Numeric     bool
+	CardID      string   `json:"card_id"`
+	Exercise    string   `json:"exercise"`
+	Title       string   `json:"title"`
+	Prompt      Content  `json:"prompt"`
+	Options     []Option `json:"options,omitempty"`
+	Map         *MapView `json:"map,omitempty"`
+	ClozeBefore string   `json:"cloze_before"`
+	ClozeAfter  string   `json:"cloze_after"`
+	ClozeHint   string   `json:"cloze_hint"`
+	Items       []Option `json:"items,omitempty"`
+	Answer      string   `json:"answer"` // reveal and fact: the back of the card
+	Extra       string   `json:"extra"`
+	Hint        string   `json:"hint"`
+	LinkURL     string   `json:"link_url"`
+	LinkTitle   string   `json:"link_title"`
+	Numeric     bool     `json:"numeric"`
 }
 
 // Response is what the learner sent back.
@@ -87,12 +88,12 @@ type Response struct {
 
 // Result is a graded response.
 type Result struct {
-	Correct  *bool
-	Grade    int    // FSRS rating 1..4; 0 means no rating
-	Expected string // the right answer, for feedback
-	Given    string
-	Note     string // e.g. "Close: watch the accents"
-	Extra    string
+	Correct  *bool  `json:"correct,omitempty"`
+	Grade    int    `json:"grade"`    // FSRS rating 1..4; 0 means no rating
+	Expected string `json:"expected"` // the right answer, for feedback
+	Given    string `json:"given"`
+	Note     string `json:"note"` // e.g. "Close: watch the accents"
+	Extra    string `json:"extra"`
 }
 
 // Loaded bundles a card with its note and kind.

@@ -23,3 +23,4 @@ config.local.yaml
 .vscode/
 *.swp
 __pycache__/
+bin/

@@ -1,0 +1,31 @@
+# An example settings file. Load it with:
+#   boredroom config import examples/seed.yaml
+# Every change is recorded in the ledger as a config_set event, so you can
+# see when each value changed and go back. Export the current settings with:
+#   boredroom config export > settings.yaml
+
+timezone: America/New_York
+
+session:
+  size: 5                    # cards per visit
+  new_per_day: 15            # most new cards in one day
+  daily_due_target: 40       # hold back new cards when reviews pile up
+  target_success: [0.70, 0.85]
+  resume_minutes: 30
+
+memory:
+  desired_retention: 0.9
+
+# How much you want each subject, 0 to 1. Prefixes cover everything under
+# them; a longer prefix wins. Subjects not listed get session.default_interest.
+interests:
+  geo.flags: 0.8
+  geo.capitals: 0.5
+  geo.map: 0.6
+  lang.korean: 0.7
+  lang.spanish: 0.9
+  lang.spanish.grammar: 0.6
+
+backup:
+  keep_daily: 14
+  hour: 4

@@ -8,4 +8,4 @@ templates:
   fact:
     exercise: fact
     prompt: "{{text}}"
-    concepts: ["lang.korean.about"]
+    concepts: ["lang.korean.about.hangul"]

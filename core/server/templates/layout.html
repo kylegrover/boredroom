@@ -1,0 +1,41 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#1d2330">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>{{.AppName}}</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/app.css?v={{.Version}}">
+<script src="/static/htmx.min.js?v={{.Version}}" defer></script>
+<script src="/static/app.js?v={{.Version}}" defer></script>
+</head>
+<body hx-headers='{"X-Requested-By": "page"}'>
+<header class="top">
+  <a class="brand" href="/">{{.AppName}}</a>
+  <nav><a href="/me"{{if eq .Page "me"}} aria-current="page"{{end}}>You</a><a href="/saved"{{if eq .Page "saved"}} aria-current="page"{{end}}>Saved</a><a href="/settings"{{if eq .Page "settings"}} aria-current="page"{{end}}>Settings</a></nav>
+</header>
+<main>
+{{if eq .Page "learn"}}{{template "stage" .Stage}}
+{{else if eq .Page "me"}}{{template "me" .}}
+{{else if eq .Page "saved"}}{{template "saved" .}}
+{{else if eq .Page "settings"}}{{template "settings" .}}
+{{else if eq .Page "setup"}}{{template "setup" .}}
+{{end}}
+</main>
+</body>
+</html>{{end}}
+
+{{define "setup"}}
+<section class="panel">
+  <h1>Nothing to show yet</h1>
+  <p>No content is installed. On the server, run:</p>
+  <pre><code>{{.AppName}} init</code></pre>
+  <p>That installs the built-in packs: world flags and capitals, the world map, Hangul and Spanish.</p>
+</section>
+{{end}}

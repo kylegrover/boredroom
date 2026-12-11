@@ -84,18 +84,18 @@ func (Model) Apply(tx *sql.Tx, ev *ledger.Event, _ *model.Env) error {
 
 // State is one session's row.
 type State struct {
-	ID          string
-	Started     int64
-	Ended       int64
-	Size        int
-	Extra       bool
-	Shown       int
-	Answered    int
-	Correct     int
-	Skipped     int
-	LastAt      int64
-	CurrentCard string
-	Reason      string
+	ID          string `json:"id"`
+	Started     int64  `json:"started"`
+	Ended       int64  `json:"ended"`
+	Size        int    `json:"size"`
+	Extra       bool   `json:"extra"`
+	Shown       int    `json:"shown"`
+	Answered    int    `json:"answered"`
+	Correct     int    `json:"correct"`
+	Skipped     int    `json:"skipped"`
+	LastAt      int64  `json:"last_at"`
+	CurrentCard string `json:"current_card"`
+	Reason      string `json:"reason"`
 }
 
 // Get loads a session.

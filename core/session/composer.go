@@ -35,7 +35,12 @@ type cand struct {
 
 // Limits reports the daily new-card metering.
 type Limits struct {
-	NewToday, NewPerDay, TomorrowDue, DueTarget, AllowedNew, DueNow int
+	NewToday    int `json:"new_today"`
+	NewPerDay   int `json:"new_per_day"`
+	TomorrowDue int `json:"tomorrow_due"`
+	DueTarget   int `json:"due_target"`
+	AllowedNew  int `json:"allowed_new"`
+	DueNow      int `json:"due_now"`
 }
 
 // DayStart returns the start of the day containing t in the configured zone.
@@ -53,7 +58,7 @@ func ComputeLimits(x ledger.Execer, now time.Time) (Limits, error) {
 	day := DayStart(x, now)
 	endTomorrow := day.AddDate(0, 0, 2).UnixMilli()
 	if err := x.QueryRow(`SELECT count(*) FROM (SELECT card_id, min(ts) AS first FROM event
-		WHERE verb='presented' AND card_id IS NOT NULL GROUP BY card_id) WHERE first >= ?`, day.UnixMilli()).Scan(&l.NewToday); err != nil {
+		WHERE verb='presented' AND card_id IS NOT NULL AND `+ledger.Live+` GROUP BY card_id) WHERE first >= ?`, day.UnixMilli()).Scan(&l.NewToday); err != nil {
 		return l, err
 	}
 	if err := x.QueryRow(`SELECT count(*) FROM d_card_memory m JOIN card c ON c.id=m.card_id
@@ -82,7 +87,7 @@ func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, erro
 	// Cards already in this session, and the subject of the last one.
 	shown := map[string]bool{}
 	lastSubject := ""
-	rows, err := x.Query(`SELECT e.card_id, coalesce((SELECT min(concept_id) FROM card_concept cc WHERE cc.card_id=e.card_id),'')
+	rows, err := x.Query(`SELECT e.card_id, coalesce((SELECT concept_id FROM card_concept cc WHERE cc.card_id=e.card_id ORDER BY cc.weight DESC, cc.concept_id LIMIT 1),'')
 		FROM event e WHERE e.session_id=? AND e.verb='presented' ORDER BY e.id`, s.ID)
 	if err != nil {
 		return nil, err
@@ -96,7 +101,7 @@ func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, erro
 	rows.Close()
 	// Cards skipped in the last two hours stay out for now.
 	recent := map[string]bool{}
-	rows, err = x.Query(`SELECT DISTINCT card_id FROM event WHERE verb='skipped' AND ts >= ? AND card_id IS NOT NULL`,
+	rows, err = x.Query(`SELECT DISTINCT card_id FROM event WHERE verb='skipped' AND ts >= ? AND card_id IS NOT NULL AND `+ledger.Live,
 		now.Add(-2*time.Hour).UnixMilli())
 	if err != nil {
 		return nil, err

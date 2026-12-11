@@ -267,6 +267,10 @@ func List(x Execer, f Filter) ([]*Event, error) {
 	return out, rows.Err()
 }
 
+// Live is a SQL condition that leaves out events a voided event cancelled.
+// Queries over the event table that count or summarize add it.
+const Live = `id NOT IN (SELECT ref_id FROM event WHERE verb = 'voided' AND ref_id IS NOT NULL)`
+
 // Replay calls fn for every event in recorded order, skipping events that a
 // later voided event cancelled (and the voided events themselves).
 func Replay(x Execer, fn func(*Event) error) error {

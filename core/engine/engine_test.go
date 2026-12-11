@@ -8,6 +8,7 @@ import (
 	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/exercise"
+	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/packs"
 )
 
@@ -203,5 +204,59 @@ func toS(v any) string {
 		return string(x)
 	default:
 		return fmtAny(x)
+	}
+}
+
+func TestNewCardsCappedPerDay(t *testing.T) {
+	e := open(t)
+	installAll(t, e)
+	if _, err := e.SetConfig("me", map[string]any{"session.new_per_day": 3.0}, false); err != nil {
+		t.Fatal(err)
+	}
+	newCards := map[string]bool{}
+	for i := 0; i < 6; i++ {
+		s, err := e.StartSession("me", false, "test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for {
+			c, err := e.Current("me", s.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c == nil {
+				break
+			}
+			if c.Pool == "new" {
+				newCards[c.View.CardID] = true
+			}
+			answerRight(t, e, c)
+		}
+	}
+	if len(newCards) == 0 || len(newCards) > 3 {
+		t.Errorf("introduced %d new cards in one day, want 1 to 3", len(newCards))
+	}
+}
+
+func TestVoidRebuildsModel(t *testing.T) {
+	e := open(t)
+	installAll(t, e)
+	s, _ := e.StartSession("me", false, "test")
+	c, err := e.Current("me", s.ID)
+	if err != nil || c == nil {
+		t.Fatal("no card", err)
+	}
+	answerRight(t, e, c)
+	before, _ := e.LearnerSummary()
+	evs, err := ledger.List(e.DB, ledger.Filter{Verb: ledger.Answered})
+	if err != nil || len(evs) == 0 {
+		t.Fatalf("no answered event: %v", err)
+	}
+	if err := e.Void("me", evs[0].ID, "test"); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := e.LearnerSummary()
+	if after.AnsweredDay != before.AnsweredDay-1 {
+		t.Errorf("answered today %d -> %d after a void", before.AnsweredDay, after.AnsweredDay)
 	}
 }

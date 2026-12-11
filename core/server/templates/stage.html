@@ -1,0 +1,118 @@
+{{define "stage"}}<div id="stage" class="stage">
+{{if .Closing}}{{template "closing" .}}
+{{else if .Feedback}}{{template "feedback" .}}
+{{else if .Card}}{{template "card" .}}
+{{end}}
+</div>{{end}}
+
+{{define "progress"}}<div class="progress" aria-label="card {{.Position}} of {{.Size}}">{{range .Dots}}<span class="dot {{.}}"></span>{{end}}</div>{{end}}
+
+{{define "tools"}}
+<div class="tools">
+  <button type="submit" name="action" value="skip" class="quiet" title="Skip (s)">Skip</button>
+  {{if .CanKnow}}<button type="submit" name="action" value="know" class="quiet" title="I already know this">I know this</button>{{end}}
+  <details class="more">
+    <summary class="quiet">More</summary>
+    <div class="menu">
+      {{if .Subject}}<p class="menu-label">{{.Subject}}</p>
+      <button type="submit" name="steer" value="more">More of this</button>
+      <button type="submit" name="steer" value="less">Less of this</button>
+      <button type="submit" name="steer" value="off">No more of this</button>{{end}}
+      <p class="menu-label">This card</p>
+      <button type="submit" name="action" value="save">Save for later</button>
+      <button type="submit" name="rate" value="too_easy">Too easy</button>
+      <button type="submit" name="rate" value="too_hard">Too hard</button>
+      <button type="submit" name="rate" value="boring">Boring, drop it</button>
+      <button type="submit" name="rate" value="bad">Wrong or broken</button>
+      <button type="submit" name="action" value="end" class="end">End this round</button>
+    </div>
+  </details>
+</div>
+{{end}}
+
+{{define "prompt"}}{{if .Image}}<img class="prompt-img" src="{{.Image}}" alt="">{{end}}{{if .Text}}<p class="prompt-text">{{.Text}}</p>{{end}}{{end}}
+
+{{define "card"}}
+{{template "progress" .}}
+{{with .Flash}}<p class="flash {{if .OK}}ok{{else}}info{{end}}" role="status">{{.Text}}</p>{{end}}
+{{$v := .Card}}
+<form class="card ex-{{$v.Exercise}}" hx-post="/s/{{.SessionID}}/answer" hx-target="#stage" hx-swap="outerHTML" autocomplete="off">
+<input type="hidden" name="card" value="{{$v.CardID}}">
+<input type="hidden" name="action" value="answer">
+{{if $v.Title}}<h1 class="title">{{$v.Title}}</h1>{{end}}
+{{if or $v.Prompt.Text $v.Prompt.Image}}<div class="prompt">{{template "prompt" $v.Prompt}}</div>{{end}}
+
+{{if eq $v.Exercise "choice"}}
+<div class="options{{if (index $v.Options 0).Image}} images{{end}}">
+{{range $i, $o := $v.Options}}<button type="submit" name="value" value="{{$o.Value}}" class="opt" data-key="{{inc $i}}">{{if $o.Image}}<img src="{{$o.Image}}" alt="option {{inc $i}}">{{else}}{{$o.Text}}{{end}}</button>
+{{end}}</div>
+
+{{else if eq $v.Exercise "map"}}
+{{with $v.Map}}<svg class="map{{if .Clickable}} clickable{{end}}" viewBox="{{.ViewBox}}" preserveAspectRatio="xMidYMid meet" role="img">
+<g transform="scale({{.ScaleX}},1)">{{range .Shapes}}<path d="{{.D}}" class="{{.Class}}"{{if .Value}} data-pick="{{.Value}}"{{end}}></path>{{end}}</g>
+{{range .Shapes}}{{if .Dot}}<circle cx="{{.CX}}" cy="{{.CY}}" r="{{.R}}" class="{{.Class}} dot"{{if .Value}} data-pick="{{.Value}}"{{end}}></circle>{{end}}{{end}}
+</svg>{{end}}
+{{if $v.Options}}<div class="options">
+{{range $i, $o := $v.Options}}<button type="submit" name="value" value="{{$o.Value}}" class="opt" data-key="{{inc $i}}">{{$o.Text}}</button>
+{{end}}</div>{{else}}<input type="hidden" name="value" value="" class="pick-value"><p class="hint">Tap the country on the map.</p>{{end}}
+
+{{else if eq $v.Exercise "typed"}}
+<div class="typed"><input name="value" class="answer-input" {{if $v.Numeric}}inputmode="decimal"{{end}} autofocus autocapitalize="off" spellcheck="false" placeholder="{{if $v.Hint}}{{$v.Hint}}{{else}}Your answer{{end}}" aria-label="Your answer"></div>
+<div class="row"><button type="submit" class="primary">Check</button><button type="submit" name="action" value="reveal" class="secondary">I don't know</button></div>
+
+{{else if eq $v.Exercise "cloze"}}
+<p class="cloze">{{$v.ClozeBefore}}<input name="value" class="gap" autofocus autocapitalize="off" spellcheck="false" placeholder="{{$v.ClozeHint}}" aria-label="the missing word" size="{{gapsize $v.ClozeHint}}">{{$v.ClozeAfter}}</p>
+<div class="row"><button type="submit" class="primary">Check</button><button type="submit" name="action" value="reveal" class="secondary">I don't know</button></div>
+
+{{else if eq $v.Exercise "reveal"}}
+<div class="back" hidden><p class="answer-text">{{$v.Answer}}</p>{{if $v.Extra}}<p class="extra">{{$v.Extra}}</p>{{end}}
+<p class="hint">How well did you know it?</p>
+<div class="grades"><button type="submit" name="self" value="1" data-key="1">Didn't know</button><button type="submit" name="self" value="2" data-key="2">Hard</button><button type="submit" name="self" value="3" data-key="3" class="primary">Knew it</button><button type="submit" name="self" value="4" data-key="4">Easy</button></div></div>
+<div class="row front"><button type="button" class="primary show-back" data-key=" ">Show answer</button></div>
+
+{{else if eq $v.Exercise "order"}}
+<ol class="placed" aria-label="your order"></ol>
+<div class="pool">{{range $v.Items}}<button type="button" class="item" data-item="{{.Value}}">{{.Text}}</button>{{end}}</div>
+<div class="row"><button type="submit" class="primary" disabled>Check</button><button type="button" class="secondary reset">Start over</button></div>
+
+{{else if eq $v.Exercise "read"}}
+<p class="read-link"><a href="{{$v.LinkURL}}" target="_blank" rel="noopener noreferrer" data-open="1">{{$v.LinkTitle}}</a></p>
+<p class="hint">Opens in a new tab. Come back when you're done.</p>
+<div class="row"><button type="submit" name="action" value="finish" class="primary">Done reading</button><button type="submit" name="action" value="save" class="secondary">Save for later</button></div>
+
+{{else if eq $v.Exercise "fact"}}
+{{if and $v.Answer (ne $v.Answer $v.Prompt.Text)}}<p class="answer-text">{{$v.Answer}}</p>{{end}}
+{{if $v.Extra}}<p class="extra">{{linkify $v.Extra}}</p>{{end}}
+<div class="row"><button type="submit" name="action" value="ack" class="primary" data-key=" ">Got it</button></div>
+{{end}}
+{{template "tools" .}}
+</form>
+{{end}}
+
+{{define "feedback"}}
+{{template "progress" .}}
+{{$f := .Feedback}}
+<form class="card feedback {{if $f.Correct}}right{{else}}wrong{{end}}" hx-post="/s/{{.SessionID}}/next" hx-target="#stage" hx-swap="outerHTML">
+<p class="verdict">{{if $f.Correct}}Right{{else if $f.Revealed}}Here's the answer{{else}}Not quite{{end}}</p>
+{{if $f.Title}}<p class="fb-title">{{$f.Title}}</p>{{end}}
+{{if $f.Image}}<img class="prompt-img small" src="{{$f.Image}}" alt="">{{end}}
+{{if $f.Expected}}<p class="expected">{{$f.Expected}}</p>{{end}}
+{{if and $f.Given (not $f.Correct)}}<p class="given">You said: {{$f.Given}}</p>{{end}}
+{{if $f.Note}}<p class="note">{{$f.Note}}</p>{{end}}
+{{if $f.Extra}}<p class="extra">{{$f.Extra}}</p>{{end}}
+<div class="row"><button type="submit" class="primary" autofocus data-key=" ">Next</button></div>
+</form>
+{{end}}
+
+{{define "closing"}}
+{{$c := .Closing}}
+<section class="card closing">
+<p class="verdict">{{$c.Headline}}</p>
+{{if $c.Answered}}<p class="stats">{{$c.Correct}} of {{$c.Answered}} right{{if $c.Streak}}, {{$c.Streak}}-day streak{{end}}.</p>{{end}}
+{{if $c.Message}}<p class="hint">{{$c.Message}}</p>{{end}}
+<div class="row">
+<button class="secondary" hx-post="/session" hx-vals='{"extra":"1"}' hx-target="#stage" hx-swap="outerHTML">One more round</button>
+<a class="button quiet" href="/me">See your progress</a>
+</div>
+</section>
+{{end}}

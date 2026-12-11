@@ -9,3 +9,4 @@
 {"id":"lang.spanish.grammar.preterite","title":"Preterite","parent_id":"lang.spanish.grammar"}
 {"id":"lang.spanish.grammar.imperfect","title":"Imperfect","parent_id":"lang.spanish.grammar"}
 {"id":"lang.spanish.grammar.perfect","title":"Present perfect","parent_id":"lang.spanish.grammar"}
+{"id":"lang.spanish.about.spanish","title":"About Spanish","parent_id":"lang.spanish.about"}

@@ -1,0 +1,93 @@
+{{define "me"}}
+{{$s := .Summary}}
+{{if .Notice}}<p class="flash ok">{{.Notice}}</p>{{end}}
+<section class="panel">
+<h1>Today</h1>
+<div class="stat-row">
+  <div class="stat"><b>{{$s.AnsweredDay}}</b><span>answered</span></div>
+  <div class="stat"><b>{{if $s.AnsweredDay}}{{pct $s.CorrectDay $s.AnsweredDay}}%{{else}}–{{end}}</b><span>right</span></div>
+  <div class="stat"><b>{{$s.Limits.DueNow}}</b><span>due now</span></div>
+  <div class="stat"><b>{{$s.Streak}}</b><span>day streak</span></div>
+</div>
+<p class="hint">New cards left today: {{$s.Limits.AllowedNew}}. Due tomorrow: {{$s.Limits.TomorrowDue}}.</p>
+</section>
+
+<section class="panel">
+<h2>What you're learning</h2>
+<p class="hint">More and less change how often a subject comes up. Off stops it; on brings it back.</p>
+<ul class="subjects">
+{{range $s.Subjects}}
+<li id="s-{{.ID}}" class="{{if .Off}}off{{end}}">
+  <div class="subj-head"><span class="subj-title">{{.Title}}</span><span class="subj-nums">{{.Seen}} of {{.Cards}} seen{{if .Due}}, {{.Due}} due{{end}}</span></div>
+  <div class="bar" title="predicted success {{pct1 .Ability}}%"><span data-pct="{{pct1 .Ability}}"></span></div>
+  <form class="steer" method="post" action="/steer">
+    <input type="hidden" name="concept" value="{{.ID}}">
+    {{if .Off}}<button name="direction" value="on">Turn on</button>
+    {{else}}<button name="direction" value="less">Less</button><button name="direction" value="more">More</button><button name="direction" value="off" class="quiet">Off</button>
+    <span class="weight">interest {{pct1 .Interest}}%</span>{{end}}
+  </form>
+  <details class="place"><summary class="quiet">Already know some of this?</summary>
+  <form method="post" action="/assert" class="row">
+    <input type="hidden" name="concept" value="{{.ID}}">
+    <button name="level" value="know">I know it well</button><button name="level" value="some">Some</button><button name="level" value="new">New to me</button>
+  </form></details>
+</li>
+{{end}}
+</ul>
+</section>
+
+<section class="panel">
+<h2>Add your own</h2>
+<form method="post" action="/add" class="quick-add">
+  <label>Kind
+    <select name="kind"><option value="qa">Question and answer</option><option value="fact">Fact to see once</option><option value="link">Link to read</option></select></label>
+  <label class="f-qa">Question <textarea name="question" rows="2"></textarea></label>
+  <label class="f-qa">Answer <textarea name="answer" rows="2"></textarea></label>
+  <label class="f-fact">Fact <textarea name="text" rows="3"></textarea></label>
+  <label class="f-link">Title <input name="title"></label>
+  <label class="f-link">Link <input name="url" type="url" placeholder="https://"></label>
+  <label class="f-link">Why read it <input name="why"></label>
+  <label>Topic <input name="topic" placeholder="notes" list="topics"></label>
+  <datalist id="topics">{{range .Topics}}<option value="{{.}}">{{end}}</datalist>
+  <button class="primary">Add</button>
+  {{if .Error}}<p class="flash bad">{{.Error}}</p>{{end}}
+</form>
+</section>
+
+{{if $s.Recent}}
+<section class="panel">
+<h2>Recent rounds</h2>
+<ul class="recent">{{range $s.Recent}}<li>{{when .Started}}: {{.Correct}} of {{.Answered}} right{{if .Skipped}}, {{.Skipped}} skipped{{end}}</li>{{end}}</ul>
+</section>
+{{end}}
+{{end}}
+
+{{define "saved"}}
+<section class="panel">
+<h1>Saved</h1>
+{{if not .Saved}}<p class="hint">Nothing saved yet. Use More, then Save for later, on any card.</p>{{end}}
+<ul class="saved">{{range .Saved}}
+<li><b>{{.Title}}</b>{{if .Detail}}: {{.Detail}}{{end}}{{if .URL}} <a href="{{.URL}}" target="_blank" rel="noopener noreferrer">open</a>{{end}} <span class="when">{{when .At.UnixMilli}}</span></li>
+{{end}}</ul>
+</section>
+{{end}}
+
+{{define "settings"}}
+<section class="panel">
+<h1>Settings</h1>
+<p class="hint">Every change is saved as an event, so it can be undone. Keys you leave out use their defaults, listed below.</p>
+<form method="post" action="/settings">
+<textarea name="yaml" rows="14" spellcheck="false" class="code">{{.ConfigYAML}}</textarea>
+<div class="row"><button class="primary">Save settings</button></div>
+{{if .Notice}}<p class="flash ok">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="flash bad">{{.Error}}</p>{{end}}
+</form>
+<h2>Defaults</h2>
+<table class="defaults"><tbody>
+{{range .Defaults}}<tr><td><code>{{.Key}}</code></td><td><code>{{.Value}}</code></td><td>{{.Help}}</td></tr>{{end}}
+</tbody></table>
+<h2>Content</h2>
+<ul class="sources">{{range .Sources}}<li><b>{{.ID}}</b> {{.Version}}: {{.Notes}} notes</li>{{end}}</ul>
+<p class="hint">Install or remove packs on the server with <code>{{.AppName}} pack</code>.</p>
+</section>
+{{end}}

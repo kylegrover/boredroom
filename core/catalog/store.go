@@ -129,8 +129,12 @@ func (c *Catalog) Apply(x ledger.Execer, sourceID, owner string, b NoteBatch, pr
 		if err := k.Validate(); err != nil {
 			return st, err
 		}
-		if strings.HasPrefix(sourceID, "pack:") && !strings.HasPrefix(k.ID, strings.TrimPrefix(sourceID, "pack:")+"/") {
-			return st, fmt.Errorf("pack %s may only define kinds named %s/...", sourceID, strings.TrimPrefix(sourceID, "pack:"))
+		if !strings.HasPrefix(k.ID, sourceKey(sourceID)+"/") {
+			return st, fmt.Errorf("source %s may only define kinds named %s/...", sourceID, sourceKey(sourceID))
+		}
+		var holder string
+		if err := x.QueryRow(`SELECT source_id FROM kind WHERE id=?`, k.ID).Scan(&holder); err == nil && holder != sourceID {
+			return st, fmt.Errorf("kind %s belongs to %s", k.ID, holder)
 		}
 		spec, _ := json.Marshal(k)
 		if _, err := x.Exec(`INSERT INTO kind(id, version, source_id, spec) VALUES (?,?,?,?)
@@ -609,8 +613,12 @@ func (c *Catalog) PrereqsOf(x ledger.Execer, conceptID string) ([]string, error)
 
 // Sources lists installed sources.
 type Source struct {
-	ID, Type, Version, Origin string
-	Notes, Cards              int
+	ID      string `json:"id"`
+	Type    string `json:"type"`
+	Version string `json:"version"`
+	Origin  string `json:"origin"`
+	Notes   int    `json:"notes"`
+	Cards   int    `json:"cards"`
 }
 
 // Sources lists the installed sources with note and card counts.

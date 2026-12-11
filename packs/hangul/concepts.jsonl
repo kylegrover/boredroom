@@ -10,3 +10,4 @@
 {"id":"lang.korean.syllables.batchim","title":"Syllables with a final consonant","parent_id":"lang.korean.syllables"}
 {"id":"lang.korean.words","title":"First words","parent_id":"lang.korean"}
 {"id":"lang.korean.about","title":"About Hangul","parent_id":"lang.korean"}
+{"id":"lang.korean.about.hangul","title":"About Hangul","parent_id":"lang.korean.about"}

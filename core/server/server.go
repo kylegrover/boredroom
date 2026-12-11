@@ -1,0 +1,703 @@
+// Package server serves the card page (htmx), the JSON API and the
+// installable app files.
+package server
+
+import (
+	"bytes"
+	"embed"
+	"errors"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"log"
+	"net/http"
+	"net/url"
+	"path"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/kylegrover/boredroom/core/app"
+	"github.com/kylegrover/boredroom/core/catalog"
+	"github.com/kylegrover/boredroom/core/config"
+	"github.com/kylegrover/boredroom/core/engine"
+	"github.com/kylegrover/boredroom/core/exercise"
+	"github.com/kylegrover/boredroom/core/session"
+)
+
+//go:embed templates/*.html
+var templateFS embed.FS
+
+//go:embed static
+var staticFS embed.FS
+
+// Server is the HTTP front of one engine.
+type Server struct {
+	E    *engine.Engine
+	Log  *log.Logger
+	tmpl *template.Template
+	mux  *http.ServeMux
+}
+
+// New builds the server.
+func New(e *engine.Engine, logger *log.Logger) (*Server, error) {
+	if logger == nil {
+		logger = log.Default()
+	}
+	s := &Server{E: e, Log: logger, mux: http.NewServeMux()}
+	t, err := template.New("").Funcs(template.FuncMap{
+		"inc":     func(i int) int { return i + 1 },
+		"pct":     func(a, b int) int { return int(float64(a)/float64(max(b, 1))*100 + 0.5) },
+		"pct1":    func(f float64) int { return int(f*100 + 0.5) },
+		"gapsize": func(h string) int { return max(8, len([]rune(h))+2) },
+		"when":    func(ms int64) string { return humanTime(e.Now(), time.UnixMilli(ms)) },
+		"linkify": linkify,
+	}).ParseFS(templateFS, "templates/*.html")
+	if err != nil {
+		return nil, err
+	}
+	s.tmpl = t
+	s.routes()
+	return s, nil
+}
+
+// ServeHTTP implements http.Handler.
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+	s.mux.ServeHTTP(w, r)
+}
+
+func (s *Server) routes() {
+	m := s.mux
+	m.HandleFunc("GET /{$}", s.page(s.handleHome))
+	m.HandleFunc("POST /session", s.page(s.handleNewSession))
+	m.HandleFunc("POST /s/{sid}/answer", s.page(s.handleAnswer))
+	m.HandleFunc("POST /s/{sid}/next", s.page(s.handleNext))
+	m.HandleFunc("GET /me", s.page(s.handleMe))
+	m.HandleFunc("POST /steer", s.page(s.handleSteer))
+	m.HandleFunc("POST /assert", s.page(s.handleAssert))
+	m.HandleFunc("POST /add", s.page(s.handleAdd))
+	m.HandleFunc("GET /saved", s.page(s.handleSaved))
+	m.HandleFunc("GET /settings", s.page(s.handleSettings))
+	m.HandleFunc("POST /settings", s.page(s.handleSettingsSave))
+	m.HandleFunc("GET /packs/{pack}/{file...}", s.handlePackAsset)
+	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.E.DB.Ping(); err != nil {
+			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Write([]byte("ok\n"))
+	})
+	static, _ := fs.Sub(staticFS, "static")
+	m.Handle("GET /static/", cacheFor(24*time.Hour, http.StripPrefix("/static/", http.FileServerFS(static))))
+	m.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := fs.ReadFile(static, "sw.js")
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Write(b)
+	})
+	m.HandleFunc("GET /manifest.webmanifest", s.handleManifest)
+	m.HandleFunc("GET /icon-192.png", iconHandler(192, false))
+	m.HandleFunc("GET /icon-512.png", iconHandler(512, false))
+	m.HandleFunc("GET /icon-maskable-512.png", iconHandler(512, true))
+	m.HandleFunc("GET /apple-touch-icon.png", iconHandler(180, true))
+	s.apiRoutes()
+}
+
+func cacheFor(d time.Duration, h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d", int(d.Seconds())))
+		h.ServeHTTP(w, r)
+	})
+}
+
+// page wraps a page handler: it refuses cross-site form posts, since the
+// page acts as you without a token, and turns errors into a message.
+func (s *Server) page(h func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && !sameOrigin(r) {
+			http.Error(w, "cross-site request refused", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		if err := h(w, r); err != nil {
+			s.Log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+			status := http.StatusInternalServerError
+			msg := "Something went wrong. The details are in the server log."
+			var ue userError
+			if errors.As(err, &ue) {
+				status, msg = http.StatusBadRequest, ue.Error()
+			}
+			if r.Header.Get("HX-Request") != "" {
+				w.Header().Set("HX-Retarget", "#stage")
+				w.Header().Set("HX-Reswap", "innerHTML")
+				w.WriteHeader(http.StatusOK)
+				fmt.Fprintf(w, `<div class="card"><p class="flash bad">%s</p><div class="row"><a class="button primary" href="/">Reload</a></div></div>`, template.HTMLEscapeString(msg))
+				return
+			}
+			http.Error(w, msg, status)
+		}
+	}
+}
+
+type userError struct{ error }
+
+// sameOrigin accepts a POST from this site: Sec-Fetch-Site says so, or the
+// Origin matches the host, or neither header is present (curl, old browsers).
+func sameOrigin(r *http.Request) bool {
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "same-origin", "none":
+		return true
+	case "cross-site", "same-site":
+		return false
+	}
+	o := r.Header.Get("Origin")
+	if o == "" || o == "null" {
+		return o == ""
+	}
+	u, err := url.Parse(o)
+	return err == nil && u.Host == r.Host
+}
+
+// ---- rendering ----
+
+type pageData struct {
+	AppName, Version, Page string
+	Stage                  *stageData
+	Summary                *engine.Summary
+	Topics                 []string
+	Saved                  []engine.SavedItem
+	ConfigYAML             string
+	Defaults               []defaultRow
+	Sources                []catalog.Source
+	Notice, Error          string
+}
+
+type defaultRow struct{ Key, Value, Help string }
+
+type stageData struct {
+	SessionID string
+	Position  int
+	Size      int
+	Dots      []string
+	Card      *exercise.View
+	Flash     *flash
+	Feedback  *feedback
+	Closing   *closing
+	Subject   string
+	CanKnow   bool
+}
+
+type flash struct {
+	OK   bool
+	Text string
+}
+
+type feedback struct {
+	Correct, Revealed bool
+	Title, Image      string
+	Expected, Given   string
+	Note, Extra       string
+}
+
+type closing struct {
+	Headline, Message string
+	Answered, Correct int
+	Streak            int
+}
+
+func (s *Server) render(w http.ResponseWriter, name string, data any) error {
+	var buf bytes.Buffer
+	if err := s.tmpl.ExecuteTemplate(&buf, name, data); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+func (s *Server) base(page string) *pageData {
+	return &pageData{AppName: app.Name, Version: app.Version, Page: page}
+}
+
+func dots(st *session.State, position int) []string {
+	size := max(st.Size, position)
+	out := make([]string, size)
+	for i := range out {
+		switch {
+		case i+1 < position:
+			out[i] = "done"
+		case i+1 == position:
+			out[i] = "now"
+		}
+	}
+	return out
+}
+
+// stageFor builds the stage for a session: the current card, or the
+// closing screen if the session is over.
+func (s *Server) stageFor(sid string, fl *flash) (*stageData, error) {
+	shown, err := s.E.Current("me", sid)
+	if err != nil {
+		return nil, err
+	}
+	if shown == nil {
+		return s.closingFor(sid)
+	}
+	st := &stageData{SessionID: sid, Position: shown.Position, Size: shown.Session.Size,
+		Dots: dots(shown.Session, shown.Position), Card: shown.View, Flash: fl}
+	if c, err := s.E.Cat.Card(s.E.DB, shown.View.CardID); err == nil && len(c.Concepts) > 0 {
+		sub := catalog.Subject(c.Concepts[0].ID)
+		st.Subject = sub
+		if cn, err := s.E.Cat.Concept(s.E.DB, sub); err == nil {
+			st.Subject = cn.Title
+		}
+		// "I know this" makes sense for cards you'd otherwise be taught.
+		st.CanKnow = shown.Pool == "new" && c.Exercise != "read" && c.Exercise != "fact"
+	}
+	return st, nil
+}
+
+func (s *Server) closingFor(sid string) (*stageData, error) {
+	st, err := session.Get(s.E.DB, sid)
+	if err != nil {
+		return nil, err
+	}
+	c := &closing{Answered: st.Answered, Correct: st.Correct}
+	if sum, err := s.E.LearnerSummary(); err == nil {
+		c.Streak = sum.Streak
+		if sum.Limits.DueNow == 0 && sum.Limits.AllowedNew == 0 {
+			c.Message = "You're caught up for today. Anything more would be ahead of schedule."
+		}
+	}
+	switch st.Reason {
+	case "empty":
+		c.Headline = "Nothing due right now"
+		if c.Message == "" {
+			c.Message = "Check back later, or start an extra round."
+		}
+	case "caught-up":
+		c.Headline = "That's everything for now"
+	default:
+		c.Headline = "Done. Nice work."
+		if st.Answered > 0 && float64(st.Correct)/float64(st.Answered) < 0.6 {
+			c.Headline = "Done. The misses will come back soon."
+		}
+	}
+	if c.Message == "" {
+		c.Message = "Close the tab, or take another round if you have the time."
+	}
+	return &stageData{SessionID: sid, Closing: c}, nil
+}
+
+// ---- learn ----
+
+func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) error {
+	if !s.E.Initialized() {
+		return s.render(w, "layout", s.base("setup"))
+	}
+	st, err := s.E.ResumeOrStart("me")
+	if err != nil {
+		return err
+	}
+	stage, err := s.stageFor(st.ID, nil)
+	if err != nil {
+		return err
+	}
+	d := s.base("learn")
+	d.Stage = stage
+	return s.render(w, "layout", d)
+}
+
+func (s *Server) handleNewSession(w http.ResponseWriter, r *http.Request) error {
+	if latest, _ := session.Latest(s.E.DB); latest != nil && latest.Ended == 0 {
+		if err := s.E.EndSession("me", latest.ID, "replaced"); err != nil {
+			return err
+		}
+	}
+	st, err := s.E.StartSession("me", r.FormValue("extra") == "1", "page")
+	if err != nil {
+		return err
+	}
+	stage, err := s.stageFor(st.ID, nil)
+	if err != nil {
+		return err
+	}
+	return s.render(w, "stage", stage)
+}
+
+func (s *Server) handleNext(w http.ResponseWriter, r *http.Request) error {
+	stage, err := s.stageFor(r.PathValue("sid"), nil)
+	if err != nil {
+		return err
+	}
+	return s.render(w, "stage", stage)
+}
+
+func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
+	if err := r.ParseForm(); err != nil {
+		return userError{err}
+	}
+	sid, cardID := r.PathValue("sid"), r.FormValue("card")
+	act := engine.Action{Kind: "answer"}
+	if v := r.Form["action"]; len(v) > 0 {
+		act.Kind = v[len(v)-1]
+	}
+	if d := r.FormValue("steer"); d != "" {
+		act.Kind, act.Direction = "steer", d
+	}
+	if rt := r.FormValue("rate"); rt != "" {
+		act.Kind, act.Rating = "rate", rt
+	}
+	act.Response = exercise.Response{Value: r.FormValue("value"), Values: r.Form["values"]}
+	if self := r.FormValue("self"); self != "" {
+		fmt.Sscan(self, &act.Response.Self)
+	}
+
+	switch act.Kind {
+	case "end":
+		if err := s.E.EndSession("me", sid, "ended"); err != nil {
+			return err
+		}
+		stage, err := s.closingFor(sid)
+		if err != nil {
+			return err
+		}
+		return s.render(w, "stage", stage)
+	case "save":
+		if err := s.E.Save("me", sid, cardID); err != nil {
+			return err
+		}
+		stage, err := s.stageFor(sid, &flash{OK: true, Text: "Saved. It's on the Saved page."})
+		if err != nil {
+			return err
+		}
+		return s.render(w, "stage", stage)
+	case "answer", "reveal":
+		if act.Kind == "answer" && act.Response.Value == "" && len(act.Response.Values) == 0 && act.Response.Self == 0 {
+			if v, err := s.currentView(sid); err == nil && v != nil && (v.Exercise == "choice" || v.Exercise == "map" || v.Exercise == "order") {
+				stage, err := s.stageFor(sid, &flash{Text: "Pick an answer first."})
+				if err != nil {
+					return err
+				}
+				return s.render(w, "stage", stage)
+			}
+		}
+	}
+
+	view, _ := s.currentView(sid)
+	out, err := s.E.Respond("me", sid, cardID, act)
+	if errors.Is(err, engine.ErrStaleCard) || errors.Is(err, engine.ErrSessionEnded) {
+		stage, err := s.stageFor(sid, nil)
+		if err != nil {
+			return err
+		}
+		return s.render(w, "stage", stage)
+	}
+	if err != nil {
+		return userError{err}
+	}
+	if !out.Resolved {
+		stage, err := s.stageFor(sid, &flash{OK: true, Text: out.Message})
+		if err != nil {
+			return err
+		}
+		return s.render(w, "stage", stage)
+	}
+	res := out.Result
+	// A correct answer moves straight on; a wrong one, or a revealed
+	// typed answer, stops on feedback so it can sink in.
+	selfGraded := view != nil && view.Exercise == "reveal"
+	if res != nil && res.Correct != nil && !selfGraded && (!*res.Correct || res.Note != "") {
+		st, err := session.Get(s.E.DB, sid)
+		if err != nil {
+			return err
+		}
+		fb := &feedback{Correct: *res.Correct, Revealed: act.Kind == "reveal", Expected: res.Expected,
+			Given: res.Given, Note: res.Note, Extra: res.Extra}
+		if view != nil {
+			fb.Title = view.Title
+			fb.Image = view.Prompt.Image
+			switch view.Exercise {
+			case "choice", "map":
+				var img string
+				fb.Expected, fb.Given, img = s.choiceFeedback(view, res)
+				if img != "" {
+					fb.Image = img
+				}
+			case "cloze":
+				fb.Expected = view.ClozeBefore + res.Expected + view.ClozeAfter
+			}
+		}
+		return s.render(w, "stage", &stageData{SessionID: sid, Position: st.Shown, Size: st.Size,
+			Dots: dots(st, st.Shown+1), Feedback: fb})
+	}
+	var fl *flash
+	if res != nil && res.Correct != nil && *res.Correct && !selfGraded {
+		text := "Right."
+		if res.Extra != "" {
+			text = "Right. " + res.Extra
+		}
+		fl = &flash{OK: true, Text: text}
+	} else if out.Message != "" {
+		fl = &flash{OK: true, Text: out.Message}
+	}
+	stage, err := s.stageFor(sid, fl)
+	if err != nil {
+		return err
+	}
+	return s.render(w, "stage", stage)
+}
+
+func (s *Server) currentView(sid string) (*exercise.View, error) {
+	st, err := session.Get(s.E.DB, sid)
+	if err != nil || st.CurrentCard == "" {
+		return nil, err
+	}
+	shown, err := s.E.Current("me", sid)
+	if err != nil || shown == nil {
+		return nil, err
+	}
+	return shown.View, nil
+}
+
+// choiceFeedback adds the right option's picture when the options were
+// pictures (name to flag), since its name alone doesn't show it.
+func (s *Server) choiceFeedback(v *exercise.View, res *exercise.Result) (expected, given, image string) {
+	expected, given = res.Expected, res.Given
+	c, err := s.E.Cat.Card(s.E.DB, v.CardID)
+	if err != nil {
+		return
+	}
+	for _, o := range v.Options {
+		if o.Value == c.NoteID && o.Image != "" {
+			image = o.Image
+		}
+	}
+	return
+}
+
+// ---- you ----
+
+func (s *Server) mePage(notice, errText string) (*pageData, error) {
+	sum, err := s.E.LearnerSummary()
+	if err != nil {
+		return nil, err
+	}
+	d := s.base("me")
+	d.Summary, d.Notice, d.Error = sum, notice, errText
+	if cs, err := s.E.Cat.Concepts(s.E.DB, "me."); err == nil {
+		for _, c := range cs {
+			d.Topics = append(d.Topics, strings.TrimPrefix(c.ID, "me."))
+		}
+	}
+	return d, nil
+}
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) error {
+	d, err := s.mePage(r.URL.Query().Get("notice"), "")
+	if err != nil {
+		return err
+	}
+	return s.render(w, "layout", d)
+}
+
+func redirectNotice(w http.ResponseWriter, r *http.Request, to, notice string) error {
+	http.Redirect(w, r, to+"?notice="+url.QueryEscape(notice), http.StatusSeeOther)
+	return nil
+}
+
+func (s *Server) handleSteer(w http.ResponseWriter, r *http.Request) error {
+	c, d := r.FormValue("concept"), r.FormValue("direction")
+	if err := s.E.Steer("me", c, d); err != nil {
+		return userError{err}
+	}
+	title := c
+	if cn, err := s.E.Cat.Concept(s.E.DB, c); err == nil {
+		title = cn.Title
+	}
+	msg := map[string]string{"more": "More of %s.", "less": "Less of %s.", "off": "%s is off.", "on": "%s is back on."}[d]
+	return redirectNotice(w, r, "/me", fmt.Sprintf(msg, title))
+}
+
+func (s *Server) handleAssert(w http.ResponseWriter, r *http.Request) error {
+	c, l := r.FormValue("concept"), r.FormValue("level")
+	if err := s.E.Assert("me", c, l); err != nil {
+		return userError{err}
+	}
+	return redirectNotice(w, r, "/me", "Noted. Cards will start at that level.")
+}
+
+func (s *Server) handleAdd(w http.ResponseWriter, r *http.Request) error {
+	if err := r.ParseForm(); err != nil {
+		return userError{err}
+	}
+	fields := map[string]any{}
+	for _, k := range []string{"question", "answer", "text", "title", "url", "why", "topic"} {
+		if v := strings.TrimSpace(r.FormValue(k)); v != "" {
+			fields[k] = v
+		}
+	}
+	kind := r.FormValue("kind")
+	if kind != "qa" && kind != "fact" && kind != "link" {
+		return userError{errors.New("unknown kind")}
+	}
+	if u, ok := fields["url"].(string); ok && !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {
+		d, _ := s.mePage("", "Links need to start with https:// or http://")
+		return s.render(w, "layout", d)
+	}
+	if _, err := s.E.QuickAdd("me", kind, fields); err != nil {
+		d, derr := s.mePage("", err.Error())
+		if derr != nil {
+			return derr
+		}
+		return s.render(w, "layout", d)
+	}
+	return redirectNotice(w, r, "/me", "Added. It will turn up in a coming round.")
+}
+
+func (s *Server) handleSaved(w http.ResponseWriter, r *http.Request) error {
+	items, err := s.E.Saved(200)
+	if err != nil {
+		return err
+	}
+	d := s.base("saved")
+	d.Saved = items
+	return s.render(w, "layout", d)
+}
+
+// ---- settings ----
+
+func (s *Server) settingsPage(yamlText, notice, errText string) (*pageData, error) {
+	d := s.base("settings")
+	if yamlText == "" {
+		b, err := s.E.ExportConfig()
+		if err != nil {
+			return nil, err
+		}
+		yamlText = string(b)
+	}
+	d.ConfigYAML, d.Notice, d.Error = yamlText, notice, errText
+	keys := make([]string, 0, len(config.Defaults))
+	for k := range config.Defaults {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		b, _ := config.ToYAML(map[string]any{"v": config.Defaults[k]}, "")
+		v := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(string(b)), "v:"))
+		d.Defaults = append(d.Defaults, defaultRow{Key: k, Value: v, Help: config.Help[k]})
+	}
+	srcs, err := s.E.Cat.Sources(s.E.DB)
+	if err != nil {
+		return nil, err
+	}
+	d.Sources = srcs
+	return d, nil
+}
+
+func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) error {
+	d, err := s.settingsPage("", r.URL.Query().Get("notice"), "")
+	if err != nil {
+		return err
+	}
+	return s.render(w, "layout", d)
+}
+
+func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) error {
+	text := r.FormValue("yaml")
+	changes, err := s.E.ImportConfig("me", []byte(text))
+	if err != nil {
+		d, derr := s.settingsPage(text, "", err.Error())
+		if derr != nil {
+			return derr
+		}
+		return s.render(w, "layout", d)
+	}
+	msg := "No changes."
+	if n := len(changes); n == 1 {
+		msg = "Saved 1 change."
+	} else if n > 1 {
+		msg = fmt.Sprintf("Saved %d changes.", n)
+	}
+	return redirectNotice(w, r, "/settings", msg)
+}
+
+// ---- pack assets ----
+
+var safeAsset = regexp.MustCompile(`^assets/[A-Za-z0-9._/-]+$`)
+
+func (s *Server) handlePackAsset(w http.ResponseWriter, r *http.Request) {
+	id, file := r.PathValue("pack"), r.PathValue("file")
+	if catalog.Slug(id) != id || !safeAsset.MatchString(file) || strings.Contains(file, "..") {
+		http.NotFound(w, r)
+		return
+	}
+	var origin string
+	s.E.DB.QueryRow(`SELECT coalesce(origin,'') FROM source WHERE id=?`, "pack:"+id).Scan(&origin)
+	f, err := s.E.Cat.Packs.FS(id, origin)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	b, err := fs.ReadFile(f, path.Clean(file))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	switch path.Ext(file) {
+	case ".svg":
+		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+	case ".png":
+		w.Header().Set("Content-Type", "image/png")
+	case ".jpg", ".jpeg":
+		w.Header().Set("Content-Type", "image/jpeg")
+	case ".webp":
+		w.Header().Set("Content-Type", "image/webp")
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=604800")
+	w.Write(b)
+}
+
+// ---- helpers ----
+
+func humanTime(now, t time.Time) string {
+	d := now.Sub(t)
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return fmt.Sprintf("%d min ago", int(d.Minutes()))
+	case d < 24*time.Hour && now.Day() == t.Day():
+		return "today " + t.Format("15:04")
+	case d < 48*time.Hour:
+		return "yesterday " + t.Format("15:04")
+	default:
+		return t.Format("Jan 2")
+	}
+}
+
+var urlRE = regexp.MustCompile(`https?://[^\s<>"]+`)
+
+// linkify escapes text and turns bare http(s) links into links.
+func linkify(s string) template.HTML {
+	var b strings.Builder
+	last := 0
+	for _, m := range urlRE.FindAllStringIndex(s, -1) {
+		b.WriteString(template.HTMLEscapeString(s[last:m[0]]))
+		u := s[m[0]:m[1]]
+		fmt.Fprintf(&b, `<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>`,
+			template.HTMLEscapeString(u), template.HTMLEscapeString(u))
+		last = m[1]
+	}
+	b.WriteString(template.HTMLEscapeString(s[last:]))
+	return template.HTML(b.String())
+}

@@ -25,11 +25,11 @@ var ErrStaleCard = errors.New("that card is no longer current")
 
 // Shown is a card on screen.
 type Shown struct {
-	Session   *session.State
-	View      *exercise.View
-	Presented *exercise.Presented
-	Position  int // 1-based
-	Pool      string
+	Session   *session.State      `json:"session,omitempty"`
+	View      *exercise.View      `json:"view,omitempty"`
+	Presented *exercise.Presented `json:"presented,omitempty"`
+	Position  int                 `json:"position"` // 1-based
+	Pool      string              `json:"pool"`
 }
 
 // StartSession writes session_started.
@@ -200,9 +200,9 @@ type Action struct {
 
 // Outcome is what an action led to.
 type Outcome struct {
-	Result   *exercise.Result
-	Resolved bool   // the card is done; show feedback or the next card
-	Message  string // for non-terminal actions, e.g. "Noted: less of Flags"
+	Result   *exercise.Result `json:"result,omitempty"`
+	Resolved bool             `json:"resolved"` // the card is done; show feedback or the next card
+	Message  string           `json:"message"`  // for non-terminal actions, e.g. "Noted: less of Flags"
 }
 
 // Respond records an action on the session's current card.

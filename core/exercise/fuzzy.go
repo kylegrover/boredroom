@@ -23,7 +23,8 @@ func normSpace(s string) string {
 	return strings.Join(strings.Fields(strings.ToLower(s)), " ")
 }
 
-// normalize lowercases, drops punctuation and collapses spaces.
+// normalize lowercases, drops punctuation and collapses spaces. Periods and
+// apostrophes vanish without leaving a space.
 func normalize(s string) string {
 	var b strings.Builder
 	space := false
@@ -32,6 +33,8 @@ func normalize(s string) string {
 		case unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Mn, r):
 			b.WriteRune(r)
 			space = false
+		case r == '.' || r == '\'' || r == '’':
+			// "D.C." and "it's" read the same without the marks.
 		case !space && b.Len() > 0:
 			b.WriteByte(' ')
 			space = true

@@ -124,7 +124,8 @@ func LoadPack(f fs.FS, engineVersion string) (*Pack, error) {
 	if _, err := parseVersion(m.Version); err != nil {
 		return nil, fmt.Errorf("pack %s: version: %w", m.ID, err)
 	}
-	if m.Engine != "" {
+	// A development build (a commit hash for a version) skips the check.
+	if _, devBuild := parseVersion(engineVersion); m.Engine != "" && devBuild == nil {
 		ok, err := InRange(engineVersion, m.Engine)
 		if err != nil {
 			return nil, fmt.Errorf("pack %s: engine range: %w", m.ID, err)
