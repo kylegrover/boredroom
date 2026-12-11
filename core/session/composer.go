@@ -1,0 +1,375 @@
+package session
+
+import (
+	"math"
+	"math/rand/v2"
+	"sort"
+	"time"
+
+	"github.com/kylegrover/boredroom/core/catalog"
+	"github.com/kylegrover/boredroom/core/config"
+	"github.com/kylegrover/boredroom/core/ledger"
+	"github.com/kylegrover/boredroom/plugins/elo"
+	"github.com/kylegrover/boredroom/plugins/fsrs"
+	"github.com/kylegrover/boredroom/plugins/interest"
+)
+
+// Pick is the composer's choice for the next card, with the reason.
+type Pick struct {
+	CardID    string
+	Pool      string // due | new | light | early
+	Predicted float64
+}
+
+type cand struct {
+	id       string
+	exercise string
+	schedule string
+	prior    float64
+	concepts []catalog.ConceptRef
+	due      int64
+	hasMem   bool
+	done     bool
+	retr     float64
+}
+
+// Limits reports the daily new-card metering.
+type Limits struct {
+	NewToday, NewPerDay, TomorrowDue, DueTarget, AllowedNew, DueNow int
+}
+
+// DayStart returns the start of the day containing t in the configured zone.
+func DayStart(x ledger.Execer, t time.Time) time.Time {
+	loc := config.Location(x)
+	l := t.In(loc)
+	return time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, loc)
+}
+
+// ComputeLimits works out how many new cards may still be introduced today:
+// new cards come only while tomorrow's predicted due count stays under the
+// daily due target, and never more than new_per_day.
+func ComputeLimits(x ledger.Execer, now time.Time) (Limits, error) {
+	var l Limits
+	day := DayStart(x, now)
+	endTomorrow := day.AddDate(0, 0, 2).UnixMilli()
+	if err := x.QueryRow(`SELECT count(*) FROM (SELECT card_id, min(ts) AS first FROM event
+		WHERE verb='presented' AND card_id IS NOT NULL GROUP BY card_id) WHERE first >= ?`, day.UnixMilli()).Scan(&l.NewToday); err != nil {
+		return l, err
+	}
+	if err := x.QueryRow(`SELECT count(*) FROM d_card_memory m JOIN card c ON c.id=m.card_id
+		WHERE c.status='active' AND m.due IS NOT NULL AND m.due < ? AND m.state <> ?`, endTomorrow, fsrs.StateDone).Scan(&l.TomorrowDue); err != nil {
+		return l, err
+	}
+	if err := x.QueryRow(`SELECT count(*) FROM d_card_memory m JOIN card c ON c.id=m.card_id
+		WHERE c.status='active' AND m.due IS NOT NULL AND m.due <= ? AND m.state <> ?`, now.UnixMilli(), fsrs.StateDone).Scan(&l.DueNow); err != nil {
+		return l, err
+	}
+	l.NewPerDay = int(config.Float(x, "session.new_per_day"))
+	l.DueTarget = int(config.Float(x, "session.daily_due_target"))
+	l.AllowedNew = min(l.NewPerDay-l.NewToday, l.DueTarget-l.TomorrowDue)
+	if l.AllowedNew < 0 {
+		l.AllowedNew = 0
+	}
+	return l, nil
+}
+
+// Next chooses the next card for a session, or returns nil when the session
+// is full or nothing is left to show.
+func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, error) {
+	if s.Shown >= s.Size {
+		return nil, nil
+	}
+	// Cards already in this session, and the subject of the last one.
+	shown := map[string]bool{}
+	lastSubject := ""
+	rows, err := x.Query(`SELECT e.card_id, coalesce((SELECT min(concept_id) FROM card_concept cc WHERE cc.card_id=e.card_id),'')
+		FROM event e WHERE e.session_id=? AND e.verb='presented' ORDER BY e.id`, s.ID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id, c string
+		rows.Scan(&id, &c)
+		shown[id] = true
+		lastSubject = catalog.Subject(c)
+	}
+	rows.Close()
+	// Cards skipped in the last two hours stay out for now.
+	recent := map[string]bool{}
+	rows, err = x.Query(`SELECT DISTINCT card_id FROM event WHERE verb='skipped' AND ts >= ? AND card_id IS NOT NULL`,
+		now.Add(-2*time.Hour).UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id string
+		rows.Scan(&id)
+		recent[id] = true
+	}
+	rows.Close()
+
+	cands, err := loadCandidates(x, now)
+	if err != nil {
+		return nil, err
+	}
+	skill, err := elo.Load(x)
+	if err != nil {
+		return nil, err
+	}
+	intr, err := interest.Load(x)
+	if err != nil {
+		return nil, err
+	}
+	prereqs, err := loadPrereqs(x)
+	if err != nil {
+		return nil, err
+	}
+	limits, err := ComputeLimits(x, now)
+	if err != nil {
+		return nil, err
+	}
+	band := config.Floats(x, "session.target_success")
+	lo, hi := 0.70, 0.85
+	if len(band) == 2 {
+		lo, hi = band[0], band[1]
+	}
+	lightShown := false
+	for id := range shown {
+		if c, ok := cands[id]; ok && c.schedule == "once" {
+			lightShown = true
+		}
+	}
+
+	type scored struct {
+		c       *cand
+		score   float64
+		p       float64
+		subject string
+	}
+	var due, fresh, light, early []scored
+	nowMS := now.UnixMilli()
+	for _, c := range cands {
+		if shown[c.id] || recent[c.id] || intr.Flagged(c.id) || c.done {
+			continue
+		}
+		w := intr.CardWeight(c.concepts)
+		if w <= 0 {
+			continue
+		}
+		sc := scored{c: c, subject: subjectOf(c)}
+		switch {
+		case c.hasMem && c.due <= nowMS:
+			sc.score = float64(nowMS - c.due) // most overdue first
+			due = append(due, sc)
+		case c.schedule == "once" && !c.hasMem:
+			sc.score = w + rnd.Float64()*0.3
+			light = append(light, sc)
+		case !c.hasMem:
+			if !prereqsMet(c, prereqs, skill) {
+				continue
+			}
+			sc.p = skill.Predict(c.id, c.prior, c.concepts, optionsFor(c.exercise))
+			// Closeness to the target band: 1 inside it, falling off outside.
+			dist := 0.0
+			if sc.p < lo {
+				dist = lo - sc.p
+			} else if sc.p > hi {
+				dist = sc.p - hi
+			}
+			sc.score = w*math.Exp(-8*dist) + rnd.Float64()*0.15
+			fresh = append(fresh, sc)
+		case c.hasMem && c.retr >= 0:
+			sc.score = 1 - c.retr // lowest recall first
+			sc.p = c.retr
+			early = append(early, sc)
+		}
+	}
+	byScore := func(l []scored) {
+		sort.Slice(l, func(i, j int) bool {
+			if l[i].score != l[j].score {
+				return l[i].score > l[j].score
+			}
+			return l[i].c.id < l[j].c.id
+		})
+	}
+	byScore(due)
+	byScore(fresh)
+	// New cards are chosen subject first, so one subject that is going well
+	// does not crowd out the rest: draw a subject in proportion to your
+	// interest in it, then take its best card for the target band.
+	pickFresh := func(l []scored, last string, rnd *rand.Rand) *Pick {
+		if len(l) == 0 {
+			return nil
+		}
+		best := map[string]scored{}
+		weight := map[string]float64{}
+		var subjects []string
+		for _, c := range l { // l is sorted, so the first seen is the best
+			if _, ok := best[c.subject]; !ok {
+				best[c.subject] = c
+				subjects = append(subjects, c.subject)
+			}
+			if w := intr.CardWeight(c.c.concepts); w > weight[c.subject] {
+				weight[c.subject] = w
+			}
+		}
+		sort.Strings(subjects)
+		if len(subjects) > 1 {
+			kept := subjects[:0]
+			for _, sub := range subjects {
+				if sub != last {
+					kept = append(kept, sub)
+				}
+			}
+			subjects = kept
+		}
+		total := 0.0
+		for _, sub := range subjects {
+			total += weight[sub]
+		}
+		r := rnd.Float64() * total
+		chosen := subjects[len(subjects)-1]
+		for _, sub := range subjects {
+			if r < weight[sub] {
+				chosen = sub
+				break
+			}
+			r -= weight[sub]
+		}
+		c := best[chosen]
+		return &Pick{CardID: c.c.id, Pool: "new", Predicted: c.p}
+	}
+	byScore(light)
+	byScore(early)
+	// Interleave: prefer a card whose subject differs from the last one,
+	// looking a little way down the list.
+	pick := func(l []scored, pool string) *Pick {
+		if len(l) == 0 {
+			return nil
+		}
+		chosen := l[0]
+		for _, c := range l[:min(len(l), 8)] {
+			if c.subject != lastSubject {
+				chosen = c
+				break
+			}
+		}
+		return &Pick{CardID: chosen.c.id, Pool: pool, Predicted: chosen.p}
+	}
+	lastSlot := s.Shown == s.Size-1
+	if lastSlot && !lightShown && len(light) > 0 && rnd.Float64() < 0.5 {
+		return pick(light, "light"), nil
+	}
+	if p := pick(due, "due"); p != nil {
+		return p, nil
+	}
+	if limits.AllowedNew > 0 || s.Extra {
+		if p := pickFresh(fresh, lastSubject, rnd); p != nil {
+			return p, nil
+		}
+	}
+	if !lightShown {
+		if p := pick(light, "light"); p != nil {
+			return p, nil
+		}
+	}
+	if s.Extra {
+		return pick(early, "early"), nil
+	}
+	return nil, nil
+}
+
+func subjectOf(c *cand) string {
+	if len(c.concepts) == 0 {
+		return ""
+	}
+	return catalog.Subject(c.concepts[0].ID)
+}
+
+func optionsFor(exercise string) int {
+	switch exercise {
+	case "choice", "map":
+		return 4
+	}
+	return 0
+}
+
+// prereqsMet is the outer-fringe rule: a new card is offered only when
+// every prerequisite of its concepts is estimated above zero logits (about
+// 50%), or was asserted known.
+func prereqsMet(c *cand, prereqs map[string][]string, skill *elo.Snapshot) bool {
+	for _, cc := range c.concepts {
+		for _, p := range prereqs[cc.ID] {
+			if a, _ := skill.Ability(p); a < 0.5 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func loadPrereqs(x ledger.Execer) (map[string][]string, error) {
+	out := map[string][]string{}
+	rows, err := x.Query(`SELECT src, dst FROM concept_edge WHERE type='prereq'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s, d string
+		rows.Scan(&s, &d)
+		out[d] = append(out[d], s)
+	}
+	return out, rows.Err()
+}
+
+func loadCandidates(x ledger.Execer, now time.Time) (map[string]*cand, error) {
+	out := map[string]*cand{}
+	rows, err := x.Query(`SELECT c.id, c.exercise, c.schedule, coalesce(c.difficulty_prior,0),
+		m.due, m.state, m.stability, m.last_review, cc.concept_id, cc.weight
+		FROM card c
+		JOIN note n ON n.id=c.note_id AND n.status='active'
+		LEFT JOIN d_card_memory m ON m.card_id=c.id
+		LEFT JOIN card_concept cc ON cc.card_id=c.id
+		WHERE c.status='active' AND c.schedule <> 'never'
+		ORDER BY c.id, cc.weight DESC, cc.concept_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, ex, sched string
+		var prior float64
+		var due, state, last *int64
+		var stab *float64
+		var concept *string
+		var weight *float64
+		if err := rows.Scan(&id, &ex, &sched, &prior, &due, &state, &stab, &last, &concept, &weight); err != nil {
+			return nil, err
+		}
+		c, ok := out[id]
+		if !ok {
+			c = &cand{id: id, exercise: ex, schedule: sched, prior: prior, retr: -1}
+			if state != nil {
+				c.hasMem = true
+				c.done = *state == fsrs.StateDone
+				if due != nil {
+					c.due = *due
+				}
+				if stab != nil && last != nil && *stab > 0 {
+					days := float64(now.UnixMilli()-*last) / 86400000
+					c.retr = math.Pow(1+days/(9*(*stab)), -1)
+				}
+			}
+			out[id] = c
+		}
+		if concept != nil {
+			w := 1.0
+			if weight != nil {
+				w = *weight
+			}
+			c.concepts = append(c.concepts, catalog.ConceptRef{ID: *concept, Weight: w})
+		}
+	}
+	return out, rows.Err()
+}

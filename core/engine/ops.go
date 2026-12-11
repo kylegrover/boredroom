@@ -1,0 +1,451 @@
+package engine
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/kylegrover/boredroom/core/app"
+	"github.com/kylegrover/boredroom/core/catalog"
+	"github.com/kylegrover/boredroom/core/config"
+	"github.com/kylegrover/boredroom/core/ledger"
+	"github.com/kylegrover/boredroom/core/model"
+	"github.com/kylegrover/boredroom/core/session"
+	"github.com/kylegrover/boredroom/plugins/elo"
+	"github.com/kylegrover/boredroom/plugins/fsrs"
+	"github.com/kylegrover/boredroom/plugins/interest"
+)
+
+// ---- config ----
+
+// ConfigHeader starts an exported config file.
+func ConfigHeader() string {
+	return app.Name + " settings. Edit and import with `" + app.Name + " config import <file>`.\n" +
+		"Only keys you set are listed; anything missing uses its default.\n" +
+		"See `" + app.Name + " config show --all` for every key and its meaning."
+}
+
+// SetConfig applies a flat set of keys (nil value removes a key).
+// With replace, keys not in desired are removed. It returns the changes.
+func (e *Engine) SetConfig(actor string, desired map[string]any, replace bool) ([]config.Change, error) {
+	var changes []config.Change
+	err := e.Runner.Write(func(tx *model.Tx) error {
+		cur, err := config.Current(tx)
+		if err != nil {
+			return err
+		}
+		var del []config.Change
+		for k, v := range desired {
+			if v == nil {
+				if old, ok := cur[k]; ok {
+					del = append(del, config.Change{Key: k, Old: old})
+				}
+				delete(desired, k)
+			}
+		}
+		changes, err = config.Diff(cur, desired, replace)
+		if err != nil {
+			return err
+		}
+		sort.Slice(del, func(i, j int) bool { return del[i].Key < del[j].Key })
+		changes = append(changes, del...)
+		return config.Emit(tx, actor, changes)
+	})
+	return changes, err
+}
+
+// SetConfigValue sets one key from text, parsing it as YAML so numbers,
+// lists and maps work: `set session.size 8`.
+func (e *Engine) SetConfigValue(actor, key, raw string) ([]config.Change, error) {
+	flat, err := config.ParseYAML([]byte("v: " + raw))
+	if err != nil {
+		return nil, err
+	}
+	var v any
+	for k, val := range flat {
+		if k == "v" {
+			v = val
+		} else if strings.HasPrefix(k, "v.") {
+			// a map value was flattened; rebuild it
+			m, _ := v.(map[string]any)
+			if m == nil {
+				m = map[string]any{}
+			}
+			m[strings.TrimPrefix(k, "v.")] = val
+			v = m
+		}
+	}
+	if raw == "" || raw == "null" || raw == "~" {
+		return e.SetConfig(actor, map[string]any{key: nil}, false)
+	}
+	return e.SetConfig(actor, map[string]any{key: v}, false)
+}
+
+// ImportConfig reads YAML and makes the settings match it exactly.
+func (e *Engine) ImportConfig(actor string, b []byte) ([]config.Change, error) {
+	flat, err := config.ParseYAML(b)
+	if err != nil {
+		return nil, fmt.Errorf("read settings: %w", err)
+	}
+	return e.SetConfig(actor, flat, true)
+}
+
+// ExportConfig writes the keys that differ from defaults as YAML.
+func (e *Engine) ExportConfig() ([]byte, error) {
+	cur, err := config.Current(e.DB)
+	if err != nil {
+		return nil, err
+	}
+	return config.ToYAML(cur, ConfigHeader())
+}
+
+// ---- tokens ----
+
+// Scopes an API token may carry.
+var Scopes = map[string]string{
+	"learn":   "start sessions and answer cards",
+	"read":    "read the ledger, catalog and learner summary",
+	"propose": "add and change notes from its own source",
+	"config":  "change settings",
+	"events":  "append arbitrary events (as its own actor)",
+	"admin":   "everything, including voiding any event",
+}
+
+// Token is an API token's record (never the secret).
+type Token struct {
+	ID        string
+	Actor     string
+	Scopes    []string
+	CreatedAt time.Time
+	Revoked   bool
+}
+
+// Has reports whether the token carries a scope (admin carries all).
+func (t *Token) Has(scope string) bool {
+	for _, s := range t.Scopes {
+		if s == scope || s == "admin" {
+			return true
+		}
+	}
+	return false
+}
+
+func hashToken(secret string) string {
+	h := sha256.Sum256([]byte(secret))
+	return hex.EncodeToString(h[:])
+}
+
+// CreateToken makes a token and returns its secret, shown once.
+func (e *Engine) CreateToken(actor string, scopes []string) (*Token, string, error) {
+	if actor == "" {
+		return nil, "", errors.New("a token needs an actor, such as agent:tutor or script:import")
+	}
+	if actor != "me" && !strings.Contains(actor, ":") {
+		return nil, "", errors.New("actor must be me or kind:name, such as agent:tutor")
+	}
+	if len(scopes) == 0 {
+		return nil, "", errors.New("a token needs at least one scope")
+	}
+	for _, s := range scopes {
+		if _, ok := Scopes[s]; !ok {
+			return nil, "", fmt.Errorf("unknown scope %q", s)
+		}
+	}
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return nil, "", err
+	}
+	secret := strings.ToLower(app.Name[:min(4, len(app.Name))]) + "_" + base64.RawURLEncoding.EncodeToString(buf)
+	t := &Token{ID: ledger.NewID(), Actor: actor, Scopes: scopes, CreatedAt: e.Now()}
+	_, err := e.DB.Exec(`INSERT INTO api_token(id, actor, scopes, hash, created_at) VALUES (?,?,?,?,?)`,
+		t.ID, actor, strings.Join(scopes, ","), hashToken(secret), t.CreatedAt.UnixMilli())
+	if err != nil {
+		return nil, "", err
+	}
+	return t, secret, nil
+}
+
+// Tokens lists tokens.
+func (e *Engine) Tokens() ([]Token, error) {
+	rows, err := e.DB.Query(`SELECT id, actor, scopes, created_at, revoked_at IS NOT NULL FROM api_token ORDER BY created_at`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Token
+	for rows.Next() {
+		var t Token
+		var scopes string
+		var at int64
+		if err := rows.Scan(&t.ID, &t.Actor, &scopes, &at, &t.Revoked); err != nil {
+			return nil, err
+		}
+		t.Scopes = strings.Split(scopes, ",")
+		t.CreatedAt = time.UnixMilli(at)
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// RevokeToken revokes a token by id.
+func (e *Engine) RevokeToken(id string) error {
+	r, err := e.DB.Exec(`UPDATE api_token SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, e.Now().UnixMilli(), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return fmt.Errorf("no active token %s", id)
+	}
+	return nil
+}
+
+// Authenticate looks up a token by its secret.
+func (e *Engine) Authenticate(secret string) (*Token, error) {
+	var t Token
+	var scopes string
+	var at int64
+	err := e.DB.QueryRow(`SELECT id, actor, scopes, created_at FROM api_token WHERE hash=? AND revoked_at IS NULL`,
+		hashToken(secret)).Scan(&t.ID, &t.Actor, &scopes, &at)
+	if err != nil {
+		return nil, errors.New("unknown or revoked token")
+	}
+	t.Scopes = strings.Split(scopes, ",")
+	t.CreatedAt = time.UnixMilli(at)
+	return &t, nil
+}
+
+// ---- quick add ----
+
+// QuickAdd adds one of your own notes with the built-in me kinds:
+// kind is qa, fact or link.
+func (e *Engine) QuickAdd(actor, kind string, fields map[string]any) (string, error) {
+	kindID := "me/" + kind
+	k, err := e.Cat.Kind(e.DB, kindID)
+	if err != nil {
+		return "", fmt.Errorf("the %s kind isn't installed; run `%s init`", kindID, app.Name)
+	}
+	clean := map[string]any{}
+	for _, f := range k.FieldNames() {
+		if v, ok := fields[f]; ok {
+			if s, ok := v.(string); ok {
+				v = strings.TrimSpace(s)
+				if v == "" {
+					continue
+				}
+			}
+			clean[f] = v
+		}
+	}
+	if t, _ := clean["topic"].(string); t == "" {
+		clean["topic"] = "me.notes"
+	} else {
+		t = strings.ToLower(strings.ReplaceAll(t, " ", "-"))
+		if !strings.HasPrefix(t, "me.") {
+			t = "me." + t
+		}
+		if !catalog.ValidConceptID(t) {
+			return "", fmt.Errorf("topic %q should look like me.spanish or cooking", t)
+		}
+		clean["topic"] = t
+	}
+	key := ledger.NewID()
+	if kf := k.KeyField(); kf != "" {
+		clean[kf] = strings.ToLower(key)
+	}
+	st, err := e.ApplyBatch(actor, "me", catalog.NoteBatch{Notes: []catalog.NoteIn{{Kind: kindID, Fields: clean}}})
+	if err != nil {
+		return "", err
+	}
+	if st.Cards == 0 {
+		return "", errors.New("that note made no cards; fill in the required fields")
+	}
+	return "me:" + strings.ToLower(key), nil
+}
+
+// ---- saved ----
+
+// Save bookmarks the current card for later.
+func (e *Engine) Save(actor, sessionID, cardID string) error {
+	return e.Runner.Write(func(tx *model.Tx) error {
+		c, err := e.Cat.Card(tx, cardID)
+		if err != nil {
+			return err
+		}
+		return tx.Emit(&ledger.Event{Actor: actor, Verb: ledger.Saved, CardID: cardID, NoteID: c.NoteID, SessionID: sessionID})
+	})
+}
+
+// SavedItem is a bookmarked card.
+type SavedItem struct {
+	CardID, Title, Detail, URL string
+	At                         time.Time
+}
+
+// Saved lists bookmarks, newest first.
+func (e *Engine) Saved(limit int) ([]SavedItem, error) {
+	evs, err := ledger.List(e.DB, ledger.Filter{Verb: ledger.Saved, Desc: true, Limit: limit})
+	if err != nil {
+		return nil, err
+	}
+	var out []SavedItem
+	seen := map[string]bool{}
+	for _, ev := range evs {
+		if seen[ev.CardID] {
+			continue
+		}
+		if v, _ := ledger.IsVoided(e.DB, ev.ID); v {
+			continue
+		}
+		seen[ev.CardID] = true
+		it := SavedItem{CardID: ev.CardID, At: time.UnixMilli(ev.TS)}
+		if n, err := e.Cat.Note(e.DB, ev.NoteID); err == nil {
+			if k, err := e.Cat.Kind(e.DB, n.KindID); err == nil {
+				it.Title = catalog.FieldString(n.Fields[k.PrimaryField()])
+				if c, err := e.Cat.Card(e.DB, ev.CardID); err == nil {
+					if t, ok := k.Templates[c.Template]; ok {
+						it.Detail = catalog.Expand(t.Answer, n.Fields)
+						it.URL = catalog.Expand(t.URL, n.Fields)
+					}
+				}
+			}
+		}
+		out = append(out, it)
+	}
+	return out, nil
+}
+
+// ---- summary ----
+
+// Subject is one top-level area in the learner summary.
+type Subject struct {
+	ID, Title           string
+	Cards, Seen, Mature int
+	Due                 int
+	Ability             float64 // 0..1, predicted success on an average card
+	Attempts            int
+	Interest            float64
+	Off                 bool
+}
+
+// Summary is the learner's state at a glance.
+type Summary struct {
+	Now          time.Time
+	Limits       session.Limits
+	SessionToday int
+	AnsweredDay  int
+	CorrectDay   int
+	Streak       int // days in a row with at least one answer
+	Subjects     []Subject
+	Recent       []*session.State
+}
+
+// LearnerSummary computes the summary shown on /me and over the API.
+func (e *Engine) LearnerSummary() (*Summary, error) {
+	now := e.Now()
+	s := &Summary{Now: now}
+	var err error
+	if s.Limits, err = session.ComputeLimits(e.DB, now); err != nil {
+		return nil, err
+	}
+	day := session.DayStart(e.DB, now)
+	e.DB.QueryRow(`SELECT count(*) FROM event WHERE verb='session_started' AND ts>=?`, day.UnixMilli()).Scan(&s.SessionToday)
+	e.DB.QueryRow(`SELECT count(*), coalesce(sum(correct),0) FROM event WHERE verb='answered' AND correct IS NOT NULL AND ts>=?`,
+		day.UnixMilli()).Scan(&s.AnsweredDay, &s.CorrectDay)
+	// streak
+	for d := 0; d < 3650; d++ {
+		from := day.AddDate(0, 0, -d)
+		var n int
+		e.DB.QueryRow(`SELECT count(*) FROM event WHERE verb IN ('answered','revealed','finished') AND ts>=? AND ts<?`,
+			from.UnixMilli(), from.AddDate(0, 0, 1).UnixMilli()).Scan(&n)
+		if n == 0 {
+			if d == 0 {
+				continue // today not started yet doesn't break the streak
+			}
+			break
+		}
+		s.Streak++
+	}
+	skill, err := elo.Load(e.DB)
+	if err != nil {
+		return nil, err
+	}
+	interests, err := interest.Load(e.DB)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := e.DB.Query(`SELECT c.id, cc.concept_id, m.state, m.due, m.stability FROM card c
+		JOIN card_concept cc ON cc.card_id=c.id
+		LEFT JOIN d_card_memory m ON m.card_id=c.id
+		WHERE c.status='active' ORDER BY c.id, cc.weight DESC, cc.concept_id`)
+	if err != nil {
+		return nil, err
+	}
+	bySubj := map[string]*Subject{}
+	counted := map[string]bool{}
+	for rows.Next() {
+		var cardID, cid string
+		var state, due *int64
+		var stab *float64
+		if err := rows.Scan(&cardID, &cid, &state, &due, &stab); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		sub := catalog.Subject(cid)
+		if counted[cardID] { // each card counts once, under its main concept
+			continue
+		}
+		counted[cardID] = true
+		x := bySubj[sub]
+		if x == nil {
+			x = &Subject{ID: sub}
+			bySubj[sub] = x
+		}
+		x.Cards++
+		if state != nil {
+			x.Seen++
+			if stab != nil && *stab >= 21 {
+				x.Mature++
+			}
+			if due != nil && *due <= now.UnixMilli() && *state != fsrs.StateDone {
+				x.Due++
+			}
+		}
+	}
+	rows.Close()
+	for _, x := range bySubj {
+		if c, err := e.Cat.Concept(e.DB, x.ID); err == nil {
+			x.Title = c.Title
+		} else {
+			x.Title = catalog.Humanize(x.ID)
+		}
+		x.Ability, x.Attempts = 0.5, 0
+		var sumW, sumP float64
+		for id, row := range skill.Concepts() {
+			if id != x.ID && !strings.HasPrefix(id, x.ID+".") || row.Attempts == 0 {
+				continue
+			}
+			w := float64(row.Attempts)
+			sumW += w
+			sumP += w / (1 + expNeg(row.Ability))
+			x.Attempts += row.Attempts
+		}
+		if sumW > 0 {
+			x.Ability = sumP / sumW
+		}
+		x.Interest = interests.Weight(x.ID)
+		x.Off = x.Interest == 0
+		s.Subjects = append(s.Subjects, *x)
+	}
+	sort.Slice(s.Subjects, func(i, j int) bool { return s.Subjects[i].ID < s.Subjects[j].ID })
+	s.Recent, _ = session.Recent(e.DB, 5)
+	return s, nil
+}
+
+func expNeg(a float64) float64 { return math.Exp(-a) }

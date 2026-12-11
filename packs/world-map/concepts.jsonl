@@ -1,0 +1,3 @@
+{"id":"geo","title":"Geography"}
+{"id":"geo.map","title":"Map","parent_id":"geo"}
+{"id":"geo.country","title":"Countries","parent_id":"geo"}

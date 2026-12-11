@@ -1,0 +1,11 @@
+id: world-map
+name: World map
+version: 0.1.0
+engine: ">=0.1"
+provides: [geo.map, geo.country]
+description: >
+  Find countries on the map. Identify a highlighted country from four
+  names, or tap a named country on a regional map.
+license: "Public domain (Natural Earth)"
+attribution:
+  - "Country outlines simplified from Natural Earth 1:50m Admin 0 Countries (public domain). https://www.naturalearthdata.com"

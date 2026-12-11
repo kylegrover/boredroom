@@ -1,0 +1,17 @@
+id: me/link
+version: 1
+title: Something to read
+fields:
+  id: {type: string, key: true}
+  title: {type: string, primary: true}
+  url: {type: url}
+  why: {type: text}
+  topic: {type: concept}
+templates:
+  card:
+    exercise: read
+    title: "{{title}}"
+    prompt: "{{why}}"
+    url: "{{url}}"
+    requires: [title, url]
+    concepts: ["{{topic}}"]

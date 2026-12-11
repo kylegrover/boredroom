@@ -1,0 +1,22 @@
+id: hangul/jamo
+version: 1
+title: Hangul letter
+fields:
+  key: {type: string, key: true}
+  letter: {type: string, primary: true}
+  name: {type: string}
+  sound: {type: string}
+  group: {type: string}
+templates:
+  sound:
+    exercise: choice
+    title: "What sound does {{letter}} make?"
+    options: {from: sound, near: group, n: 3}
+    extra: "{{letter}} is called {{name}}."
+    concepts: ["lang.korean.hangul.{{group}}"]
+  letter:
+    exercise: choice
+    title: "Which letter makes the sound \"{{sound}}\"?"
+    options: {from: letter, near: group, n: 3}
+    difficulty: 0.3
+    concepts: ["lang.korean.hangul.{{group}}"]

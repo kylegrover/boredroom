@@ -1,0 +1,15 @@
+id: hangul/link
+version: 1
+title: Reading about Hangul
+fields:
+  key: {type: string, key: true}
+  title: {type: string, primary: true}
+  url: {type: url}
+  why: {type: text}
+templates:
+  read:
+    exercise: read
+    title: "{{title}}"
+    prompt: "{{why}}"
+    url: "{{url}}"
+    concepts: ["lang.korean.about"]

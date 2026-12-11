@@ -1,0 +1,251 @@
+// Package catalog holds what can be shown: concepts, kinds, notes and cards,
+// and loads them from packs.
+//
+// A note is one bundle of facts from one origin (a country, a word). A kind
+// describes a note's fields and lists templates. A card is one note run
+// through one template; it is what gets scheduled, shown and answered.
+package catalog
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Exercise types the core can render and grade.
+var Exercises = map[string]bool{
+	"choice": true, "reveal": true, "typed": true, "cloze": true,
+	"order": true, "map": true, "read": true, "fact": true,
+}
+
+// Grading modes. Every answer in the ledger was graded by one of these.
+var Gradings = map[string]bool{"choice": true, "exact": true, "fuzzy": true, "numeric": true, "self": true, "order": true, "none": true}
+
+// Schedules decide when a card comes back.
+var Schedules = map[string]bool{"srs": true, "once": true, "daily": true, "never": true}
+
+// FieldTypes are the value types a kind's fields can have.
+var FieldTypes = map[string]bool{
+	"string": true, "text": true, "image": true, "concept": true, "list": true,
+	"url": true, "shape": true, "number": true, "bbox": true,
+}
+
+// FieldSpec describes one field of a kind.
+type FieldSpec struct {
+	Type    string `yaml:"type" json:"type"`
+	Key     bool   `yaml:"key,omitempty" json:"key,omitempty"`
+	Primary bool   `yaml:"primary,omitempty" json:"primary,omitempty"`
+}
+
+// ConceptRef links a card to a concept with a weight (the Q-matrix).
+// In YAML it is either a plain pattern string or {id, weight}.
+type ConceptRef struct {
+	ID     string  `yaml:"id" json:"id"`
+	Weight float64 `yaml:"weight,omitempty" json:"weight,omitempty"`
+}
+
+// UnmarshalYAML accepts "geo.flags.{{region}}" or {id: ..., weight: ...}.
+func (c *ConceptRef) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		c.ID, c.Weight = n.Value, 1
+		return nil
+	}
+	type plain ConceptRef
+	var p plain
+	if err := n.Decode(&p); err != nil {
+		return err
+	}
+	*c = ConceptRef(p)
+	if c.Weight == 0 {
+		c.Weight = 1
+	}
+	return nil
+}
+
+// OptionsSpec says where a choice exercise draws its distractors from.
+type OptionsSpec struct {
+	From string `yaml:"from" json:"from"`                     // field shown as each option
+	Near string `yaml:"near,omitempty" json:"near,omitempty"` // prefer notes sharing this field's value
+	N    int    `yaml:"n,omitempty" json:"n,omitempty"`       // number of distractors (default 3)
+}
+
+// MapSpec configures a map exercise.
+type MapSpec struct {
+	Mode  string `yaml:"mode" json:"mode"`                       // identify | locate
+	Shape string `yaml:"shape" json:"shape"`                     // field holding the SVG path
+	BBox  string `yaml:"bbox,omitempty" json:"bbox,omitempty"`   // field holding [minx,miny,maxx,maxy]
+	Near  string `yaml:"near,omitempty" json:"near,omitempty"`   // field grouping notes into regions
+	Label string `yaml:"label,omitempty" json:"label,omitempty"` // field naming each shape
+}
+
+// TemplateSpec turns a note into one exercise.
+type TemplateSpec struct {
+	Exercise   string       `yaml:"exercise" json:"exercise"`
+	Title      string       `yaml:"title,omitempty" json:"title,omitempty"`
+	Prompt     string       `yaml:"prompt,omitempty" json:"prompt,omitempty"`
+	Answer     string       `yaml:"answer,omitempty" json:"answer,omitempty"`
+	Extra      string       `yaml:"extra,omitempty" json:"extra,omitempty"` // shown after answering
+	Hint       string       `yaml:"hint,omitempty" json:"hint,omitempty"`
+	Options    *OptionsSpec `yaml:"options,omitempty" json:"options,omitempty"`
+	Grading    string       `yaml:"grading,omitempty" json:"grading,omitempty"`
+	Tolerance  float64      `yaml:"tolerance,omitempty" json:"tolerance,omitempty"`
+	Concepts   []ConceptRef `yaml:"concepts" json:"concepts"`
+	Schedule   string       `yaml:"schedule,omitempty" json:"schedule,omitempty"`
+	Requires   []string     `yaml:"requires,omitempty" json:"requires,omitempty"`
+	Difficulty float64      `yaml:"difficulty,omitempty" json:"difficulty,omitempty"`
+	Map        *MapSpec     `yaml:"map,omitempty" json:"map,omitempty"`
+	Items      string       `yaml:"items,omitempty" json:"items,omitempty"` // order: list field
+	Text       string       `yaml:"text,omitempty" json:"text,omitempty"`   // cloze: text with [[gaps]]
+	URL        string       `yaml:"url,omitempty" json:"url,omitempty"`     // read: link
+}
+
+// KindSpec is a note shape and its exercises: data, no code.
+type KindSpec struct {
+	ID        string                  `yaml:"id" json:"id"`
+	Version   int                     `yaml:"version" json:"version"`
+	Title     string                  `yaml:"title,omitempty" json:"title,omitempty"`
+	Fields    map[string]FieldSpec    `yaml:"fields" json:"fields"`
+	Templates map[string]TemplateSpec `yaml:"templates" json:"templates"`
+}
+
+// KeyField returns the name of the field whose value is the note's stable key.
+func (k *KindSpec) KeyField() string {
+	for _, n := range k.FieldNames() {
+		if k.Fields[n].Key {
+			return n
+		}
+	}
+	return ""
+}
+
+// PrimaryField returns the field that names a note in the UI.
+func (k *KindSpec) PrimaryField() string {
+	for _, n := range k.FieldNames() {
+		if k.Fields[n].Primary {
+			return n
+		}
+	}
+	return k.KeyField()
+}
+
+// FieldNames returns the kind's field names in a stable order.
+func (k *KindSpec) FieldNames() []string {
+	out := make([]string, 0, len(k.Fields))
+	for n := range k.Fields {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// TemplateNames returns the kind's template names in a stable order.
+func (k *KindSpec) TemplateNames() []string {
+	out := make([]string, 0, len(k.Templates))
+	for n := range k.Templates {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Validate checks the spec against the core's exercise, grading and
+// schedule lists, so a pack can't ship a card the engine can't show.
+func (k *KindSpec) Validate() error {
+	if k.ID == "" || !strings.Contains(k.ID, "/") {
+		return fmt.Errorf("kind id %q must look like <pack>/<name>", k.ID)
+	}
+	if k.Version < 1 {
+		return fmt.Errorf("kind %s: version must be 1 or more", k.ID)
+	}
+	for name, f := range k.Fields {
+		if !FieldTypes[f.Type] {
+			return fmt.Errorf("kind %s: field %s has unknown type %q", k.ID, name, f.Type)
+		}
+	}
+	if len(k.Templates) == 0 {
+		return fmt.Errorf("kind %s: no templates", k.ID)
+	}
+	for _, name := range k.TemplateNames() {
+		t := k.Templates[name]
+		if strings.ContainsAny(name, "#: ") {
+			return fmt.Errorf("kind %s: template name %q may not contain '#', ':' or spaces", k.ID, name)
+		}
+		if !Exercises[t.Exercise] {
+			return fmt.Errorf("kind %s/%s: unknown exercise %q", k.ID, name, t.Exercise)
+		}
+		if g := t.EffectiveGrading(); !Gradings[g] {
+			return fmt.Errorf("kind %s/%s: unknown grading %q", k.ID, name, g)
+		}
+		if s := t.EffectiveSchedule(); !Schedules[s] {
+			return fmt.Errorf("kind %s/%s: unknown schedule %q", k.ID, name, s)
+		}
+		if len(t.Concepts) == 0 {
+			return fmt.Errorf("kind %s/%s: needs at least one concept", k.ID, name)
+		}
+		for _, f := range append(Placeholders(t.Prompt+" "+t.Answer+" "+t.Extra+" "+t.Text+" "+t.URL+" "+t.Title+" "+t.Hint), t.Requires...) {
+			if _, ok := k.Fields[f]; !ok {
+				return fmt.Errorf("kind %s/%s: refers to unknown field %q", k.ID, name, f)
+			}
+		}
+		switch t.Exercise {
+		case "choice":
+			if t.Options == nil || t.Options.From == "" {
+				return fmt.Errorf("kind %s/%s: choice needs options.from", k.ID, name)
+			}
+		case "map":
+			if t.Map == nil || t.Map.Shape == "" || (t.Map.Mode != "identify" && t.Map.Mode != "locate") {
+				return fmt.Errorf("kind %s/%s: map needs map.shape and map.mode identify|locate", k.ID, name)
+			}
+			if t.Map.Mode == "identify" && (t.Options == nil || t.Options.From == "") {
+				return fmt.Errorf("kind %s/%s: identify maps need options.from", k.ID, name)
+			}
+		case "order":
+			if t.Items == "" || k.Fields[t.Items].Type != "list" {
+				return fmt.Errorf("kind %s/%s: order needs items naming a list field", k.ID, name)
+			}
+		case "cloze":
+			if t.Text == "" {
+				return fmt.Errorf("kind %s/%s: cloze needs text with a [[gap]]", k.ID, name)
+			}
+		case "read":
+			if t.URL == "" {
+				return fmt.Errorf("kind %s/%s: read needs url", k.ID, name)
+			}
+		}
+	}
+	return nil
+}
+
+// EffectiveGrading returns the template's grading, defaulted by exercise.
+func (t TemplateSpec) EffectiveGrading() string {
+	if t.Grading != "" {
+		return t.Grading
+	}
+	switch t.Exercise {
+	case "choice", "map":
+		return "choice"
+	case "typed", "cloze":
+		return "fuzzy"
+	case "reveal":
+		return "self"
+	case "order":
+		return "order"
+	default:
+		return "none"
+	}
+}
+
+// EffectiveSchedule returns the template's schedule, defaulted by exercise.
+func (t TemplateSpec) EffectiveSchedule() string {
+	if t.Schedule != "" {
+		return t.Schedule
+	}
+	switch t.Exercise {
+	case "read", "fact":
+		return "once"
+	default:
+		return "srs"
+	}
+}

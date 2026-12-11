@@ -1,0 +1,145 @@
+// Package session composes finite visits: a handful of cards chosen from
+// what is due, what is at the edge of your skill, and what you are
+// interested in, then a closing screen.
+package session
+
+import (
+	"database/sql"
+
+	"github.com/kylegrover/boredroom/core/ledger"
+	"github.com/kylegrover/boredroom/core/model"
+)
+
+// Model projects session events into d_session.
+type Model struct{}
+
+func (Model) ID() string   { return "session" }
+func (Model) Version() int { return 1 }
+
+func (Model) Reset(tx *sql.Tx) error {
+	_, err := tx.Exec(`DROP TABLE IF EXISTS d_session;
+	CREATE TABLE d_session (
+		session_id TEXT PRIMARY KEY,
+		started INTEGER NOT NULL, ended INTEGER,
+		size INTEGER NOT NULL, extra INTEGER NOT NULL DEFAULT 0,
+		shown INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0,
+		correct INTEGER NOT NULL DEFAULT 0, skipped INTEGER NOT NULL DEFAULT 0,
+		last_at INTEGER NOT NULL, current_card TEXT, reason TEXT
+	);
+	CREATE INDEX d_session_started ON d_session(started);`)
+	return err
+}
+
+// StartData is the payload of session_started.
+type StartData struct {
+	Size  int    `json:"size"`
+	Extra bool   `json:"extra,omitempty"` // past the daily new-card limit, on request
+	Via   string `json:"via,omitempty"`   // page | api
+}
+
+// EndData is the payload of session_ended.
+type EndData struct {
+	Reason string `json:"reason"` // done | enough | empty | idle
+}
+
+func (Model) Apply(tx *sql.Tx, ev *ledger.Event, _ *model.Env) error {
+	if ev.SessionID == "" {
+		return nil
+	}
+	var err error
+	switch ev.Verb {
+	case ledger.SessionStart:
+		var d StartData
+		ev.DataInto(&d)
+		extra := 0
+		if d.Extra {
+			extra = 1
+		}
+		_, err = tx.Exec(`INSERT INTO d_session(session_id, started, size, extra, last_at) VALUES (?,?,?,?,?)
+			ON CONFLICT(session_id) DO NOTHING`, ev.SessionID, ev.TS, d.Size, extra, ev.TS)
+	case ledger.Presented:
+		_, err = tx.Exec(`UPDATE d_session SET shown=shown+1, current_card=?, last_at=? WHERE session_id=?`, ev.CardID, ev.TS, ev.SessionID)
+	case ledger.Answered, ledger.Finished:
+		hit := 0
+		if ev.Correct != nil && *ev.Correct {
+			hit = 1
+		}
+		_, err = tx.Exec(`UPDATE d_session SET answered=answered+1, correct=correct+?, last_at=?,
+			current_card=CASE WHEN current_card=? THEN NULL ELSE current_card END WHERE session_id=?`, hit, ev.TS, ev.CardID, ev.SessionID)
+	case ledger.Revealed:
+		_, err = tx.Exec(`UPDATE d_session SET answered=answered+1, last_at=?,
+			current_card=CASE WHEN current_card=? THEN NULL ELSE current_card END WHERE session_id=?`, ev.TS, ev.CardID, ev.SessionID)
+	case ledger.Skipped:
+		_, err = tx.Exec(`UPDATE d_session SET skipped=skipped+1, last_at=?,
+			current_card=CASE WHEN current_card=? THEN NULL ELSE current_card END WHERE session_id=?`, ev.TS, ev.CardID, ev.SessionID)
+	case ledger.SessionEnd:
+		var d EndData
+		ev.DataInto(&d)
+		_, err = tx.Exec(`UPDATE d_session SET ended=?, reason=?, current_card=NULL, last_at=? WHERE session_id=?`, ev.TS, d.Reason, ev.TS, ev.SessionID)
+	default:
+		_, err = tx.Exec(`UPDATE d_session SET last_at=? WHERE session_id=? AND ended IS NULL`, ev.TS, ev.SessionID)
+	}
+	return err
+}
+
+// State is one session's row.
+type State struct {
+	ID          string
+	Started     int64
+	Ended       int64
+	Size        int
+	Extra       bool
+	Shown       int
+	Answered    int
+	Correct     int
+	Skipped     int
+	LastAt      int64
+	CurrentCard string
+	Reason      string
+}
+
+// Get loads a session.
+func Get(x ledger.Execer, id string) (*State, error) {
+	return scan(x.QueryRow(`SELECT session_id, started, coalesce(ended,0), size, extra, shown, answered, correct, skipped,
+		last_at, coalesce(current_card,''), coalesce(reason,'') FROM d_session WHERE session_id=?`, id))
+}
+
+// Latest returns the most recent session, or nil.
+func Latest(x ledger.Execer) (*State, error) {
+	s, err := scan(x.QueryRow(`SELECT session_id, started, coalesce(ended,0), size, extra, shown, answered, correct, skipped,
+		last_at, coalesce(current_card,''), coalesce(reason,'') FROM d_session ORDER BY started DESC LIMIT 1`))
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	return s, err
+}
+
+// Recent returns the newest sessions.
+func Recent(x ledger.Execer, n int) ([]*State, error) {
+	rows, err := x.Query(`SELECT session_id, started, coalesce(ended,0), size, extra, shown, answered, correct, skipped,
+		last_at, coalesce(current_card,''), coalesce(reason,'') FROM d_session ORDER BY started DESC LIMIT ?`, n)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*State
+	for rows.Next() {
+		s, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func scan(r interface{ Scan(...any) error }) (*State, error) {
+	var s State
+	var extra int
+	if err := r.Scan(&s.ID, &s.Started, &s.Ended, &s.Size, &extra, &s.Shown, &s.Answered, &s.Correct, &s.Skipped,
+		&s.LastAt, &s.CurrentCard, &s.Reason); err != nil {
+		return nil, err
+	}
+	s.Extra = extra == 1
+	return &s, nil
+}

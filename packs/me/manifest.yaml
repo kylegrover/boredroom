@@ -1,0 +1,9 @@
+id: me
+name: Your own notes
+version: 0.1.0
+engine: ">=0.1"
+provides: [me]
+description: >
+  The kinds behind quick add: a question and answer, a fact worth seeing
+  once, and a link to read. It ships no notes; everything in it is yours.
+license: "MIT"

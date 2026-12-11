@@ -1,0 +1,12 @@
+{"id":"lang","title":"Languages"}
+{"id":"lang.korean","title":"Korean","parent_id":"lang"}
+{"id":"lang.korean.hangul","title":"Hangul","parent_id":"lang.korean"}
+{"id":"lang.korean.hangul.consonants","title":"Consonants","parent_id":"lang.korean.hangul"}
+{"id":"lang.korean.hangul.double-consonants","title":"Double consonants","parent_id":"lang.korean.hangul"}
+{"id":"lang.korean.hangul.vowels","title":"Vowels","parent_id":"lang.korean.hangul"}
+{"id":"lang.korean.hangul.compound-vowels","title":"Compound vowels","parent_id":"lang.korean.hangul"}
+{"id":"lang.korean.syllables","title":"Syllable blocks","parent_id":"lang.korean"}
+{"id":"lang.korean.syllables.open","title":"Open syllables","parent_id":"lang.korean.syllables"}
+{"id":"lang.korean.syllables.batchim","title":"Syllables with a final consonant","parent_id":"lang.korean.syllables"}
+{"id":"lang.korean.words","title":"First words","parent_id":"lang.korean"}
+{"id":"lang.korean.about","title":"About Hangul","parent_id":"lang.korean"}

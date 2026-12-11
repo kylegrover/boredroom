@@ -1,0 +1,15 @@
+id: me/fact
+version: 1
+title: Fact
+fields:
+  id: {type: string, key: true}
+  text: {type: text, primary: true}
+  source: {type: url}
+  topic: {type: concept}
+templates:
+  card:
+    exercise: fact
+    prompt: "{{text}}"
+    extra: "{{source}}"
+    requires: [text]
+    concepts: ["{{topic}}"]

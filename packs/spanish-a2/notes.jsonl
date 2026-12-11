@@ -1,0 +1,236 @@
+{"kind": "spanish-a2/word", "fields": {"key": "la-madre", "word": "la madre", "accept": ["la madre", "madre"], "meaning": "mother", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-padre", "word": "el padre", "accept": ["el padre", "padre"], "meaning": "father", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-hermano", "word": "el hermano", "accept": ["el hermano", "hermano"], "meaning": "brother", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-hermana", "word": "la hermana", "accept": ["la hermana", "hermana"], "meaning": "sister", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-hijo", "word": "el hijo", "accept": ["el hijo", "hijo"], "meaning": "son", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-hija", "word": "la hija", "accept": ["la hija", "hija"], "meaning": "daughter", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-abuelo", "word": "el abuelo", "accept": ["el abuelo", "abuelo"], "meaning": "grandfather", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-abuela", "word": "la abuela", "accept": ["la abuela", "abuela"], "meaning": "grandmother", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-amigo", "word": "el amigo", "accept": ["el amigo", "amigo"], "meaning": "friend", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-vecino", "word": "el vecino", "accept": ["el vecino", "vecino"], "meaning": "neighbor", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-nino", "word": "el niño", "accept": ["el niño", "niño"], "meaning": "child / boy", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-mujer", "word": "la mujer", "accept": ["la mujer", "mujer"], "meaning": "woman / wife", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-hombre", "word": "el hombre", "accept": ["el hombre", "hombre"], "meaning": "man", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-gente", "word": "la gente", "accept": ["la gente", "gente"], "meaning": "people", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-jefe", "word": "el jefe", "accept": ["el jefe", "jefe"], "meaning": "boss", "topic": "people"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-pan", "word": "el pan", "accept": ["el pan", "pan"], "meaning": "bread", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-agua", "word": "el agua", "accept": ["el agua", "agua"], "meaning": "water", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-leche", "word": "la leche", "accept": ["la leche", "leche"], "meaning": "milk", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-huevo", "word": "el huevo", "accept": ["el huevo", "huevo"], "meaning": "egg", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-manzana", "word": "la manzana", "accept": ["la manzana", "manzana"], "meaning": "apple", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-queso", "word": "el queso", "accept": ["el queso", "queso"], "meaning": "cheese", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-carne", "word": "la carne", "accept": ["la carne", "carne"], "meaning": "meat", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-pescado", "word": "el pescado", "accept": ["el pescado", "pescado"], "meaning": "fish (food)", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-pollo", "word": "el pollo", "accept": ["el pollo", "pollo"], "meaning": "chicken", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-arroz", "word": "el arroz", "accept": ["el arroz", "arroz"], "meaning": "rice", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-cerveza", "word": "la cerveza", "accept": ["la cerveza", "cerveza"], "meaning": "beer", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-vino", "word": "el vino", "accept": ["el vino", "vino"], "meaning": "wine", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-cena", "word": "la cena", "accept": ["la cena", "cena"], "meaning": "dinner", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-desayuno", "word": "el desayuno", "accept": ["el desayuno", "desayuno"], "meaning": "breakfast", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-almuerzo", "word": "el almuerzo", "accept": ["el almuerzo", "almuerzo"], "meaning": "lunch", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-cuenta", "word": "la cuenta", "accept": ["la cuenta", "cuenta"], "meaning": "the bill / the check", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-cuchara", "word": "la cuchara", "accept": ["la cuchara", "cuchara"], "meaning": "spoon", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-cuchillo", "word": "el cuchillo", "accept": ["el cuchillo", "cuchillo"], "meaning": "knife", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-tenedor", "word": "el tenedor", "accept": ["el tenedor", "tenedor"], "meaning": "fork", "topic": "food"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-casa", "word": "la casa", "accept": ["la casa", "casa"], "meaning": "house", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-cocina", "word": "la cocina", "accept": ["la cocina", "cocina"], "meaning": "kitchen", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-bano", "word": "el baño", "accept": ["el baño", "baño"], "meaning": "bathroom", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-dormitorio", "word": "el dormitorio", "accept": ["el dormitorio", "dormitorio"], "meaning": "bedroom", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-puerta", "word": "la puerta", "accept": ["la puerta", "puerta"], "meaning": "door", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-ventana", "word": "la ventana", "accept": ["la ventana", "ventana"], "meaning": "window", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-mesa", "word": "la mesa", "accept": ["la mesa", "mesa"], "meaning": "table", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-silla", "word": "la silla", "accept": ["la silla", "silla"], "meaning": "chair", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-cama", "word": "la cama", "accept": ["la cama", "cama"], "meaning": "bed", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-llave", "word": "la llave", "accept": ["la llave", "llave"], "meaning": "key", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-piso", "word": "el piso", "accept": ["el piso", "piso"], "meaning": "floor / apartment", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-calle", "word": "la calle", "accept": ["la calle", "calle"], "meaning": "street", "topic": "home"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-ciudad", "word": "la ciudad", "accept": ["la ciudad", "ciudad"], "meaning": "city", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-pueblo", "word": "el pueblo", "accept": ["el pueblo", "pueblo"], "meaning": "town / village", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-playa", "word": "la playa", "accept": ["la playa", "playa"], "meaning": "beach", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-mercado", "word": "el mercado", "accept": ["el mercado", "mercado"], "meaning": "market", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-tienda", "word": "la tienda", "accept": ["la tienda", "tienda"], "meaning": "shop / store", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-banco", "word": "el banco", "accept": ["el banco", "banco"], "meaning": "bank", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-hospital", "word": "el hospital", "accept": ["el hospital", "hospital"], "meaning": "hospital", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-escuela", "word": "la escuela", "accept": ["la escuela", "escuela"], "meaning": "school", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-biblioteca", "word": "la biblioteca", "accept": ["la biblioteca", "biblioteca"], "meaning": "library", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-iglesia", "word": "la iglesia", "accept": ["la iglesia", "iglesia"], "meaning": "church", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-parque", "word": "el parque", "accept": ["el parque", "parque"], "meaning": "park", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-estacion", "word": "la estación", "accept": ["la estación", "estación"], "meaning": "station", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-aeropuerto", "word": "el aeropuerto", "accept": ["el aeropuerto", "aeropuerto"], "meaning": "airport", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-oficina", "word": "la oficina", "accept": ["la oficina", "oficina"], "meaning": "office", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-campo", "word": "el campo", "accept": ["el campo", "campo"], "meaning": "countryside / field", "topic": "places"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-viaje", "word": "el viaje", "accept": ["el viaje", "viaje"], "meaning": "trip / journey", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-billete", "word": "el billete", "accept": ["el billete", "billete"], "meaning": "ticket", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-tren", "word": "el tren", "accept": ["el tren", "tren"], "meaning": "train", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-avion", "word": "el avión", "accept": ["el avión", "avión"], "meaning": "plane", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-coche", "word": "el coche", "accept": ["el coche", "coche"], "meaning": "car", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-maleta", "word": "la maleta", "accept": ["la maleta", "maleta"], "meaning": "suitcase", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-mapa", "word": "el mapa", "accept": ["el mapa", "mapa"], "meaning": "map", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-habitacion", "word": "la habitación", "accept": ["la habitación", "habitación"], "meaning": "room", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-izquierda", "word": "la izquierda", "accept": ["la izquierda", "izquierda"], "meaning": "left", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-derecha", "word": "la derecha", "accept": ["la derecha", "derecha"], "meaning": "right (direction)", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "cerca", "word": "cerca", "accept": ["cerca"], "meaning": "near / close", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "lejos", "word": "lejos", "accept": ["lejos"], "meaning": "far", "topic": "travel"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-dia", "word": "el día", "accept": ["el día", "día"], "meaning": "day", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-semana", "word": "la semana", "accept": ["la semana", "semana"], "meaning": "week", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-mes", "word": "el mes", "accept": ["el mes", "mes"], "meaning": "month", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-ano", "word": "el año", "accept": ["el año", "año"], "meaning": "year", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-hora", "word": "la hora", "accept": ["la hora", "hora"], "meaning": "hour", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "hoy", "word": "hoy", "accept": ["hoy"], "meaning": "today", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "manana", "word": "mañana", "accept": ["mañana"], "meaning": "tomorrow", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "ayer", "word": "ayer", "accept": ["ayer"], "meaning": "yesterday", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "ahora", "word": "ahora", "accept": ["ahora"], "meaning": "now", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "siempre", "word": "siempre", "accept": ["siempre"], "meaning": "always", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "nunca", "word": "nunca", "accept": ["nunca"], "meaning": "never", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "a-veces", "word": "a veces", "accept": ["a veces"], "meaning": "sometimes", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "temprano", "word": "temprano", "accept": ["temprano"], "meaning": "early", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "tarde", "word": "tarde", "accept": ["tarde"], "meaning": "late", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-noche", "word": "la noche", "accept": ["la noche", "noche"], "meaning": "night", "topic": "time"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-cabeza", "word": "la cabeza", "accept": ["la cabeza", "cabeza"], "meaning": "head", "topic": "body"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-mano", "word": "la mano", "accept": ["la mano", "mano"], "meaning": "hand", "topic": "body"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-pie", "word": "el pie", "accept": ["el pie", "pie"], "meaning": "foot", "topic": "body"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-ojo", "word": "el ojo", "accept": ["el ojo", "ojo"], "meaning": "eye", "topic": "body"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-boca", "word": "la boca", "accept": ["la boca", "boca"], "meaning": "mouth", "topic": "body"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-brazo", "word": "el brazo", "accept": ["el brazo", "brazo"], "meaning": "arm", "topic": "body"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-pierna", "word": "la pierna", "accept": ["la pierna", "pierna"], "meaning": "leg", "topic": "body"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-corazon", "word": "el corazón", "accept": ["el corazón", "corazón"], "meaning": "heart", "topic": "body"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-diente", "word": "el diente", "accept": ["el diente", "diente"], "meaning": "tooth", "topic": "body"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-espalda", "word": "la espalda", "accept": ["la espalda", "espalda"], "meaning": "back", "topic": "body"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "ser", "word": "ser", "accept": ["ser"], "meaning": "to be (permanent)", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "estar", "word": "estar", "accept": ["estar"], "meaning": "to be (state or place)", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "tener", "word": "tener", "accept": ["tener"], "meaning": "to have", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "hacer", "word": "hacer", "accept": ["hacer"], "meaning": "to do / to make", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "ir", "word": "ir", "accept": ["ir"], "meaning": "to go", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "venir", "word": "venir", "accept": ["venir"], "meaning": "to come", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "decir", "word": "decir", "accept": ["decir"], "meaning": "to say / to tell", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "poder", "word": "poder", "accept": ["poder"], "meaning": "to be able to / can", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "querer", "word": "querer", "accept": ["querer"], "meaning": "to want / to love", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "saber", "word": "saber", "accept": ["saber"], "meaning": "to know (a fact)", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "conocer", "word": "conocer", "accept": ["conocer"], "meaning": "to know (a person or place)", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "ver", "word": "ver", "accept": ["ver"], "meaning": "to see", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "dar", "word": "dar", "accept": ["dar"], "meaning": "to give", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "hablar", "word": "hablar", "accept": ["hablar"], "meaning": "to speak / to talk", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "comer", "word": "comer", "accept": ["comer"], "meaning": "to eat", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "beber", "word": "beber", "accept": ["beber"], "meaning": "to drink", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "vivir", "word": "vivir", "accept": ["vivir"], "meaning": "to live", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "trabajar", "word": "trabajar", "accept": ["trabajar"], "meaning": "to work", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "estudiar", "word": "estudiar", "accept": ["estudiar"], "meaning": "to study", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "comprar", "word": "comprar", "accept": ["comprar"], "meaning": "to buy", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "pagar", "word": "pagar", "accept": ["pagar"], "meaning": "to pay", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "abrir", "word": "abrir", "accept": ["abrir"], "meaning": "to open", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "cerrar", "word": "cerrar", "accept": ["cerrar"], "meaning": "to close", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "empezar", "word": "empezar", "accept": ["empezar"], "meaning": "to begin / to start", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "terminar", "word": "terminar", "accept": ["terminar"], "meaning": "to finish", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "volver", "word": "volver", "accept": ["volver"], "meaning": "to return / to come back", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "salir", "word": "salir", "accept": ["salir"], "meaning": "to leave / to go out", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "llegar", "word": "llegar", "accept": ["llegar"], "meaning": "to arrive", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "dormir", "word": "dormir", "accept": ["dormir"], "meaning": "to sleep", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "pensar", "word": "pensar", "accept": ["pensar"], "meaning": "to think", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "buscar", "word": "buscar", "accept": ["buscar"], "meaning": "to look for", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "encontrar", "word": "encontrar", "accept": ["encontrar"], "meaning": "to find", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "necesitar", "word": "necesitar", "accept": ["necesitar"], "meaning": "to need", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "esperar", "word": "esperar", "accept": ["esperar"], "meaning": "to wait / to hope", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "llamar", "word": "llamar", "accept": ["llamar"], "meaning": "to call", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "escribir", "word": "escribir", "accept": ["escribir"], "meaning": "to write", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "leer", "word": "leer", "accept": ["leer"], "meaning": "to read", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "entender", "word": "entender", "accept": ["entender"], "meaning": "to understand", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "ayudar", "word": "ayudar", "accept": ["ayudar"], "meaning": "to help", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "gustar", "word": "gustar", "accept": ["gustar"], "meaning": "to please / to like", "topic": "verbs"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "grande", "word": "grande", "accept": ["grande"], "meaning": "big", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "pequeno", "word": "pequeño", "accept": ["pequeño"], "meaning": "small", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "nuevo", "word": "nuevo", "accept": ["nuevo"], "meaning": "new", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "viejo", "word": "viejo", "accept": ["viejo"], "meaning": "old", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "bueno", "word": "bueno", "accept": ["bueno"], "meaning": "good", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "malo", "word": "malo", "accept": ["malo"], "meaning": "bad", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "caro", "word": "caro", "accept": ["caro"], "meaning": "expensive", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "barato", "word": "barato", "accept": ["barato"], "meaning": "cheap", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "facil", "word": "fácil", "accept": ["fácil"], "meaning": "easy", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "dificil", "word": "difícil", "accept": ["difícil"], "meaning": "difficult / hard", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "rapido", "word": "rápido", "accept": ["rápido"], "meaning": "fast", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "lento", "word": "lento", "accept": ["lento"], "meaning": "slow", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "caliente", "word": "caliente", "accept": ["caliente"], "meaning": "hot (to the touch)", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "frio", "word": "frío", "accept": ["frío"], "meaning": "cold", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "cansado", "word": "cansado", "accept": ["cansado"], "meaning": "tired", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "contento", "word": "contento", "accept": ["contento"], "meaning": "happy / pleased", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "triste", "word": "triste", "accept": ["triste"], "meaning": "sad", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "enfermo", "word": "enfermo", "accept": ["enfermo"], "meaning": "ill / sick", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "ocupado", "word": "ocupado", "accept": ["ocupado"], "meaning": "busy", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "lleno", "word": "lleno", "accept": ["lleno"], "meaning": "full", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "vacio", "word": "vacío", "accept": ["vacío"], "meaning": "empty", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "limpio", "word": "limpio", "accept": ["limpio"], "meaning": "clean", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "sucio", "word": "sucio", "accept": ["sucio"], "meaning": "dirty", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "bonito", "word": "bonito", "accept": ["bonito"], "meaning": "pretty / nice", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "rojo", "word": "rojo", "accept": ["rojo"], "meaning": "red", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "azul", "word": "azul", "accept": ["azul"], "meaning": "blue", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "verde", "word": "verde", "accept": ["verde"], "meaning": "green", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "amarillo", "word": "amarillo", "accept": ["amarillo"], "meaning": "yellow", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "negro", "word": "negro", "accept": ["negro"], "meaning": "black", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "blanco", "word": "blanco", "accept": ["blanco"], "meaning": "white", "topic": "describing"}, "difficulty": 0.2}
+{"kind": "spanish-a2/word", "fields": {"key": "el-dinero", "word": "el dinero", "accept": ["el dinero", "dinero"], "meaning": "money", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-trabajo", "word": "el trabajo", "accept": ["el trabajo", "trabajo"], "meaning": "work / job", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-libro", "word": "el libro", "accept": ["el libro", "libro"], "meaning": "book", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-ropa", "word": "la ropa", "accept": ["la ropa", "ropa"], "meaning": "clothes", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-telefono", "word": "el teléfono", "accept": ["el teléfono", "teléfono"], "meaning": "phone", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-pregunta", "word": "la pregunta", "accept": ["la pregunta", "pregunta"], "meaning": "question", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-respuesta", "word": "la respuesta", "accept": ["la respuesta", "respuesta"], "meaning": "answer", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-tiempo", "word": "el tiempo", "accept": ["el tiempo", "tiempo"], "meaning": "time / weather", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-lluvia", "word": "la lluvia", "accept": ["la lluvia", "lluvia"], "meaning": "rain", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-sol", "word": "el sol", "accept": ["el sol", "sol"], "meaning": "sun", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-perro", "word": "el perro", "accept": ["el perro", "perro"], "meaning": "dog", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-gato", "word": "el gato", "accept": ["el gato", "gato"], "meaning": "cat", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-musica", "word": "la música", "accept": ["la música", "música"], "meaning": "music", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "la-pelicula", "word": "la película", "accept": ["la película", "película"], "meaning": "film / movie", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "el-regalo", "word": "el regalo", "accept": ["el regalo", "regalo"], "meaning": "present / gift", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "por-favor", "word": "por favor", "accept": ["por favor"], "meaning": "please", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "gracias", "word": "gracias", "accept": ["gracias"], "meaning": "thank you", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "de-nada", "word": "de nada", "accept": ["de nada"], "meaning": "you're welcome", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "lo-siento", "word": "lo siento", "accept": ["lo siento"], "meaning": "I'm sorry", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/word", "fields": {"key": "cuanto-cuesta", "word": "¿cuánto cuesta?", "accept": ["¿cuánto cuesta?", "cuánto cuesta"], "meaning": "how much does it cost?", "topic": "everyday"}, "difficulty": 0.0}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c01-preterite", "text": "Ayer [[fui::ir]] al cine con mis amigos.", "english": "Yesterday I went to the cinema with my friends.", "point": "preterite"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c02-preterite", "text": "La semana pasada [[comimos::comer, nosotros]] en un restaurante nuevo.", "english": "Last week we ate at a new restaurant.", "point": "preterite"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c03-preterite", "text": "Mi hermana [[vivió::vivir]] en Madrid durante dos años.", "english": "My sister lived in Madrid for two years.", "point": "preterite"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c04-preterite", "text": "¿[[Hablaste::hablar, tú]] con tu madre anoche?", "english": "Did you talk to your mother last night?", "point": "preterite"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c05-preterite", "text": "Ellos [[llegaron::llegar]] tarde a la reunión.", "english": "They arrived late to the meeting.", "point": "preterite"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c06-preterite", "text": "El año pasado [[hice::hacer]] un viaje a México.", "english": "Last year I took a trip to Mexico.", "point": "preterite"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c07-imperfect", "text": "Cuando era niño, [[jugaba::jugar]] en el parque todos los días.", "english": "When I was a child, I played in the park every day.", "point": "imperfect"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c08-imperfect", "text": "Mis abuelos [[vivían::vivir]] en el campo.", "english": "My grandparents used to live in the countryside.", "point": "imperfect"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c09-imperfect", "text": "Antes [[tenía::tener]] un perro muy grande.", "english": "I used to have a very big dog.", "point": "imperfect"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c10-imperfect", "text": "[[Hacía::hacer]] mucho frío cuando salimos.", "english": "It was very cold when we went out.", "point": "imperfect"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c11-ir-a", "text": "Mañana [[voy::ir]] a ir al mercado.", "english": "Tomorrow I'm going to go to the market.", "point": "ir-a"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c12-ir-a", "text": "¿Qué [[vas::ir, tú]] a hacer este fin de semana?", "english": "What are you going to do this weekend?", "point": "ir-a"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c13-perfect", "text": "Hoy [[he::haber]] trabajado mucho.", "english": "Today I have worked a lot.", "point": "perfect"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c14-perfect", "text": "¿[[Has::haber, tú]] visto mis llaves?", "english": "Have you seen my keys?", "point": "perfect"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c15-perfect", "text": "Nunca hemos [[estado::estar]] en Argentina.", "english": "We have never been to Argentina.", "point": "perfect"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c16-ser-estar", "text": "Mi casa [[es::ser]] pequeña pero bonita.", "english": "My house is small but pretty.", "point": "ser-estar"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c17-ser-estar", "text": "La sopa [[está::estar]] muy caliente.", "english": "The soup is very hot.", "point": "ser-estar"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c18-ser-estar", "text": "Mi padre [[es::ser]] médico.", "english": "My father is a doctor.", "point": "ser-estar"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c19-ser-estar", "text": "¿Dónde [[está::estar]] la estación de tren?", "english": "Where is the train station?", "point": "ser-estar"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c20-ser-estar", "text": "Hoy [[estoy::estar]] muy cansado.", "english": "Today I am very tired.", "point": "ser-estar"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c21-gustar", "text": "A mí me [[gusta::gustar]] el café sin azúcar.", "english": "I like coffee without sugar.", "point": "gustar"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c22-gustar", "text": "A mis hijos les [[gustan::gustar]] los perros.", "english": "My children like dogs.", "point": "gustar"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c23-gustar", "text": "¿Te [[gusta::gustar]] bailar?", "english": "Do you like to dance?", "point": "gustar"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c24-prepositions", "text": "Salgo de casa [[a::preposition]] las ocho.", "english": "I leave home at eight.", "point": "prepositions"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c25-por-para", "text": "Este regalo es [[para::por or para?]] ti.", "english": "This present is for you.", "point": "por-para"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c26-por-para", "text": "Gracias [[por::por or para?]] tu ayuda.", "english": "Thanks for your help.", "point": "por-para"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c27-por-para", "text": "Estudio español [[para::por or para?]] viajar a Perú.", "english": "I study Spanish in order to travel to Peru.", "point": "por-para"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c28-por-para", "text": "Caminamos [[por::por or para?]] el parque.", "english": "We walk through the park.", "point": "por-para"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c29-obligation", "text": "Tengo [[que::obligation]] trabajar mañana.", "english": "I have to work tomorrow.", "point": "obligation"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c30-hay", "text": "[[Hay::haber]] mucha gente en la playa.", "english": "There are a lot of people on the beach.", "point": "hay"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c31-comparisons", "text": "Mi hermano es más alto [[que::comparison]] yo.", "english": "My brother is taller than me.", "point": "comparisons"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c32-comparisons", "text": "Este libro es [[mejor::bueno, comparative]] que la película.", "english": "This book is better than the film.", "point": "comparisons"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c33-present", "text": "¿[[Puedes::poder, tú]] ayudarme, por favor?", "english": "Can you help me, please?", "point": "present"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c34-present", "text": "Nosotros [[queremos::querer]] comprar una casa.", "english": "We want to buy a house.", "point": "present"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c35-present", "text": "Yo no [[sé::saber]] dónde está el banco.", "english": "I don't know where the bank is.", "point": "present"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c36-present", "text": "¿[[Conoces::conocer, tú]] a mi amiga Laura?", "english": "Do you know my friend Laura?", "point": "present"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c37-present", "text": "Ella [[duerme::dormir]] ocho horas cada noche.", "english": "She sleeps eight hours every night.", "point": "present"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c38-progressive", "text": "Estoy [[leyendo::leer, gerund]] un libro muy interesante.", "english": "I'm reading a very interesting book.", "point": "progressive"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c39-progressive", "text": "¿Qué estás [[haciendo::hacer, gerund]]?", "english": "What are you doing?", "point": "progressive"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sentence", "fields": {"key": "c40-reflexive", "text": "Me [[levanto::levantarse]] a las siete todos los días.", "english": "I get up at seven every day.", "point": "reflexive"}, "difficulty": 0.4}
+{"kind": "spanish-a2/sequence", "fields": {"key": "o-days", "title": "Put the days of the week in order, starting with Monday", "items": ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]}}
+{"kind": "spanish-a2/sequence", "fields": {"key": "o-months-1", "title": "Put these months in order", "items": ["enero", "febrero", "marzo", "abril", "mayo", "junio"]}}
+{"kind": "spanish-a2/sequence", "fields": {"key": "o-months-2", "title": "Put these months in order", "items": ["julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]}}
+{"kind": "spanish-a2/fact", "fields": {"key": "f-days-lowercase", "text": "In Spanish, days of the week and months are written in lowercase: lunes, enero."}}
+{"kind": "spanish-a2/fact", "fields": {"key": "f-ser-estar", "text": "Spanish has two verbs for \"to be\": ser for what something is (identity, origin, job), estar for how or where it is (state, location)."}}
+{"kind": "spanish-a2/fact", "fields": {"key": "f-inverted", "text": "Spanish questions and exclamations open with an inverted mark: ¿Qué hora es? ¡Qué bien!"}}
+{"kind": "spanish-a2/fact", "fields": {"key": "f-el-agua", "text": "Feminine nouns that start with a stressed \"a\" take el in the singular to avoid two \"a\" sounds together: el agua, but las aguas."}}
+{"kind": "spanish-a2/link", "fields": {"key": "l-wikipedia-grammar", "title": "Spanish grammar on Wikipedia", "url": "https://en.wikipedia.org/wiki/Spanish_grammar", "why": "An overview of verbs, tenses and word order, good for seeing how the pieces fit."}}

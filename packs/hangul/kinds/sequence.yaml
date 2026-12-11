@@ -1,0 +1,14 @@
+id: hangul/sequence
+version: 1
+title: Put in order
+fields:
+  key: {type: string, key: true}
+  title: {type: string, primary: true}
+  items: {type: list}
+  group: {type: string}
+templates:
+  order:
+    exercise: order
+    title: "{{title}}"
+    items: items
+    concepts: ["lang.korean.{{group}}"]

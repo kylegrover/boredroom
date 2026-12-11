@@ -1,0 +1,40 @@
+id: world-flags/country
+version: 1
+title: Country flag and capital
+fields:
+  code: {type: string, key: true}
+  name: {type: string, primary: true}
+  aliases: {type: list}
+  flag: {type: image}
+  capital: {type: string}
+  region: {type: string}
+  continent: {type: string}
+  wikidata: {type: string}
+templates:
+  flag-to-name:
+    exercise: choice
+    title: Which country's flag is this?
+    prompt: "{{flag}}"
+    options: {from: name, near: region, n: 3}
+    extra: "{{name}}. Capital: {{capital}}."
+    concepts:
+      - "geo.flags.{{region}}"
+      - {id: "geo.country.{{code}}", weight: 0.3}
+  name-to-flag:
+    exercise: choice
+    title: "Which is the flag of {{name}}?"
+    options: {from: flag, near: region, n: 3}
+    difficulty: 0.3
+    concepts:
+      - "geo.flags.{{region}}"
+      - {id: "geo.country.{{code}}", weight: 0.3}
+  name-to-capital:
+    exercise: typed
+    title: "What is the capital of {{name}}?"
+    answer: "{{capital}}"
+    hint: "{{region}}"
+    requires: [capital]
+    difficulty: 0.8
+    concepts:
+      - "geo.capitals.{{region}}"
+      - {id: "geo.country.{{code}}", weight: 0.3}

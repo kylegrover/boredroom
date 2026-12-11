@@ -1,0 +1,470 @@
+// Package exercise prepares, renders and grades the core exercise types:
+// choice, reveal, typed, cloze, order, map, read and fact. Grading lives in
+// the core so every answer in the ledger was graded the same way.
+package exercise
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"math/rand/v2"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/kylegrover/boredroom/core/catalog"
+	"github.com/kylegrover/boredroom/core/ledger"
+)
+
+// Presented is what was shown, stored in the presented event so grading and
+// re-rendering use exactly the options the learner saw.
+type Presented struct {
+	Exercise string   `json:"exercise"`
+	Options  []string `json:"options,omitempty"` // choice and identify: note ids in display order
+	Items    []string `json:"items,omitempty"`   // order: items in display order
+	Expect   string   `json:"expect,omitempty"`  // expected value (note id or text)
+	Mode     string   `json:"mode,omitempty"`    // map: identify | locate
+	Kind     int      `json:"kind_version,omitempty"`
+}
+
+// Content is a prompt or option: text, an image, or both.
+type Content struct {
+	Text  string
+	Image string
+}
+
+// Option is one choice or order item.
+type Option struct {
+	Value string
+	Content
+}
+
+// MapShape is one country (or other shape) drawn on a map.
+type MapShape struct {
+	Value  string
+	Title  string
+	D      string
+	Class  string
+	Dot    bool
+	CX, CY float64
+	R      float64
+}
+
+// MapView is an SVG map in lon/-lat coordinates, scaled in x by ScaleX.
+type MapView struct {
+	ViewBox   string
+	ScaleX    float64
+	Shapes    []MapShape
+	Clickable bool
+}
+
+// View is everything a page needs to draw a card.
+type View struct {
+	CardID      string
+	Exercise    string
+	Title       string
+	Prompt      Content
+	Options     []Option
+	Map         *MapView
+	ClozeBefore string
+	ClozeAfter  string
+	ClozeHint   string
+	Items       []Option
+	Answer      string // reveal and fact: the back of the card
+	Extra       string
+	Hint        string
+	LinkURL     string
+	LinkTitle   string
+	Numeric     bool
+}
+
+// Response is what the learner sent back.
+type Response struct {
+	Value  string   // choice value, typed text, clicked shape
+	Values []string // order
+	Self   int      // reveal: 1 again, 2 hard, 3 good, 4 easy
+}
+
+// Result is a graded response.
+type Result struct {
+	Correct  *bool
+	Grade    int    // FSRS rating 1..4; 0 means no rating
+	Expected string // the right answer, for feedback
+	Given    string
+	Note     string // e.g. "Close: watch the accents"
+	Extra    string
+}
+
+// Loaded bundles a card with its note and kind.
+type Loaded struct {
+	Card *catalog.Card
+	Note *catalog.Note
+	Kind *catalog.KindSpec
+	T    catalog.TemplateSpec
+}
+
+// Load reads a card, its note and its template.
+func Load(x ledger.Execer, cat *catalog.Catalog, cardID string) (*Loaded, error) {
+	c, err := cat.Card(x, cardID)
+	if err != nil {
+		return nil, fmt.Errorf("card %s: %w", cardID, err)
+	}
+	n, err := cat.Note(x, c.NoteID)
+	if err != nil {
+		return nil, fmt.Errorf("note %s: %w", c.NoteID, err)
+	}
+	k, err := cat.Kind(x, n.KindID)
+	if err != nil {
+		return nil, fmt.Errorf("kind %s: %w", n.KindID, err)
+	}
+	t, ok := k.Templates[c.Template]
+	if !ok {
+		return nil, fmt.Errorf("kind %s has no template %s", k.ID, c.Template)
+	}
+	return &Loaded{Card: c, Note: n, Kind: k, T: t}, nil
+}
+
+func (l *Loaded) field(name string) string { return catalog.FieldString(l.Note.Fields[name]) }
+
+// Prepare decides the random parts of a presentation: which distractors,
+// in which order.
+func Prepare(x ledger.Execer, cat *catalog.Catalog, l *Loaded, rnd *rand.Rand) (*Presented, error) {
+	p := &Presented{Exercise: l.T.Exercise, Kind: l.Kind.Version}
+	switch l.T.Exercise {
+	case "choice":
+		opts, err := distractors(x, cat, l, l.T.Options, rnd)
+		if err != nil {
+			return nil, err
+		}
+		p.Options, p.Expect = opts, l.Note.ID
+	case "map":
+		p.Mode = l.T.Map.Mode
+		p.Expect = l.Note.ID
+		if p.Mode == "identify" {
+			opts, err := distractors(x, cat, l, l.T.Options, rnd)
+			if err != nil {
+				return nil, err
+			}
+			p.Options = opts
+		}
+	case "order":
+		items := listField(l.Note.Fields[l.T.Items])
+		if len(items) < 2 {
+			return nil, errors.New("order card needs at least two items")
+		}
+		shown := append([]string(nil), items...)
+		for tries := 0; tries < 10; tries++ {
+			rnd.Shuffle(len(shown), func(i, j int) { shown[i], shown[j] = shown[j], shown[i] })
+			if !equal(shown, items) {
+				break
+			}
+		}
+		p.Items = shown
+	case "typed":
+		p.Expect = catalog.Expand(l.T.Answer, l.Note.Fields)
+	case "cloze":
+		_, gap, _, _ := splitCloze(catalog.Expand(l.T.Text, l.Note.Fields))
+		p.Expect = gap
+	}
+	return p, nil
+}
+
+func listField(v any) []string {
+	l, _ := v.([]any)
+	out := make([]string, 0, len(l))
+	for _, e := range l {
+		out = append(out, catalog.FieldString(e))
+	}
+	return out
+}
+
+func equal(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// distractors picks the answer plus n other notes of the same kind,
+// preferring notes that share the near field (same region, same letter type).
+func distractors(x ledger.Execer, cat *catalog.Catalog, l *Loaded, o *catalog.OptionsSpec, rnd *rand.Rand) ([]string, error) {
+	n := 3
+	if o.N > 0 {
+		n = o.N
+	}
+	all, err := cat.NotesOfKind(x, l.Note.KindID)
+	if err != nil {
+		return nil, err
+	}
+	answerLabel := catalog.First(l.field(o.From))
+	near := ""
+	if o.Near != "" {
+		near = l.field(o.Near)
+	}
+	var close, far []string
+	labels := map[string]bool{answerLabel: true}
+	for _, c := range rnd.Perm(len(all)) {
+		cand := all[c]
+		lbl := catalog.First(catalog.FieldString(cand.Fields[o.From]))
+		if cand.ID == l.Note.ID || lbl == "" || labels[lbl] {
+			continue
+		}
+		// Notes that produce no card for this template (for example map
+		// shapes of territories) can still serve as distractors only if
+		// they would be valid answers somewhere; skip ones missing a
+		// required field.
+		skip := false
+		for _, r := range l.T.Requires {
+			if catalog.FieldString(cand.Fields[r]) == "" {
+				skip = true
+			}
+		}
+		if skip {
+			continue
+		}
+		labels[lbl] = true
+		if near != "" && catalog.FieldString(cand.Fields[o.Near]) == near {
+			close = append(close, cand.ID)
+		} else {
+			far = append(far, cand.ID)
+		}
+	}
+	picked := append(close, far...)
+	if len(picked) > n {
+		picked = picked[:n]
+	}
+	opts := append(picked, l.Note.ID)
+	rnd.Shuffle(len(opts), func(i, j int) { opts[i], opts[j] = opts[j], opts[i] })
+	return opts, nil
+}
+
+// AssetURL turns an image field into a URL the page can load.
+func AssetURL(n *catalog.Note, v string) string {
+	if v == "" {
+		return ""
+	}
+	if strings.HasPrefix(v, "https://") || strings.HasPrefix(v, "http://") || strings.HasPrefix(v, "/") {
+		return v
+	}
+	if pack, ok := strings.CutPrefix(n.SourceID, "pack:"); ok {
+		return "/packs/" + url.PathEscape(pack) + "/" + strings.TrimPrefix(v, "./")
+	}
+	return ""
+}
+
+// content renders a template string, as an image when it is exactly one
+// image field.
+func content(l *Loaded, n *catalog.Note, k *catalog.KindSpec, tmpl string) Content {
+	if f, ok := catalog.SoleField(tmpl); ok && k.Fields[f].Type == "image" {
+		return Content{Image: AssetURL(n, catalog.FieldString(n.Fields[f]))}
+	}
+	return Content{Text: catalog.Expand(tmpl, n.Fields)}
+}
+
+// Render draws a card exactly as it was presented.
+func Render(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented) (*View, error) {
+	t := l.T
+	v := &View{
+		CardID:   l.Card.ID,
+		Exercise: t.Exercise,
+		Title:    catalog.Expand(t.Title, l.Note.Fields),
+		Hint:     catalog.Expand(t.Hint, l.Note.Fields),
+		Extra:    catalog.Expand(t.Extra, l.Note.Fields),
+	}
+	if t.Prompt != "" {
+		v.Prompt = content(l, l.Note, l.Kind, t.Prompt)
+	}
+	switch t.Exercise {
+	case "choice":
+		opts, err := optionViews(x, cat, l, t.Options.From, p.Options)
+		if err != nil {
+			return nil, err
+		}
+		v.Options = opts
+	case "reveal", "fact":
+		v.Answer = strings.Join(catalog.Alternatives(catalog.Expand(t.Answer, l.Note.Fields)), " / ")
+		if t.Exercise == "fact" && v.Answer == "" {
+			v.Answer = v.Prompt.Text
+		}
+	case "typed":
+		v.Numeric = t.EffectiveGrading() == "numeric"
+	case "cloze":
+		before, _, hint, after := splitCloze(catalog.Expand(t.Text, l.Note.Fields))
+		v.ClozeBefore, v.ClozeHint, v.ClozeAfter = before, hint, after
+	case "order":
+		for _, it := range p.Items {
+			v.Items = append(v.Items, Option{Value: it, Content: Content{Text: it}})
+		}
+	case "read":
+		v.LinkURL = catalog.Expand(t.URL, l.Note.Fields)
+		v.LinkTitle = v.Title
+		if v.LinkTitle == "" {
+			v.LinkTitle = v.LinkURL
+		}
+	case "map":
+		mv, err := mapView(x, cat, l, p)
+		if err != nil {
+			return nil, err
+		}
+		v.Map = mv
+		if p.Mode == "identify" {
+			opts, err := optionViews(x, cat, l, t.Options.From, p.Options)
+			if err != nil {
+				return nil, err
+			}
+			v.Options = opts
+		}
+	}
+	return v, nil
+}
+
+func optionViews(x ledger.Execer, cat *catalog.Catalog, l *Loaded, from string, ids []string) ([]Option, error) {
+	var out []Option
+	for _, id := range ids {
+		n, err := cat.Note(x, id)
+		if err != nil {
+			return nil, err
+		}
+		var c Content
+		if l.Kind.Fields[from].Type == "image" {
+			c.Image = AssetURL(n, catalog.FieldString(n.Fields[from]))
+		} else {
+			c.Text = catalog.First(catalog.FieldString(n.Fields[from]))
+		}
+		out = append(out, Option{Value: id, Content: c})
+	}
+	return out, nil
+}
+
+// splitCloze splits "Yo [[fui::ir, past]] al cine" into before, gap, hint, after.
+func splitCloze(s string) (before, gap, hint, after string) {
+	i := strings.Index(s, "[[")
+	j := strings.Index(s, "]]")
+	if i < 0 || j < i {
+		return s, "", "", ""
+	}
+	gap = s[i+2 : j]
+	if g, h, ok := strings.Cut(gap, "::"); ok {
+		gap, hint = g, h
+	}
+	rest := strings.ReplaceAll(strings.ReplaceAll(s[j+2:], "[[", ""), "]]", "")
+	return s[:i], gap, hint, rest
+}
+
+// Grade grades a response against what was presented.
+func Grade(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented, r Response) (Result, error) {
+	t := l.T
+	res := Result{Given: r.Value, Extra: catalog.Expand(t.Extra, l.Note.Fields)}
+	switch t.Exercise {
+	case "choice", "map":
+		valid := p.Mode == "locate"
+		for _, o := range p.Options {
+			if o == r.Value {
+				valid = true
+			}
+		}
+		if !valid {
+			return res, fmt.Errorf("%q was not one of the options", r.Value)
+		}
+		from := ""
+		if t.Options != nil {
+			from = t.Options.From
+		} else if t.Map != nil {
+			from = t.Map.Label
+		}
+		if from == "" {
+			from = l.Kind.PrimaryField()
+		}
+		res.Expected = catalog.First(l.field(from))
+		if n, err := cat.Note(x, r.Value); err == nil {
+			if l.Kind.Fields[from].Type != "image" {
+				res.Given = catalog.First(catalog.FieldString(n.Fields[from]))
+			} else {
+				res.Given = catalog.First(catalog.FieldString(n.Fields[l.Kind.PrimaryField()]))
+				res.Expected = catalog.First(l.field(l.Kind.PrimaryField()))
+			}
+		}
+		ok := r.Value == p.Expect
+		res.Correct = &ok
+		res.Grade = gradeFor(ok)
+	case "typed", "cloze":
+		expect := p.Expect
+		res.Expected = catalog.First(expect)
+		g := t.EffectiveGrading()
+		switch g {
+		case "numeric":
+			ok := numericMatch(r.Value, expect, t.Tolerance)
+			res.Correct = &ok
+			res.Grade = gradeFor(ok)
+		case "exact":
+			ok := false
+			for _, a := range catalog.Alternatives(expect) {
+				if normSpace(r.Value) == normSpace(a) {
+					ok = true
+				}
+			}
+			res.Correct = &ok
+			res.Grade = gradeFor(ok)
+		default: // fuzzy
+			m := FuzzyMatch(r.Value, catalog.Alternatives(expect))
+			ok := m != NoMatch
+			res.Correct = &ok
+			switch m {
+			case Exact:
+				res.Grade = 3
+			case AccentsOnly:
+				res.Grade = 3
+				res.Note = "Right, but watch the accents."
+			case Typo:
+				res.Grade = 2
+				res.Note = "Close enough: check the spelling."
+			default:
+				res.Grade = 1
+			}
+		}
+	case "reveal":
+		if r.Self < 1 || r.Self > 4 {
+			return res, errors.New("reveal needs a self-grade from 1 to 4")
+		}
+		ok := r.Self >= 2
+		res.Correct = &ok
+		res.Grade = r.Self
+		res.Expected = catalog.Expand(t.Answer, l.Note.Fields)
+	case "order":
+		items := listField(l.Note.Fields[t.Items])
+		ok := equal(r.Values, items)
+		res.Correct = &ok
+		res.Grade = gradeFor(ok)
+		res.Expected = strings.Join(items, " → ")
+		res.Given = strings.Join(r.Values, " → ")
+	case "fact", "read":
+		res.Grade = 0 // acknowledged, not graded
+	}
+	return res, nil
+}
+
+func gradeFor(ok bool) int {
+	if ok {
+		return 3
+	}
+	return 1
+}
+
+func numericMatch(given, expect string, tol float64) bool {
+	g, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(given), ",", ""), 64)
+	if err != nil {
+		return false
+	}
+	for _, a := range catalog.Alternatives(expect) {
+		e, err := strconv.ParseFloat(strings.ReplaceAll(a, ",", ""), 64)
+		if err == nil && math.Abs(g-e) <= tol+1e-9 {
+			return true
+		}
+	}
+	return false
+}

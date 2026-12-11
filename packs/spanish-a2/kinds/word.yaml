@@ -1,0 +1,23 @@
+id: spanish-a2/word
+version: 1
+title: Spanish word
+fields:
+  key: {type: string, key: true}
+  word: {type: string, primary: true}
+  accept: {type: list}
+  meaning: {type: string}
+  topic: {type: string}
+templates:
+  es-en:
+    exercise: reveal
+    title: What does this mean?
+    prompt: "{{word}}"
+    answer: "{{meaning}}"
+    concepts: ["lang.spanish.vocab.{{topic}}"]
+  en-es:
+    exercise: typed
+    title: "In Spanish: {{meaning}}"
+    answer: "{{accept}}"
+    extra: "{{word}}"
+    difficulty: 0.6
+    concepts: ["lang.spanish.vocab.{{topic}}"]

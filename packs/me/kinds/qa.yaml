@@ -1,0 +1,17 @@
+id: me/qa
+version: 1
+title: Question and answer
+fields:
+  id: {type: string, key: true}
+  question: {type: text, primary: true}
+  answer: {type: text}
+  extra: {type: text}
+  topic: {type: concept}
+templates:
+  card:
+    exercise: reveal
+    prompt: "{{question}}"
+    answer: "{{answer}}"
+    extra: "{{extra}}"
+    requires: [question, answer]
+    concepts: ["{{topic}}"]

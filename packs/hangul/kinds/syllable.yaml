@@ -1,0 +1,14 @@
+id: hangul/syllable
+version: 1
+title: Syllable block
+fields:
+  key: {type: string, key: true}
+  syllable: {type: string, primary: true}
+  roman: {type: string}
+  group: {type: string}
+templates:
+  read:
+    exercise: typed
+    title: "How do you read {{syllable}}? Type it in Latin letters."
+    answer: "{{roman}}"
+    concepts: ["lang.korean.syllables.{{group}}"]

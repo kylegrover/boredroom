@@ -1,0 +1,15 @@
+id: spanish-a2/sentence
+version: 1
+title: Fill the gap
+fields:
+  key: {type: string, key: true}
+  text: {type: text, primary: true}
+  english: {type: text}
+  point: {type: string}
+templates:
+  gap:
+    exercise: cloze
+    title: Fill the gap
+    text: "{{text}}"
+    extra: "{{english}}"
+    concepts: ["lang.spanish.grammar.{{point}}"]
