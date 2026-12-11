@@ -124,7 +124,8 @@ func (e *Engine) Current(actor, sessionID string) (*Shown, error) {
 			if err != nil {
 				return err
 			}
-			p, err := exercise.Prepare(tx, e.Cat, l, e.Rand)
+			format := exercise.ChooseFormat(config.Formats(tx), l.Card, l.T, e.Rand)
+			p, err := exercise.Prepare(tx, e.Cat, l, format, e.Rand)
 			if err != nil {
 				// A card that can't be shown (bad data) is skipped, not fatal.
 				ev := &ledger.Event{Actor: "system", Verb: ledger.Rated, CardID: pick.CardID, SessionID: s.ID}
@@ -239,7 +240,7 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 		}
 		switch a.Kind {
 		case "answer":
-			if (l.T.Exercise == "typed" || l.T.Exercise == "cloze") && strings.TrimSpace(a.Response.Value) == "" {
+			if ex := pd.Presented.ExerciseFor(l.T); (ex == "typed" || ex == "cloze") && strings.TrimSpace(a.Response.Value) == "" {
 				return e.reveal(tx, base, l, pd, out)
 			}
 			res, err := exercise.Grade(tx, e.Cat, l, &pd.Presented, a.Response)
@@ -345,7 +346,7 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 func (e *Engine) reveal(tx *model.Tx, base func(string) *ledger.Event, l *exercise.Loaded, pd *presentedData, out *Outcome) error {
 	ev := base(ledger.Revealed)
 	exp := catalog.First(pd.Expect)
-	if l.T.Exercise != "typed" && l.T.Exercise != "cloze" {
+	if ex := pd.Presented.ExerciseFor(l.T); ex != "typed" && ex != "cloze" {
 		exp = catalog.First(catalog.Expand(l.T.Answer, l.Note.Fields))
 		if exp == "" {
 			exp = catalog.First(catalog.FieldString(l.Note.Fields[l.Kind.PrimaryField()]))

@@ -84,6 +84,9 @@ type Response struct {
 	Value  string   // choice value, typed text, clicked shape
 	Values []string // order
 	Self   int      // reveal: 1 again, 2 hard, 3 good, 4 easy
+	// Judged is set by the engine, never by a client: an AI judge said a
+	// typed answer that fuzzy matching rejected is still right.
+	Judged bool `json:"-"`
 }
 
 // Result is a graded response.
@@ -94,6 +97,7 @@ type Result struct {
 	Given    string `json:"given"`
 	Note     string `json:"note"` // e.g. "Close: watch the accents"
 	Extra    string `json:"extra"`
+	Judged   string `json:"judged,omitempty"` // "ai" when an AI judge accepted it
 }
 
 // Loaded bundles a card with its note and kind.
@@ -127,11 +131,21 @@ func Load(x ledger.Execer, cat *catalog.Catalog, cardID string) (*Loaded, error)
 
 func (l *Loaded) field(name string) string { return catalog.FieldString(l.Note.Fields[name]) }
 
-// Prepare decides the random parts of a presentation: which distractors,
-// in which order.
-func Prepare(x ledger.Execer, cat *catalog.Catalog, l *Loaded, rnd *rand.Rand) (*Presented, error) {
-	p := &Presented{Exercise: l.T.Exercise, Kind: l.Kind.Version}
-	switch l.T.Exercise {
+// Prepare decides the random parts of a presentation: which format, which
+// distractors, in which order. format is a preference; a format the template
+// doesn't offer falls back to its default.
+func Prepare(x ledger.Execer, cat *catalog.Catalog, l *Loaded, format string, rnd *rand.Rand) (*Presented, error) {
+	if format == "" || !l.T.Allows(format) {
+		format = l.T.Exercise
+	}
+	p := &Presented{Exercise: format, Kind: l.Kind.Version}
+	if l.T.Map != nil {
+		p.Mode = l.T.Map.Mode
+		if format == "choice" && p.Mode == "identify" {
+			p.Exercise = "map" // pick a name beside the highlighted map
+		}
+	}
+	switch p.Exercise {
 	case "choice":
 		opts, err := distractors(x, cat, l, l.T.Options, rnd)
 		if err != nil {
@@ -139,7 +153,6 @@ func Prepare(x ledger.Execer, cat *catalog.Catalog, l *Loaded, rnd *rand.Rand) (
 		}
 		p.Options, p.Expect = opts, l.Note.ID
 	case "map":
-		p.Mode = l.T.Map.Mode
 		p.Expect = l.Note.ID
 		if p.Mode == "identify" {
 			opts, err := distractors(x, cat, l, l.T.Options, rnd)
@@ -163,6 +176,9 @@ func Prepare(x ledger.Execer, cat *catalog.Catalog, l *Loaded, rnd *rand.Rand) (
 		p.Items = shown
 	case "typed":
 		p.Expect = catalog.Expand(l.T.Answer, l.Note.Fields)
+		if p.Expect == "" {
+			return nil, errors.New("typed card has no answer")
+		}
 	case "cloze":
 		_, gap, _, _ := splitCloze(catalog.Expand(l.T.Text, l.Note.Fields))
 		p.Expect = gap
@@ -270,9 +286,10 @@ func content(l *Loaded, n *catalog.Note, k *catalog.KindSpec, tmpl string) Conte
 // Render draws a card exactly as it was presented.
 func Render(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented) (*View, error) {
 	t := l.T
+	ex := p.exercise(t)
 	v := &View{
 		CardID:   l.Card.ID,
-		Exercise: t.Exercise,
+		Exercise: ex,
 		Title:    catalog.Expand(t.Title, l.Note.Fields),
 		Hint:     catalog.Expand(t.Hint, l.Note.Fields),
 		Extra:    catalog.Expand(t.Extra, l.Note.Fields),
@@ -280,7 +297,14 @@ func Render(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented) (*Vi
 	if t.Prompt != "" {
 		v.Prompt = content(l, l.Note, l.Kind, t.Prompt)
 	}
-	switch t.Exercise {
+	if t.Map != nil && ex != "map" && p.Mode == "identify" {
+		mv, err := mapView(x, cat, l, p) // the highlighted country beside a typed answer
+		if err != nil {
+			return nil, err
+		}
+		v.Map = mv
+	}
+	switch ex {
 	case "choice":
 		opts, err := optionViews(x, cat, l, t.Options.From, p.Options)
 		if err != nil {
@@ -289,11 +313,11 @@ func Render(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented) (*Vi
 		v.Options = opts
 	case "reveal", "fact":
 		v.Answer = strings.Join(catalog.Alternatives(catalog.Expand(t.Answer, l.Note.Fields)), " / ")
-		if t.Exercise == "fact" && v.Answer == "" {
+		if ex == "fact" && v.Answer == "" {
 			v.Answer = v.Prompt.Text
 		}
 	case "typed":
-		v.Numeric = t.EffectiveGrading() == "numeric"
+		v.Numeric = t.GradingFor(ex) == "numeric"
 	case "cloze":
 		before, _, hint, after := splitCloze(catalog.Expand(t.Text, l.Note.Fields))
 		v.ClozeBefore, v.ClozeHint, v.ClozeAfter = before, hint, after
@@ -323,6 +347,18 @@ func Render(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented) (*Vi
 	}
 	return v, nil
 }
+
+// exercise is the format this card was shown in; events written before
+// formats existed carry the template's exercise.
+func (p *Presented) exercise(t catalog.TemplateSpec) string {
+	if p.Exercise != "" {
+		return p.Exercise
+	}
+	return t.Exercise
+}
+
+// ExerciseFor returns the format a presentation used.
+func (p *Presented) ExerciseFor(t catalog.TemplateSpec) string { return p.exercise(t) }
 
 func optionViews(x ledger.Execer, cat *catalog.Catalog, l *Loaded, from string, ids []string) ([]Option, error) {
 	var out []Option
@@ -361,7 +397,8 @@ func splitCloze(s string) (before, gap, hint, after string) {
 func Grade(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented, r Response) (Result, error) {
 	t := l.T
 	res := Result{Given: r.Value, Extra: catalog.Expand(t.Extra, l.Note.Fields)}
-	switch t.Exercise {
+	ex := p.exercise(t)
+	switch ex {
 	case "choice", "map":
 		valid := p.Mode == "locate"
 		for _, o := range p.Options {
@@ -396,7 +433,7 @@ func Grade(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented, r Res
 	case "typed", "cloze":
 		expect := p.Expect
 		res.Expected = catalog.First(expect)
-		g := t.EffectiveGrading()
+		g := t.GradingFor(ex)
 		switch g {
 		case "numeric":
 			ok := numericMatch(r.Value, expect, t.Tolerance)
@@ -425,7 +462,14 @@ func Grade(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented, r Res
 				res.Grade = 2
 				res.Note = "Close enough: check the spelling."
 			default:
-				res.Grade = 1
+				if r.Judged {
+					ok = true
+					res.Grade = 3
+					res.Note = "Accepted as another name or spelling."
+					res.Judged = "ai"
+				} else {
+					res.Grade = 1
+				}
 			}
 		}
 	case "reveal":
@@ -447,6 +491,31 @@ func Grade(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented, r Res
 		res.Grade = 0 // acknowledged, not graded
 	}
 	return res, nil
+}
+
+// ChooseFormat picks how to ask a card from the learner's preferences:
+// concept prefix to formats in order of preference. The longest prefix that
+// matches one of the card's concepts wins; "mix" picks any format the
+// template offers. With no preference, the template's default is used.
+func ChooseFormat(prefs map[string][]string, c *catalog.Card, t catalog.TemplateSpec, rnd *rand.Rand) string {
+	best, bestLen := []string(nil), -1
+	for prefix, formats := range prefs {
+		for _, ref := range c.Concepts {
+			if (ref.ID == prefix || strings.HasPrefix(ref.ID, prefix+".") || prefix == "*") && len(prefix) > bestLen {
+				best, bestLen = formats, len(prefix)
+			}
+		}
+	}
+	for _, f := range best {
+		if f == "mix" {
+			all := t.FormatList()
+			return all[rnd.IntN(len(all))]
+		}
+		if t.Allows(f) {
+			return f
+		}
+	}
+	return t.Exercise
 }
 
 func gradeFor(ok bool) int {

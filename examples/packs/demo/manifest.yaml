@@ -1,0 +1,11 @@
+id: demo
+name: Demo
+version: 0.1.0
+engine: ">=0.1"
+provides: [demo]
+description: >
+  A tiny example of the pack format, which is only a way to import notes in
+  bulk. It has one note of each exercise type and answer format: planets to
+  type or pick, the planets in order, a gap to fill, shapes to name, and a
+  made-up island to find on a map. Nothing needs it.
+license: "Written for this project; same license as the repository"

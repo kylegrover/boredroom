@@ -37,8 +37,11 @@ type Pack struct {
 	Origin   string
 }
 
-// Packs maps pack ids to the folders that hold them: packs built into the
-// binary, and packs installed from a path into the data folder.
+// Packs maps pack ids to the folders that hold them. A pack is only a bulk
+// import format: a folder of kinds, concepts and notes that is applied as
+// one batch. The engine needs none; packs installed from a path are copied
+// into the data folder so a rebuild can read them again. A registry may also
+// hold packs compiled into a binary, though this one ships none.
 type Packs struct {
 	mu      sync.RWMutex
 	builtin fs.FS // a folder whose subfolders are packs
@@ -85,9 +88,6 @@ func (p *Packs) FS(id, origin string) (fs.FS, error) {
 					return sub, nil
 				}
 			}
-		}
-		if origin == "builtin" {
-			return nil, fmt.Errorf("no built-in pack %q", id)
 		}
 	}
 	if p.dataDir != "" {

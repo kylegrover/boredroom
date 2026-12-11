@@ -297,8 +297,8 @@ func (s *Server) closingFor(sid string) (*stageData, error) {
 // ---- learn ----
 
 func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) error {
-	if !s.E.Initialized() {
-		return s.render(w, "layout", s.base("setup"))
+	if !s.E.HasContent() {
+		return s.render(w, "layout", s.base("empty"))
 	}
 	st, err := s.E.ResumeOrStart("me")
 	if err != nil {
@@ -466,7 +466,7 @@ func (s *Server) currentView(sid string) (*exercise.View, error) {
 }
 
 // choiceFeedback adds the right option's picture when the options were
-// pictures (name to flag), since its name alone doesn't show it.
+// pictures (name to picture), since its name alone doesn't show it.
 func (s *Server) choiceFeedback(v *exercise.View, res *exercise.Result) (expected, given, image string) {
 	expected, given = res.Expected, res.Given
 	c, err := s.E.Cat.Card(s.E.DB, v.CardID)
@@ -543,7 +543,21 @@ func (s *Server) handleAdd(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	kind := r.FormValue("kind")
-	if kind != "qa" && kind != "fact" && kind != "link" {
+	switch kind {
+	case "qa", "fact", "link":
+	case "term":
+		fields["prompt"] = fields["question"]
+		delete(fields, "question")
+		var aliases []any
+		for _, a := range strings.Split(r.FormValue("aliases"), ",") {
+			if a = strings.TrimSpace(a); a != "" {
+				aliases = append(aliases, a)
+			}
+		}
+		if len(aliases) > 0 {
+			fields["aliases"] = aliases
+		}
+	default:
 		return userError{errors.New("unknown kind")}
 	}
 	if u, ok := fields["url"].(string); ok && !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {

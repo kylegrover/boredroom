@@ -9,12 +9,11 @@ import (
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/exercise"
 	"github.com/kylegrover/boredroom/core/ledger"
-	"github.com/kylegrover/boredroom/packs"
 )
 
 func open(t *testing.T) *engine.Engine {
 	t.Helper()
-	e, err := engine.Open("", packs.FS)
+	e, err := engine.Open("", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,14 +24,16 @@ func open(t *testing.T) *engine.Engine {
 	return e
 }
 
+// demoPack is the example pack in the repository; tests import it the way
+// anyone imports a pack folder.
+const demoPack = "../../examples/packs/demo"
+
 func installAll(t *testing.T, e *engine.Engine) {
 	t.Helper()
-	for _, id := range e.Cat.Packs.Builtin() {
-		if _, st, err := e.InstallPack(id, "me"); err != nil {
-			t.Fatalf("install %s: %v", id, err)
-		} else {
-			t.Logf("%s: %s", id, st)
-		}
+	if _, st, err := e.InstallPack(demoPack, "me"); err != nil {
+		t.Fatalf("install demo: %v", err)
+	} else {
+		t.Logf("demo: %s", st)
 	}
 }
 
@@ -102,7 +103,7 @@ func TestSessionsAcrossAllPacks(t *testing.T) {
 			}
 		}
 		if n == 0 {
-			t.Fatalf("session %d showed nothing", i)
+			break // the demo is small; everything has been seen
 		}
 		if n > 5 {
 			t.Fatalf("session showed %d cards, want at most 5", n)
@@ -118,7 +119,7 @@ func TestSessionsAcrossAllPacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sum.Subjects) < 5 {
+	if len(sum.Subjects) < 3 {
 		t.Errorf("summary has %d subjects", len(sum.Subjects))
 	}
 	for _, s := range sum.Subjects {
@@ -146,7 +147,7 @@ func TestRebuildMatchesIncremental(t *testing.T) {
 			}
 		}
 	}
-	if err := e.Steer("me", "geo.flags", "less"); err != nil {
+	if err := e.Steer("me", "demo.planets", "less"); err != nil {
 		t.Fatal(err)
 	}
 	before := dump(t, e)
@@ -258,5 +259,79 @@ func TestVoidRebuildsModel(t *testing.T) {
 	after, _ := e.LearnerSummary()
 	if after.AnsweredDay != before.AnsweredDay-1 {
 		t.Errorf("answered today %d -> %d after a void", before.AnsweredDay, after.AnsweredDay)
+	}
+}
+
+// TestNoPacks checks the engine is useful with nothing imported: content
+// added at runtime, by you or by an agent defining its own kind, is learned
+// like anything else.
+func TestNoPacks(t *testing.T) {
+	e := open(t)
+	if e.HasContent() {
+		t.Fatal("a fresh instance should have no cards")
+	}
+	s, err := e.StartSession("me", false, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := e.Current("me", s.ID); err != nil || c != nil {
+		t.Fatalf("empty instance showed %v, %v", c, err)
+	}
+	if _, err := e.QuickAdd("me", "term", map[string]any{"prompt": "Largest planet?", "answer": "Jupiter", "aliases": []any{"Jove"}}); err != nil {
+		t.Fatal(err)
+	}
+	batch := catalog.NoteBatch{
+		Kinds: []catalog.KindSpec{{
+			ID: "helper/word", Version: 1,
+			Fields: map[string]catalog.FieldSpec{
+				"word":    {Type: "string", Key: true, Primary: true},
+				"meaning": {Type: "text"},
+			},
+			Templates: map[string]catalog.TemplateSpec{
+				"recall": {Exercise: "typed", Prompt: "{{meaning}}", Answer: "{{word}}", Concepts: []catalog.ConceptRef{{ID: "words.rare", Weight: 1}}},
+			},
+		}},
+		Concepts: []catalog.Concept{{ID: "words", Title: "Words"}},
+		Notes: []catalog.NoteIn{
+			{Kind: "helper/word", Fields: map[string]any{"word": "petrichor", "meaning": "The smell of rain on dry ground"}},
+			{Kind: "helper/word", Fields: map[string]any{"word": "susurrus", "meaning": "A soft whispering sound"}},
+		},
+	}
+	st, err := e.ApplyBatch("agent:helper", "agent:helper", batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Cards != 2 {
+		t.Fatalf("agent batch made %d cards, want 2", st.Cards)
+	}
+	seen := map[string]bool{}
+	for i := 0; i < 3; i++ {
+		s, err := e.StartSession("me", true, "test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for {
+			c, err := e.Current("me", s.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c == nil {
+				break
+			}
+			seen[c.View.CardID] = true
+			if out := answerRight(t, e, c); out.Result == nil || out.Result.Correct == nil || !*out.Result.Correct {
+				t.Errorf("%s: right answer graded wrong: %+v", c.View.CardID, out.Result)
+			}
+		}
+	}
+	if len(seen) != 3 {
+		t.Errorf("saw %d cards, want 3: %v", len(seen), seen)
+	}
+	// The catalog rebuilds from the ledger alone: no pack folder needed.
+	if err := e.RebuildCatalog(); err != nil {
+		t.Fatal(err)
+	}
+	if !e.HasContent() {
+		t.Error("rebuild lost the runtime content")
 	}
 }

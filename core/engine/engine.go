@@ -45,8 +45,9 @@ func Models() []model.Model {
 	return []model.Model{config.Model{}, session.Model{}, fsrs.Model{}, elo.Model{}, interest.Model{}}
 }
 
-// Open opens (creating if needed) the instance in dataDir. builtin is the
-// folder of packs compiled into the binary.
+// Open opens (creating if needed) the instance in dataDir. builtin is an
+// optional folder of packs compiled into a binary; it may be nil, and the
+// engine works with no packs at all.
 func Open(dataDir string, builtin fs.FS) (*Engine, error) {
 	path := ":memory:"
 	if dataDir != "" {
@@ -82,6 +83,9 @@ func openDB(db *sql.DB, dataDir string, builtin fs.FS) (*Engine, error) {
 		DB: db, DataDir: dataDir, Cat: cat, Now: time.Now,
 		Rand: rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 0x626f726564)),
 	}
+	if err := cat.EnsureCore(db); err != nil {
+		return nil, fmt.Errorf("core kinds: %w", err)
+	}
 	e.Runner = model.NewRunner(db, &model.Env{Cat: cat}, Models()...)
 	if _, err := e.Runner.Ensure(); err != nil {
 		return nil, fmt.Errorf("bring projections up to date: %w", err)
@@ -92,10 +96,10 @@ func openDB(db *sql.DB, dataDir string, builtin fs.FS) (*Engine, error) {
 // Close closes the database.
 func (e *Engine) Close() error { return e.DB.Close() }
 
-// Initialized reports whether any content source is installed.
-func (e *Engine) Initialized() bool {
+// HasContent reports whether any card can be shown yet.
+func (e *Engine) HasContent() bool {
 	var n int
-	e.DB.QueryRow(`SELECT count(*) FROM source`).Scan(&n)
+	e.DB.QueryRow(`SELECT count(*) FROM card WHERE status='active'`).Scan(&n)
 	return n > 0
 }
 
@@ -320,6 +324,9 @@ func (e *Engine) RebuildCatalog() error {
 	if err := e.Cat.Reset(tx); err != nil {
 		return err
 	}
+	if err := e.Cat.EnsureCore(tx); err != nil {
+		return err
+	}
 	for _, ev := range evs {
 		if voided[ev.ID] {
 			continue
@@ -334,7 +341,10 @@ func (e *Engine) RebuildCatalog() error {
 			case "pack":
 				f, err := e.Cat.Packs.FS(d.Pack, d.Origin)
 				if err != nil {
-					return fmt.Errorf("rebuild: %w", err)
+					// The pack's folder is gone (for example a pack that used
+					// to ship inside the binary). Its notes stay out of the
+					// rebuilt catalog until it is added again; history stays.
+					continue
 				}
 				p, err := catalog.LoadPack(f, app.Version)
 				if err != nil {

@@ -1,0 +1,12 @@
+id: demo/sentence
+version: 1
+title: Fill the gap
+fields:
+  key: {type: string, key: true}
+  text: {type: text, primary: true}
+templates:
+  gap:
+    exercise: cloze
+    title: Fill the gap
+    text: "{{text}}"
+    concepts: ["demo.planets"]

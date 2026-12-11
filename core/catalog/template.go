@@ -161,9 +161,9 @@ func Humanize(seg string) string {
 }
 
 // Subject names the area a concept belongs to, for interleaving, steering
-// and the summary: the first two segments (geo.flags.western-europe is
-// geo.flags), or three when the id is deeper (lang.spanish.vocab.food is
-// lang.spanish.vocab), so a language's vocabulary and grammar are separate.
+// and the summary: the first two segments (music.chords.minor is
+// music.chords), or three when the id is deeper (cooking.knife.cuts.julienne
+// is cooking.knife.cuts), so the parts of a deep topic stay separate.
 func Subject(id string) string {
 	segs := strings.Split(id, ".")
 	switch {

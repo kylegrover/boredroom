@@ -1,0 +1,19 @@
+id: me/term
+version: 1
+title: Term to recall
+fields:
+  id: {type: string, key: true}
+  prompt: {type: text, primary: true}
+  answer: {type: text}
+  aliases: {type: list}
+  extra: {type: text}
+  topic: {type: concept}
+templates:
+  card:
+    exercise: typed
+    prompt: "{{prompt}}"
+    answer: "{{answer}} | {{aliases}}"
+    extra: "{{extra}}"
+    judge: true
+    requires: [prompt, answer]
+    concepts: ["{{topic}}"]

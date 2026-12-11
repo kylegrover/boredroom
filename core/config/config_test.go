@@ -11,8 +11,8 @@ session:
   size: 8
   target_success: [0.7, 0.9]
 interests:
-  geo.flags: 0.8
-  lang.spanish: 0.3
+  music.chords: 0.8
+  cooking: 0.3
 timezone: Europe/Madrid
 `)
 	flat, err := ParseYAML(in)
@@ -22,7 +22,7 @@ timezone: Europe/Madrid
 	want := map[string]any{
 		"session.size":           8.0,
 		"session.target_success": []any{0.7, 0.9},
-		"interests":              map[string]any{"geo.flags": 0.8, "lang.spanish": 0.3},
+		"interests":              map[string]any{"music.chords": 0.8, "cooking": 0.3},
 		"timezone":               "Europe/Madrid",
 	}
 	if !reflect.DeepEqual(flat, want) {

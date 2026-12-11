@@ -251,7 +251,7 @@ func (e *Engine) QuickAdd(actor, kind string, fields map[string]any) (string, er
 			t = "me." + t
 		}
 		if !catalog.ValidConceptID(t) {
-			return "", fmt.Errorf("topic %q should look like me.spanish or cooking", t)
+			return "", fmt.Errorf("topic %q should look like me.cooking or cooking", t)
 		}
 		clean["topic"] = t
 	}

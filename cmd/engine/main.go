@@ -27,7 +27,6 @@ import (
 	"github.com/kylegrover/boredroom/core/config"
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/server"
-	"github.com/kylegrover/boredroom/packs"
 )
 
 func main() {
@@ -43,10 +42,10 @@ func usage() string {
 	return strings.NewReplacer("PREFIX_", app.EnvPrefix(), "NAME", n).Replace(`usage: NAME <command> [flags]
 
   serve                      serve the page and API (--addr, default from PREFIX_ADDR or 127.0.0.1:8080)
-  init                       create the data folder and install the built-in packs
-  pack list                  list installed packs and sources
-  pack add <id|folder>       install or upgrade a pack
-  pack remove <id>           retire a pack's notes (history is kept)
+  init                       create the data folder (it starts empty; content is added at runtime)
+  pack list                  list content sources (you, agents, scripts, imported packs)
+  pack add <folder>          import or re-import a pack: a folder of kinds, concepts and notes
+  pack remove <id>           retire an imported pack's notes (history is kept)
   config show [--all]        print settings (--all includes defaults and help)
   config export [file]       write settings as YAML
   config import <file>       make settings match a YAML file
@@ -104,7 +103,7 @@ func run(args []string) error {
 	} else if _, err := os.Stat(filepath.Join(*dataDir, app.DBFile)); err != nil {
 		return fmt.Errorf("no instance in %s; run `%s init` first, or pass --data", *dataDir, app.Name)
 	}
-	e, err := engine.Open(*dataDir, packs.FS)
+	e, err := engine.Open(*dataDir, nil)
 	if err != nil {
 		return err
 	}
@@ -189,14 +188,9 @@ func loadEnvFile(path string) {
 }
 
 func cmdInit(e *engine.Engine) error {
-	for _, id := range e.Cat.Packs.Builtin() {
-		_, st, err := e.InstallPack(id, "me")
-		if err != nil {
-			return fmt.Errorf("install %s: %w", id, err)
-		}
-		fmt.Printf("%-12s %s\n", id, st)
-	}
-	fmt.Printf("\nReady in %s. Start it with `%s serve`.\n", e.DataDir, app.Name)
+	fmt.Printf("Ready in %s. Start it with `%s serve`.\n", e.DataDir, app.Name)
+	fmt.Println("It starts empty: add notes on the page, let an agent add them through the API,")
+	fmt.Printf("or import a folder with `%s pack add <folder>`.\n", app.Name)
 	return nil
 }
 
@@ -247,13 +241,10 @@ func cmdPack(e *engine.Engine, w []string) error {
 			fmt.Fprintf(tw, "%s\t%s\t%d\t%d\n", s.ID, s.Version, s.Notes, s.Cards)
 		}
 		tw.Flush()
-		if b := e.Cat.Packs.Builtin(); len(b) > 0 {
-			fmt.Printf("\nbuilt in: %s\n", strings.Join(b, ", "))
-		}
 		return nil
 	}
 	if len(w) < 2 {
-		return errors.New("pack add <id|folder> or pack remove <id>")
+		return errors.New("pack add <folder> or pack remove <id>")
 	}
 	switch w[0] {
 	case "add":

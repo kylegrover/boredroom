@@ -33,11 +33,18 @@ var Defaults = map[string]any{
 	"backup.keep_daily":        14.0,
 	"backup.hour":              4.0,
 	"interests":                map[string]any{},
+	"formats":                  map[string]any{},
+	"judge.enabled":            true,
+	"judge.model":              "claude-haiku-5-5",
+	"home.panels":              []any{"continue", "start", "topics", "today", "fact", "browse", "saved"},
 }
 
 // MapKeys are keys whose value is a whole map, set in one event. Their map
 // keys may contain dots (concept prefixes), so they are not flattened.
-var MapKeys = map[string]bool{"interests": true}
+var MapKeys = map[string]bool{"interests": true, "formats": true}
+
+// AnswerFormats are the values a formats entry may list.
+var AnswerFormats = map[string]bool{"typed": true, "choice": true, "map": true, "mix": true}
 
 // Help describes the known keys, for the settings page and config show.
 var Help = map[string]string{
@@ -52,7 +59,11 @@ var Help = map[string]string{
 	"memory.maximum_interval":  "longest gap between reviews, in days",
 	"backup.keep_daily":        "daily backups to keep (the first of each month is kept too)",
 	"backup.hour":              "local hour of the daily backup",
-	"interests":                "concept prefix to weight 0..1, e.g. geo.flags: 0.9",
+	"interests":                "concept prefix to weight 0..1, e.g. music.chords: 0.9",
+	"formats":                  "concept prefix to answer formats in order of preference (typed, choice, map, mix), e.g. music.chords: typed",
+	"judge.enabled":            "let an AI judge accept other names for typed answers, when an API key is set",
+	"judge.model":              "model the AI judge uses",
+	"home.panels":              "home page panels in order; leave one out to hide it",
 }
 
 // Model projects config_set events into d_config.
@@ -183,6 +194,60 @@ func Interests(x ledger.Execer) map[string]float64 {
 	return out
 }
 
+// Formats returns the formats map as concept prefix -> formats in order.
+func Formats(x ledger.Execer) map[string][]string {
+	out := map[string][]string{}
+	m, _ := Get(x, "formats").(map[string]any)
+	for k, v := range m {
+		if l, err := formatList(v); err == nil {
+			out[k] = l
+		}
+	}
+	return out
+}
+
+func formatList(v any) ([]string, error) {
+	var out []string
+	switch x := v.(type) {
+	case string:
+		out = []string{x}
+	case []any:
+		for _, e := range x {
+			s, ok := e.(string)
+			if !ok {
+				return nil, fmt.Errorf("must be a format name or a list of them")
+			}
+			out = append(out, s)
+		}
+	default:
+		return nil, fmt.Errorf("must be a format name or a list of them")
+	}
+	for _, f := range out {
+		if !AnswerFormats[f] {
+			return nil, fmt.Errorf("unknown format %q (use typed, choice, map or mix)", f)
+		}
+	}
+	return out, nil
+}
+
+// Bool returns a true/false setting.
+func Bool(x ledger.Execer, key string) bool {
+	b, _ := Get(x, key).(bool)
+	return b
+}
+
+// Strings returns a list setting as text.
+func Strings(x ledger.Execer, key string) []string {
+	var out []string
+	l, _ := Get(x, key).([]any)
+	for _, e := range l {
+		if s, ok := e.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // Location returns the configured time zone, or the server's.
 func Location(x ledger.Execer) *time.Location {
 	if tz := String(x, "timezone"); tz != "" {
@@ -223,14 +288,33 @@ func Validate(key string, v any) error {
 				return fmt.Errorf("timezone: %w", err)
 			}
 		}
+	case bool:
+		if _, ok := v.(bool); !ok {
+			return fmt.Errorf("%s must be true or false", key)
+		}
 	case []any:
-		if _, ok := v.([]any); !ok {
+		l, ok := v.([]any)
+		if !ok {
 			return fmt.Errorf("%s must be a list", key)
+		}
+		if key == "home.panels" {
+			for _, e := range l {
+				if s, ok := e.(string); !ok || s == "" {
+					return fmt.Errorf("home.panels must be a list of panel names")
+				}
+			}
 		}
 	case map[string]any:
 		m, ok := v.(map[string]any)
 		if !ok {
 			return fmt.Errorf("%s must be a map", key)
+		}
+		if key == "formats" {
+			for k, f := range m {
+				if _, err := formatList(f); err != nil {
+					return fmt.Errorf("formats.%s: %w", k, err)
+				}
+			}
 		}
 		if key == "interests" {
 			for k, w := range m {

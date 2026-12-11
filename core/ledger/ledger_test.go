@@ -17,7 +17,7 @@ func TestLedgerIsAppendOnly(t *testing.T) {
 	if _, err := store.Migrate(db, ms, ""); err != nil {
 		t.Fatal(err)
 	}
-	ev := &ledger.Event{Actor: "me", Verb: ledger.Steered, ConceptID: "geo.flags"}
+	ev := &ledger.Event{Actor: "me", Verb: ledger.Steered, ConceptID: "demo.planets"}
 	ev.SetData(map[string]string{"direction": "more"})
 	if err := ledger.Append(db, ev); err != nil {
 		t.Fatal(err)

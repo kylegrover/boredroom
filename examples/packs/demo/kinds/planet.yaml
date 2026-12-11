@@ -1,0 +1,19 @@
+id: demo/planet
+version: 1
+title: Planet
+fields:
+  key: {type: string, key: true}
+  name: {type: string, primary: true}
+  aliases: {type: list}
+  clue: {type: text}
+templates:
+  from-clue:
+    # Asked by typing first; choosing from four names is the other format.
+    exercise: typed
+    formats: [typed, choice]
+    judge: true
+    title: Which planet?
+    prompt: "{{clue}}"
+    answer: "{{name}} | {{aliases}}"
+    options: {from: name, n: 3}
+    concepts: ["demo.planets"]

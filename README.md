@@ -1,8 +1,12 @@
 # boredroom
 
 A self-hosted homepage that turns idle moments into short learning sessions.
-Open it instead of a feed and you get five cards: a flag, a word, a map, a
-sentence with a gap. Then it tells you you're done.
+Open it instead of a feed and you get five cards from whatever you are
+learning: a question, a term to type, a place to find on a map, a sentence
+with a gap. Then it tells you you're done.
+
+It ships with no content. What you learn is added while it runs: by you on
+the page, by an agent or a script through the API, or imported in bulk.
 
 It is a single Go binary with an SQLite database. Everything you do is written
 to an append-only ledger; what the page shows (memory strength, skill per
@@ -19,11 +23,16 @@ Status: first draft. It works end to end on one machine for one person.
   for every card you have seen, and an Elo-style skill estimate per topic to
   choose new cards you should get right about 70–85% of the time.
 - **Eight exercise types:** multiple choice, reveal and self-grade, typed answer
-  (forgiving of accents and small typos), cloze, put in order, click the map,
-  a short read, and a one-line fact.
+  (forgiving of accents and small typos, with other accepted names per
+  item), cloze, put in order, click the map, a short read, and a one-line fact.
+  A card can offer several answer formats (for example typed or multiple
+  choice), and the `formats` setting picks one per subject.
 - **Steering.** "More of this", "less of this", "I already know this" and
   per-topic interest weights change what comes next.
-- **Packs** of content you can install, upgrade and remove. Four come built in.
+- **Content added at runtime.** Card kinds, concepts and notes are created
+  through the page or the API and recorded in the ledger, so an agent can
+  build a whole subject on the fly. A folder of them (a pack) can be imported
+  in one go, but nothing needs one.
 - **A plain HTTP API** with scoped tokens, so scripts or an agent can read your
   progress, run sessions or propose cards.
 - **Daily backups** of the database (14 daily plus the first of each month)
@@ -40,7 +49,12 @@ make build
 ./bin/boredroom serve --data ./data
 ```
 
-Then open http://127.0.0.1:8080.
+Then open http://127.0.0.1:8080. It starts empty: add your own cards under
+"You", or import the small example to see every exercise type:
+
+```sh
+./bin/boredroom pack add examples/packs/demo --data ./data
+```
 
 ## Install on a server
 
@@ -67,8 +81,8 @@ HTTPS, which the PWA needs) in front of it. Then run
 
 ```
 boredroom serve                 serve the page and API
-boredroom init                  create the data folder and install built-in packs
-boredroom pack list|add|remove  manage packs
+boredroom init                  create the data folder (it starts empty)
+boredroom pack list|add|remove  list content sources; import or retire a pack folder
 boredroom config show|export|import|set|edit
 boredroom token create|list|revoke
 boredroom backup                back up now
@@ -112,39 +126,64 @@ curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/v1/summary
 Endpoints live under `/api/v1`: `whoami`, `summary`, `concepts`, `sources`,
 `cards/{id}`, `sessions` (start, current card, respond, end), `steer`,
 `events` (list, append, void), `export/ledger.jsonl`, `config` (get, patch)
-and `catalog/{source}` (replace a source's notes).
+and `catalog/{source}` (add or change a source's kinds, concepts and notes).
 
-## Packs
+## Content
 
-A pack is a folder with a `manifest.yaml`, `concepts.jsonl`, optional
-`edges.jsonl` (prerequisites), `kinds/*.yaml` (card templates) and
-`notes.jsonl` (the facts the templates turn into cards). Install your own with
-`boredroom pack add ./my-pack`.
+Everything you learn is a **note** of some **kind**. A kind names its fields
+and has one or more templates; each template turns a note into a **card**
+(one exercise) linked to **concepts**, the dotted topics that skill and
+interest are tracked on (`music.chords.minor`).
 
-Built in:
+Four kinds are built into the engine, for quick add and simple agents:
+`me/qa` (question and answer), `me/term` (an answer to type, with other
+accepted answers), `me/fact` and `me/link`. Anything else is defined at
+runtime. A client with the `propose` scope sends a batch to
+`PUT /api/v1/catalog/{source}`:
 
-| Pack | Contents | Data license |
-|---|---|---|
-| world-flags | Flags and capitals of 197 countries | Flags: [flag-icons](https://github.com/lipis/flag-icons), MIT. Country data: [Natural Earth](https://www.naturalearthdata.com), public domain |
-| world-map | Find countries on a map | [Natural Earth](https://www.naturalearthdata.com), public domain |
-| hangul | Korean letters, syllables and first words | Written for this project |
-| spanish-a2 | Spanish vocabulary and grammar around level A2 | Written for this project |
+```json
+{
+  "kinds": [{"id": "helper/word", "version": 1,
+             "fields": {"word": {"type": "string", "key": true, "primary": true},
+                        "meaning": {"type": "text"}},
+             "templates": {"recall": {"exercise": "typed", "prompt": "{{meaning}}",
+                                      "answer": "{{word}}", "concepts": ["words.rare"]}}}],
+  "concepts": [{"id": "words", "title": "Words"}],
+  "notes": [{"kind": "helper/word", "fields": {"word": "petrichor",
+             "meaning": "The smell of rain on dry ground"}}]
+}
+```
 
-The scripts in `tools/` rebuild the generated packs from their sources.
+The batch is stored in the ledger, so the catalog can always be rebuilt from
+it. A source may only define kinds under its own name (`agent:helper` defines
+`helper/...`).
+
+A template can offer more than one answer format with `formats: [typed,
+choice]`, and `judge: true` lets an optional AI judge accept a typed answer
+that fuzzy matching missed (see Settings).
+
+### Importing a pack
+
+A pack is the same batch as files: a folder with `manifest.yaml`,
+`kinds/*.yaml`, `concepts.jsonl`, optional `edges.jsonl` (prerequisites),
+`notes.jsonl` and any `assets/`. `boredroom pack add <folder>` imports it,
+copies it into the data folder, and on a later run updates changed notes and
+retires removed ones. [examples/packs/demo](examples/packs/demo) shows every
+exercise type in about twenty notes.
 
 ## Layout
 
 ```
 cmd/engine      the command line
 core/ledger     append-only event log (SQLite, ULID ids, no UPDATE or DELETE)
-core/catalog    concepts, kinds, notes and cards; pack loading
+core/catalog    concepts, kinds, notes and cards; core kinds; pack import
 core/model      projections rebuilt from the ledger
 core/session    the session composer
 core/exercise   the eight exercise types and answer grading
 core/server     the page, the API and the PWA files
 core/backup     snapshots and JSONL export
 plugins/        FSRS memory, Elo skill, interest weights
-packs/          built-in content
+examples/       a settings file and an example pack
 ```
 
 ## Name
@@ -156,5 +195,4 @@ environment variables all follow it.
 ## License
 
 No license has been chosen yet. Third-party material keeps its own license:
-the pack data listed above (see each pack's manifest) and
 [htmx](https://htmx.org) in `core/server/static`, under the 0BSD license.

@@ -25,17 +25,20 @@
 {{else if eq .Page "me"}}{{template "me" .}}
 {{else if eq .Page "saved"}}{{template "saved" .}}
 {{else if eq .Page "settings"}}{{template "settings" .}}
-{{else if eq .Page "setup"}}{{template "setup" .}}
+{{else if eq .Page "empty"}}{{template "empty" .}}
 {{end}}
 </main>
 </body>
 </html>{{end}}
 
-{{define "setup"}}
+{{define "empty"}}
 <section class="panel">
-  <h1>Nothing to show yet</h1>
-  <p>No content is installed. On the server, run:</p>
-  <pre><code>{{.AppName}} init</code></pre>
-  <p>That installs the built-in packs: world flags and capitals, the world map, Hangul and Spanish.</p>
+  <h1>Nothing to learn yet</h1>
+  <p>Everything here is yours to add. There are three ways in:</p>
+  <ul>
+    <li><a href="/me">Add your own</a> questions, facts and links from the page.</li>
+    <li>Let an agent or a script add notes through the API, with a token from <code>{{.AppName}} token create</code>.</li>
+    <li>Import a folder of notes in bulk with <code>{{.AppName}} pack add &lt;folder&gt;</code>.</li>
+  </ul>
 </section>
 {{end}}

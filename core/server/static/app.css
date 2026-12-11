@@ -107,9 +107,7 @@ button:disabled { opacity: .45; cursor: default; }
 .place summary { cursor: pointer; display: inline-block; margin-top: .3rem; }
 .quick-add { display: grid; gap: .7rem; }
 .quick-add label { display: grid; gap: .25rem; font-size: .9rem; color: var(--muted); }
-.quick-add[data-kind="qa"] .f-fact, .quick-add[data-kind="qa"] .f-link,
-.quick-add[data-kind="fact"] .f-qa, .quick-add[data-kind="fact"] .f-link,
-.quick-add[data-kind="link"] .f-qa, .quick-add[data-kind="link"] .f-fact { display: none; }
+.quick-add [hidden] { display: none; }
 textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9rem; }
 .defaults { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .defaults td { border-top: 1px solid var(--line); padding: .45rem .3rem; vertical-align: top; }

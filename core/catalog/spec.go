@@ -46,7 +46,7 @@ type ConceptRef struct {
 	Weight float64 `yaml:"weight,omitempty" json:"weight,omitempty"`
 }
 
-// UnmarshalYAML accepts "geo.flags.{{region}}" or {id: ..., weight: ...}.
+// UnmarshalYAML accepts "music.chords.{{family}}" or {id: ..., weight: ...}.
 func (c *ConceptRef) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind == yaml.ScalarNode {
 		c.ID, c.Weight = n.Value, 1
@@ -82,7 +82,13 @@ type MapSpec struct {
 
 // TemplateSpec turns a note into one exercise.
 type TemplateSpec struct {
-	Exercise   string       `yaml:"exercise" json:"exercise"`
+	Exercise string `yaml:"exercise" json:"exercise"`
+	// Formats lists every way the card may be asked, such as [typed, choice].
+	// Exercise is the default; empty means Exercise is the only format.
+	Formats []string `yaml:"formats,omitempty" json:"formats,omitempty"`
+	// Judge lets an optional AI judge accept a typed answer that fuzzy
+	// matching rejected, such as another name for the same country.
+	Judge      bool         `yaml:"judge,omitempty" json:"judge,omitempty"`
 	Title      string       `yaml:"title,omitempty" json:"title,omitempty"`
 	Prompt     string       `yaml:"prompt,omitempty" json:"prompt,omitempty"`
 	Answer     string       `yaml:"answer,omitempty" json:"answer,omitempty"`
@@ -172,8 +178,20 @@ func (k *KindSpec) Validate() error {
 		if strings.ContainsAny(name, "#: ") {
 			return fmt.Errorf("kind %s: template name %q may not contain '#', ':' or spaces", k.ID, name)
 		}
+		if t.Exercise == "" && len(t.Formats) > 0 {
+			t.Exercise = t.Formats[0]
+			k.Templates[name] = t
+		}
 		if !Exercises[t.Exercise] {
 			return fmt.Errorf("kind %s/%s: unknown exercise %q", k.ID, name, t.Exercise)
+		}
+		for _, f := range t.FormatList() {
+			if !AnswerFormats[f] && len(t.FormatList()) > 1 {
+				return fmt.Errorf("kind %s/%s: %q can't be one of several formats; use choice, typed or map", k.ID, name, f)
+			}
+		}
+		if t.Judge && !t.Allows("typed") {
+			return fmt.Errorf("kind %s/%s: judge needs the typed format", k.ID, name)
 		}
 		if g := t.EffectiveGrading(); !Gradings[g] {
 			return fmt.Errorf("kind %s/%s: unknown grading %q", k.ID, name, g)
@@ -189,33 +207,84 @@ func (k *KindSpec) Validate() error {
 				return fmt.Errorf("kind %s/%s: refers to unknown field %q", k.ID, name, f)
 			}
 		}
-		switch t.Exercise {
-		case "choice":
-			if t.Options == nil || t.Options.From == "" {
-				return fmt.Errorf("kind %s/%s: choice needs options.from", k.ID, name)
-			}
-		case "map":
-			if t.Map == nil || t.Map.Shape == "" || (t.Map.Mode != "identify" && t.Map.Mode != "locate") {
-				return fmt.Errorf("kind %s/%s: map needs map.shape and map.mode identify|locate", k.ID, name)
-			}
-			if t.Map.Mode == "identify" && (t.Options == nil || t.Options.From == "") {
-				return fmt.Errorf("kind %s/%s: identify maps need options.from", k.ID, name)
-			}
-		case "order":
-			if t.Items == "" || k.Fields[t.Items].Type != "list" {
-				return fmt.Errorf("kind %s/%s: order needs items naming a list field", k.ID, name)
-			}
-		case "cloze":
-			if t.Text == "" {
-				return fmt.Errorf("kind %s/%s: cloze needs text with a [[gap]]", k.ID, name)
-			}
-		case "read":
-			if t.URL == "" {
-				return fmt.Errorf("kind %s/%s: read needs url", k.ID, name)
+		formats := t.FormatList()
+		if t.Map != nil && !t.Allows("map") {
+			formats = append(formats, "map") // a map shown beside a typed or choice answer
+		}
+		for _, f := range formats {
+			if err := k.validateFormat(name, t, f); err != nil {
+				return err
 			}
 		}
 	}
 	return nil
+}
+
+func (k *KindSpec) validateFormat(name string, t TemplateSpec, format string) error {
+	switch format {
+	case "typed":
+		if t.Answer == "" {
+			return fmt.Errorf("kind %s/%s: typed needs answer", k.ID, name)
+		}
+	case "choice":
+		if t.Options == nil || t.Options.From == "" {
+			return fmt.Errorf("kind %s/%s: choice needs options.from", k.ID, name)
+		}
+	case "map":
+		if t.Map == nil || t.Map.Shape == "" || (t.Map.Mode != "identify" && t.Map.Mode != "locate") {
+			return fmt.Errorf("kind %s/%s: map needs map.shape and map.mode identify|locate", k.ID, name)
+		}
+		if t.Map.Mode == "identify" && (t.Options == nil || t.Options.From == "") {
+			return fmt.Errorf("kind %s/%s: identify maps need options.from", k.ID, name)
+		}
+	case "order":
+		if t.Items == "" || k.Fields[t.Items].Type != "list" {
+			return fmt.Errorf("kind %s/%s: order needs items naming a list field", k.ID, name)
+		}
+	case "cloze":
+		if t.Text == "" {
+			return fmt.Errorf("kind %s/%s: cloze needs text with a [[gap]]", k.ID, name)
+		}
+	case "read":
+		if t.URL == "" {
+			return fmt.Errorf("kind %s/%s: read needs url", k.ID, name)
+		}
+	}
+	return nil
+}
+
+// AnswerFormats are the exercises a template may offer several of.
+var AnswerFormats = map[string]bool{"choice": true, "typed": true, "map": true}
+
+// FormatList returns the formats a template can be asked in, the default
+// (Exercise) first.
+func (t TemplateSpec) FormatList() []string {
+	out := []string{t.Exercise}
+	for _, f := range t.Formats {
+		if f != t.Exercise {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// Allows reports whether the template can be asked in format f.
+func (t TemplateSpec) Allows(f string) bool {
+	for _, x := range t.FormatList() {
+		if x == f {
+			return true
+		}
+	}
+	return false
+}
+
+// GradingFor returns how an answer in format f is graded. An explicit
+// grading applies to the template's default format.
+func (t TemplateSpec) GradingFor(f string) string {
+	if f == "" || f == t.Exercise {
+		return t.EffectiveGrading()
+	}
+	return TemplateSpec{Exercise: f}.EffectiveGrading()
 }
 
 // EffectiveGrading returns the template's grading, defaulted by exercise.

@@ -23,7 +23,7 @@ BEGIN SELECT RAISE(ABORT, 'the event ledger is append-only'); END;
 
 -- ===== Catalog: rebuildable from packs and catalog events =====
 CREATE TABLE concept (
-  id           TEXT PRIMARY KEY,   -- dotted namespace: geo.country.kg
+  id           TEXT PRIMARY KEY,   -- dotted namespace: music.chords.minor
   title        TEXT NOT NULL,
   kind         TEXT NOT NULL DEFAULT 'fact', -- fact | rule | understanding (KLI)
   parent_id    TEXT,
@@ -43,7 +43,7 @@ CREATE TABLE concept_edge (
 );
 
 CREATE TABLE source (
-  id      TEXT PRIMARY KEY,        -- pack:world-flags | me | agent:digest
+  id      TEXT PRIMARY KEY,        -- pack:demo | me | core | agent:digest
   type    TEXT NOT NULL,           -- pack | connector | generator | agent | me
   version TEXT,
   origin  TEXT,                    -- builtin | path:<dir> for packs
@@ -52,7 +52,7 @@ CREATE TABLE source (
 );
 
 CREATE TABLE kind (
-  id      TEXT PRIMARY KEY,        -- world-flags/country
+  id      TEXT PRIMARY KEY,        -- demo/planet
   version INTEGER NOT NULL,
   source_id TEXT NOT NULL,
   spec    TEXT NOT NULL            -- JSON: fields + templates

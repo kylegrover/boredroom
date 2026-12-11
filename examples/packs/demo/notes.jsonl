@@ -1,0 +1,20 @@
+{"kind":"demo/planet","fields":{"key":"mercury","name":"Mercury","aliases":[],"clue":"The smallest planet, and the closest to the Sun."}}
+{"kind":"demo/planet","fields":{"key":"venus","name":"Venus","aliases":[],"clue":"The hottest planet, wrapped in thick clouds."}}
+{"kind":"demo/planet","fields":{"key":"earth","name":"Earth","aliases":["the Earth","Terra"],"clue":"The only planet known to have life."}}
+{"kind":"demo/planet","fields":{"key":"mars","name":"Mars","aliases":["the Red Planet"],"clue":"A red planet with the tallest volcano in the solar system."}}
+{"kind":"demo/planet","fields":{"key":"jupiter","name":"Jupiter","aliases":[],"clue":"The largest planet, with a storm bigger than Earth."}}
+{"kind":"demo/planet","fields":{"key":"saturn","name":"Saturn","aliases":[],"clue":"The planet best known for its wide rings."},"difficulty":-0.5}
+{"kind":"demo/sequence","fields":{"key":"inner-planets","title":"Put the inner planets in order, nearest the Sun first","items":["Mercury","Venus","Earth","Mars"]}}
+{"kind":"demo/sentence","fields":{"key":"jupiter-size","text":"Jupiter is the [[largest::size]] planet in the solar system."}}
+{"kind":"demo/shape","fields":{"key":"circle","name":"Circle","picture":"assets/circle.svg"}}
+{"kind":"demo/shape","fields":{"key":"square","name":"Square","picture":"assets/square.svg"}}
+{"kind":"demo/shape","fields":{"key":"triangle","name":"Triangle","picture":"assets/triangle.svg"}}
+{"kind":"demo/shape","fields":{"key":"hexagon","name":"Hexagon","picture":"assets/hexagon.svg"}}
+{"kind":"demo/place","fields":{"key":"highmoor","name":"Highmoor","area":"island","shape":"M0 -10L10 -10L10 -5L0 -5Z","bbox":[0,-10,10,-5]}}
+{"kind":"demo/place","fields":{"key":"eastvale","name":"Eastvale","area":"island","shape":"M10 -10L20 -10L20 -5L10 -5Z","bbox":[10,-10,20,-5]}}
+{"kind":"demo/place","fields":{"key":"lowfield","name":"Lowfield","area":"island","shape":"M0 -5L10 -5L10 0L0 0Z","bbox":[0,-5,10,0]}}
+{"kind":"demo/place","fields":{"key":"saltmarsh","name":"Saltmarsh","area":"island","shape":"M10 -5L20 -5L20 0L10 0Z","bbox":[10,-5,20,0]}}
+{"kind":"demo/place","fields":{"key":"gull-rock","name":"Gull Rock","area":"island","shape":"M22 -3L24 -3L24 -1L22 -1Z","bbox":[22,-3,24,-1]}}
+{"kind":"me/qa","fields":{"id":"demo-qa","question":"Why does a pack need no special kinds?","answer":"Notes in a pack can use the kinds every instance has, like this question and answer.","topic":"demo"}}
+{"kind":"me/fact","fields":{"id":"demo-fact","text":"A day on Venus is longer than its year.","topic":"demo.planets"}}
+{"kind":"me/link","fields":{"id":"demo-link","title":"The Solar System","url":"https://en.wikipedia.org/wiki/Solar_System","why":"A long read on everything that orbits the Sun.","topic":"demo.planets"}}

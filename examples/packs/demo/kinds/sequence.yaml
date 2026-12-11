@@ -1,0 +1,13 @@
+id: demo/sequence
+version: 1
+title: Put in order
+fields:
+  key: {type: string, key: true}
+  title: {type: string, primary: true}
+  items: {type: list}
+templates:
+  order:
+    exercise: order
+    title: "{{title}}"
+    items: items
+    concepts: ["demo.planets"]

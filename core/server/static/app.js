@@ -73,7 +73,12 @@
     // Quick add: show the fields for the chosen kind.
     root.querySelectorAll(".quick-add").forEach(function (form) {
       var sel = form.querySelector('select[name="kind"]');
-      function set() { form.dataset.kind = sel.value; }
+      function set() {
+        form.dataset.kind = sel.value;
+        form.querySelectorAll("[data-kinds]").forEach(function (el) {
+          el.hidden = el.dataset.kinds.split(" ").indexOf(sel.value) < 0;
+        });
+      }
       sel.addEventListener("change", set);
       set();
     });

@@ -1,0 +1,4 @@
+{"id":"demo","title":"Demo"}
+{"id":"demo.planets","title":"Planets","parent_id":"demo"}
+{"id":"demo.shapes","title":"Shapes","parent_id":"demo"}
+{"id":"demo.map","title":"Island map","parent_id":"demo"}

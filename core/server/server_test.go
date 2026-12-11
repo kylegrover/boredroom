@@ -12,20 +12,17 @@ import (
 
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/server"
-	"github.com/kylegrover/boredroom/packs"
 )
 
 func setup(t *testing.T) (*engine.Engine, *httptest.Server) {
 	t.Helper()
-	e, err := engine.Open("", packs.FS)
+	e, err := engine.Open("", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { e.Close() })
-	for _, id := range e.Cat.Packs.Builtin() {
-		if _, _, err := e.InstallPack(id, "me"); err != nil {
-			t.Fatalf("install %s: %v", id, err)
-		}
+	if _, _, err := e.InstallPack("../../examples/packs/demo", "me"); err != nil {
+		t.Fatalf("install demo: %v", err)
 	}
 	s, err := server.New(e, log.New(io.Discard, "", 0))
 	if err != nil {
@@ -67,14 +64,14 @@ func TestPages(t *testing.T) {
 	if !strings.Contains(body, `id="stage"`) {
 		t.Errorf("home page has no stage")
 	}
-	if code, _, _ := get(t, ts, "/packs/world-flags/../../go.mod"); code == 200 {
+	if code, _, _ := get(t, ts, "/packs/demo/../../go.mod"); code == 200 {
 		t.Errorf("pack asset path escaped its folder")
 	}
 }
 
 func TestCrossSitePostRefused(t *testing.T) {
 	_, ts := setup(t)
-	form := url.Values{"direction": {"more"}, "concept": {"geo.flags"}}
+	form := url.Values{"direction": {"more"}, "concept": {"demo.planets"}}
 	for _, c := range []struct {
 		name string
 		hdr  map[string]string

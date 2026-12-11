@@ -19,12 +19,16 @@ memory:
 # How much you want each subject, 0 to 1. Prefixes cover everything under
 # them; a longer prefix wins. Subjects not listed get session.default_interest.
 interests:
-  geo.flags: 0.8
-  geo.capitals: 0.5
-  geo.map: 0.6
-  lang.korean: 0.7
-  lang.spanish: 0.9
-  lang.spanish.grammar: 0.6
+  demo.planets: 0.8
+  demo.map: 0.4
+  me: 0.9
+
+# How to ask cards, per subject, in order of preference: typed, choice, map
+# (click on a map) or mix. A card asked in a format it doesn't offer uses its
+# own default.
+formats:
+  demo.planets: typed
+  demo.map: [map, typed]
 
 backup:
   keep_daily: 14

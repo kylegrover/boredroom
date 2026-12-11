@@ -1,0 +1,26 @@
+id: demo/place
+version: 1
+title: Place on the island
+fields:
+  key: {type: string, key: true}
+  name: {type: string, primary: true}
+  area: {type: string}
+  shape: {type: shape}
+  bbox: {type: bbox}
+templates:
+  identify:
+    # Type the name of the highlighted place, or pick it from four.
+    exercise: typed
+    formats: [typed, choice]
+    title: Which place is highlighted?
+    answer: "{{name}}"
+    map: {mode: identify, shape: shape, bbox: bbox, near: area, label: name}
+    options: {from: name, near: area, n: 3}
+    concepts: ["demo.map"]
+  locate:
+    # Click the named place on the map.
+    exercise: map
+    title: "Tap {{name}}"
+    map: {mode: locate, shape: shape, bbox: bbox, near: area, label: name}
+    difficulty: 0.5
+    concepts: ["demo.map"]

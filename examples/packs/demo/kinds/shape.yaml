@@ -1,0 +1,16 @@
+id: demo/shape
+version: 1
+title: Shape
+fields:
+  key: {type: string, key: true}
+  name: {type: string, primary: true}
+  picture: {type: image}
+templates:
+  name-it:
+    exercise: choice
+    formats: [choice, typed]
+    title: What is this shape called?
+    prompt: "{{picture}}"
+    answer: "{{name}}"
+    options: {from: name, n: 3}
+    concepts: ["demo.shapes"]

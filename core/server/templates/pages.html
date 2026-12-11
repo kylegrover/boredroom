@@ -40,13 +40,14 @@
 <h2>Add your own</h2>
 <form method="post" action="/add" class="quick-add">
   <label>Kind
-    <select name="kind"><option value="qa">Question and answer</option><option value="fact">Fact to see once</option><option value="link">Link to read</option></select></label>
-  <label class="f-qa">Question <textarea name="question" rows="2"></textarea></label>
-  <label class="f-qa">Answer <textarea name="answer" rows="2"></textarea></label>
-  <label class="f-fact">Fact <textarea name="text" rows="3"></textarea></label>
-  <label class="f-link">Title <input name="title"></label>
-  <label class="f-link">Link <input name="url" type="url" placeholder="https://"></label>
-  <label class="f-link">Why read it <input name="why"></label>
+    <select name="kind"><option value="qa">Question and answer</option><option value="term">Answer to type</option><option value="fact">Fact to see once</option><option value="link">Link to read</option></select></label>
+  <label data-kinds="qa term">Question <textarea name="question" rows="2"></textarea></label>
+  <label data-kinds="qa term">Answer <textarea name="answer" rows="2"></textarea></label>
+  <label data-kinds="term">Other accepted answers <input name="aliases" placeholder="separate with commas"></label>
+  <label data-kinds="fact">Fact <textarea name="text" rows="3"></textarea></label>
+  <label data-kinds="link">Title <input name="title"></label>
+  <label data-kinds="link">Link <input name="url" type="url" placeholder="https://"></label>
+  <label data-kinds="link">Why read it <input name="why"></label>
   <label>Topic <input name="topic" placeholder="notes" list="topics"></label>
   <datalist id="topics">{{range .Topics}}<option value="{{.}}">{{end}}</datalist>
   <button class="primary">Add</button>
