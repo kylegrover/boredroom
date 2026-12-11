@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/config"
 	"github.com/kylegrover/boredroom/core/exercise"
+	"github.com/kylegrover/boredroom/core/judge"
 	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/core/model"
 	"github.com/kylegrover/boredroom/core/session"
@@ -32,8 +34,23 @@ type Shown struct {
 	Pool      string              `json:"pool"`
 }
 
+// StartOptions shape a new session.
+type StartOptions struct {
+	Extra bool   // past the daily new-card limit
+	Via   string // page | api
+	Topic string // only cards under this concept, e.g. music.chords
+}
+
 // StartSession writes session_started.
 func (e *Engine) StartSession(actor string, extra bool, via string) (*session.State, error) {
+	return e.StartSessionWith(actor, StartOptions{Extra: extra, Via: via})
+}
+
+// StartSessionWith starts a session with options, such as one topic.
+func (e *Engine) StartSessionWith(actor string, o StartOptions) (*session.State, error) {
+	if o.Topic != "" && !catalog.ValidConceptID(o.Topic) {
+		return nil, fmt.Errorf("invalid topic %q", o.Topic)
+	}
 	id := ledger.NewID()
 	size := int(config.Float(e.DB, "session.size"))
 	if size < 1 {
@@ -41,13 +58,27 @@ func (e *Engine) StartSession(actor string, extra bool, via string) (*session.St
 	}
 	err := e.Runner.Write(func(tx *model.Tx) error {
 		ev := &ledger.Event{Actor: actor, Verb: ledger.SessionStart, SessionID: id, TS: e.Now().UnixMilli()}
-		ev.SetData(session.StartData{Size: size, Extra: extra, Via: via})
+		ev.SetData(session.StartData{Size: size, Extra: o.Extra, Via: o.Via, Topic: o.Topic})
 		return tx.Emit(ev)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return session.Get(e.DB, id)
+}
+
+// OpenSession returns the latest session if it is still open and recent
+// enough to resume, or nil.
+func (e *Engine) OpenSession() (*session.State, error) {
+	s, err := session.Latest(e.DB)
+	if err != nil || s == nil || s.Ended != 0 {
+		return nil, err
+	}
+	resume := time.Duration(config.Float(e.DB, "session.resume_minutes")) * time.Minute
+	if e.Now().Sub(time.UnixMilli(s.LastAt)) > resume {
+		return nil, nil
+	}
+	return s, nil
 }
 
 // ResumeOrStart continues the latest session if it is open and recent,
@@ -209,6 +240,10 @@ type Outcome struct {
 // Respond records an action on the session's current card.
 func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, error) {
 	out := &Outcome{}
+	a.Response.Judged = false // only the engine sets it
+	if a.Kind == "answer" {
+		a.Response.Judged = e.askJudge(sessionID, cardID, a.Response.Value)
+	}
 	err := e.Runner.Write(func(tx *model.Tx) error {
 		s, err := session.Get(tx, sessionID)
 		if err != nil {
@@ -256,7 +291,11 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 			if len(a.Response.Values) > 0 {
 				ev.Response = strings.Join(a.Response.Values, "\n")
 			}
-			ev.SetData(map[string]any{"options": len(pd.Options), "expected": res.Expected, "given": res.Given, "note": res.Note})
+			data := map[string]any{"options": len(pd.Options), "expected": res.Expected, "given": res.Given, "note": res.Note}
+			if res.Judged != "" {
+				data["judged"] = res.Judged
+			}
+			ev.SetData(data)
 			if err := tx.Emit(ev); err != nil {
 				return err
 			}
@@ -414,4 +453,37 @@ func (e *Engine) Void(actor, eventID, reason string) error {
 		v.SetData(map[string]string{"reason": reason})
 		return tx.Emit(v)
 	})
+}
+
+// askJudge asks the AI judge about a typed answer, outside any transaction,
+// when the card allows it and fuzzy matching would reject the answer.
+func (e *Engine) askJudge(sessionID, cardID, given string) bool {
+	given = strings.TrimSpace(given)
+	if e.Judge == nil || given == "" || len([]rune(given)) > judge.MaxGiven || !config.Bool(e.DB, "judge.enabled") {
+		return false
+	}
+	_, pd, err := e.lastPresented(e.DB, sessionID, cardID)
+	if err != nil {
+		return false
+	}
+	l, err := exercise.Load(e.DB, e.Cat, cardID)
+	if err != nil || !l.T.Judge {
+		return false
+	}
+	ex := pd.Presented.ExerciseFor(l.T)
+	if ex != "typed" || l.T.GradingFor(ex) != "fuzzy" {
+		return false
+	}
+	expected := catalog.Alternatives(pd.Expect)
+	if exercise.FuzzyMatch(given, expected) != exercise.NoMatch {
+		return false
+	}
+	prompt := catalog.Expand(l.T.Title, l.Note.Fields)
+	if f, ok := catalog.SoleField(l.T.Prompt); !ok || l.Kind.Fields[f].Type != "image" {
+		prompt = strings.TrimSpace(prompt + " " + catalog.Expand(l.T.Prompt, l.Note.Fields))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	ok, err := e.Judge.Accepts(ctx, judge.Question{Prompt: prompt, Expected: expected, Given: given, Model: config.String(e.DB, "judge.model")})
+	return err == nil && ok
 }

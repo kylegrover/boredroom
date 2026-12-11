@@ -14,7 +14,7 @@ import (
 type Model struct{}
 
 func (Model) ID() string   { return "session" }
-func (Model) Version() int { return 1 }
+func (Model) Version() int { return 2 }
 
 func (Model) Reset(tx *sql.Tx) error {
 	_, err := tx.Exec(`DROP TABLE IF EXISTS d_session;
@@ -24,7 +24,8 @@ func (Model) Reset(tx *sql.Tx) error {
 		size INTEGER NOT NULL, extra INTEGER NOT NULL DEFAULT 0,
 		shown INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0,
 		correct INTEGER NOT NULL DEFAULT 0, skipped INTEGER NOT NULL DEFAULT 0,
-		last_at INTEGER NOT NULL, current_card TEXT, reason TEXT
+		last_at INTEGER NOT NULL, current_card TEXT, reason TEXT,
+		topic TEXT
 	);
 	CREATE INDEX d_session_started ON d_session(started);`)
 	return err
@@ -35,6 +36,7 @@ type StartData struct {
 	Size  int    `json:"size"`
 	Extra bool   `json:"extra,omitempty"` // past the daily new-card limit, on request
 	Via   string `json:"via,omitempty"`   // page | api
+	Topic string `json:"topic,omitempty"` // only cards under this concept prefix
 }
 
 // EndData is the payload of session_ended.
@@ -55,8 +57,8 @@ func (Model) Apply(tx *sql.Tx, ev *ledger.Event, _ *model.Env) error {
 		if d.Extra {
 			extra = 1
 		}
-		_, err = tx.Exec(`INSERT INTO d_session(session_id, started, size, extra, last_at) VALUES (?,?,?,?,?)
-			ON CONFLICT(session_id) DO NOTHING`, ev.SessionID, ev.TS, d.Size, extra, ev.TS)
+		_, err = tx.Exec(`INSERT INTO d_session(session_id, started, size, extra, last_at, topic) VALUES (?,?,?,?,?,?)
+			ON CONFLICT(session_id) DO NOTHING`, ev.SessionID, ev.TS, d.Size, extra, ev.TS, nullIfEmpty(d.Topic))
 	case ledger.Presented:
 		_, err = tx.Exec(`UPDATE d_session SET shown=shown+1, current_card=?, last_at=? WHERE session_id=?`, ev.CardID, ev.TS, ev.SessionID)
 	case ledger.Answered, ledger.Finished:
@@ -96,18 +98,27 @@ type State struct {
 	LastAt      int64  `json:"last_at"`
 	CurrentCard string `json:"current_card"`
 	Reason      string `json:"reason"`
+	Topic       string `json:"topic,omitempty"`
 }
+
+func nullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+const stateCols = `session_id, started, coalesce(ended,0), size, extra, shown, answered, correct, skipped,
+		last_at, coalesce(current_card,''), coalesce(reason,''), coalesce(topic,'')`
 
 // Get loads a session.
 func Get(x ledger.Execer, id string) (*State, error) {
-	return scan(x.QueryRow(`SELECT session_id, started, coalesce(ended,0), size, extra, shown, answered, correct, skipped,
-		last_at, coalesce(current_card,''), coalesce(reason,'') FROM d_session WHERE session_id=?`, id))
+	return scan(x.QueryRow(`SELECT `+stateCols+` FROM d_session WHERE session_id=?`, id))
 }
 
 // Latest returns the most recent session, or nil.
 func Latest(x ledger.Execer) (*State, error) {
-	s, err := scan(x.QueryRow(`SELECT session_id, started, coalesce(ended,0), size, extra, shown, answered, correct, skipped,
-		last_at, coalesce(current_card,''), coalesce(reason,'') FROM d_session ORDER BY started DESC LIMIT 1`))
+	s, err := scan(x.QueryRow(`SELECT ` + stateCols + ` FROM d_session ORDER BY started DESC LIMIT 1`))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -116,8 +127,7 @@ func Latest(x ledger.Execer) (*State, error) {
 
 // Recent returns the newest sessions.
 func Recent(x ledger.Execer, n int) ([]*State, error) {
-	rows, err := x.Query(`SELECT session_id, started, coalesce(ended,0), size, extra, shown, answered, correct, skipped,
-		last_at, coalesce(current_card,''), coalesce(reason,'') FROM d_session ORDER BY started DESC LIMIT ?`, n)
+	rows, err := x.Query(`SELECT `+stateCols+` FROM d_session ORDER BY started DESC LIMIT ?`, n)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +147,7 @@ func scan(r interface{ Scan(...any) error }) (*State, error) {
 	var s State
 	var extra int
 	if err := r.Scan(&s.ID, &s.Started, &s.Ended, &s.Size, &extra, &s.Shown, &s.Answered, &s.Correct, &s.Skipped,
-		&s.LastAt, &s.CurrentCard, &s.Reason); err != nil {
+		&s.LastAt, &s.CurrentCard, &s.Reason, &s.Topic); err != nil {
 		return nil, err
 	}
 	s.Extra = extra == 1

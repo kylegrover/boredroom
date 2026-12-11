@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"math"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/kylegrover/boredroom/core/app"
@@ -15,8 +16,8 @@ import (
 
 func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
 	m := map[string]any{
-		"name":             app.Name,
-		"short_name":       app.Name,
+		"name":             title(),
+		"short_name":       title(),
 		"start_url":        "/",
 		"scope":            "/",
 		"display":          "standalone",
@@ -113,4 +114,13 @@ func drawIcon(size int, fullBleed bool) []byte {
 	var buf bytes.Buffer
 	png.Encode(&buf, img)
 	return buf.Bytes()
+}
+
+// title is the app's name, with the instance label when one is set, so a
+// dev copy installed on a phone is easy to tell apart.
+func title() string {
+	if l := app.EnvLabel(); l != "" {
+		return app.Name + " " + strings.ToUpper(l)
+	}
+	return app.Name
 }

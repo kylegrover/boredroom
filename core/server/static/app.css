@@ -115,3 +115,17 @@ textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; fon
 pre { background: var(--bg); padding: .8rem; border-radius: 8px; overflow-x: auto; }
 .htmx-request button { opacity: .7; }
 .bar span { width: 0; }
+.env { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: .1rem .4rem; border-radius: 4px; vertical-align: middle; background: var(--line); color: var(--fg); }
+.env-dev, .env-test, .env-staging { background: #d98a1c; color: #fff; }
+.hub { display: grid; gap: 1rem; }
+.hub-title { font-weight: 700; margin: 0 0 .4rem; }
+.hub-panel .row { margin-top: .6rem; }
+.inline { display: inline; margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chip { border-radius: 999px; padding: .45rem .9rem; }
+.chip .count { font-size: .8rem; color: var(--muted); margin-left: .2rem; }
+.fact-text { font-size: 1.15rem; line-height: 1.45; margin: .2rem 0 .4rem; }
+.link-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .45rem; }
+.notes { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .6rem; }
+.note-row { display: flex; gap: .8rem; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .7rem .9rem; }
+.note-row img { width: 4.5rem; max-height: 3.5rem; object-fit: contain; flex: none; }

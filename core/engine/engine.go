@@ -20,6 +20,7 @@ import (
 	"github.com/kylegrover/boredroom/core/app"
 	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/config"
+	"github.com/kylegrover/boredroom/core/judge"
 	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/core/model"
 	"github.com/kylegrover/boredroom/core/session"
@@ -37,6 +38,9 @@ type Engine struct {
 	Runner  *model.Runner
 	Now     func() time.Time
 	Rand    *rand.Rand
+	// Judge, when set, may accept typed answers fuzzy matching rejected.
+	// It is only consulted when the card allows it and judge.enabled is on.
+	Judge judge.Judge
 }
 
 // Models returns the built-in models in the order they apply. Config comes

@@ -26,6 +26,7 @@ import (
 	"github.com/kylegrover/boredroom/core/backup"
 	"github.com/kylegrover/boredroom/core/config"
 	"github.com/kylegrover/boredroom/core/engine"
+	"github.com/kylegrover/boredroom/core/judge"
 	"github.com/kylegrover/boredroom/core/server"
 )
 
@@ -72,7 +73,7 @@ func run(args []string) error {
 	cmd, rest := args[0], args[1:]
 	switch cmd {
 	case "version":
-		fmt.Println(app.Name, app.Version)
+		fmt.Println(app.Name, app.VersionString())
 		return nil
 	case "name":
 		fmt.Println(app.Name)
@@ -196,6 +197,10 @@ func cmdInit(e *engine.Engine) error {
 
 func cmdServe(e *engine.Engine, addr string) error {
 	logger := log.New(os.Stderr, "", log.LstdFlags)
+	if key := app.Env("ANTHROPIC_API_KEY"); key != "" {
+		e.Judge = judge.NewAnthropic(key)
+		logger.Printf("AI judge available for typed answers (judge.enabled turns it off)")
+	}
 	if up, err := e.UpgradePacks(); err != nil {
 		logger.Printf("pack upgrade: %v", err)
 	} else if len(up) > 0 {

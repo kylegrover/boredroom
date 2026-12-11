@@ -7,3 +7,14 @@ BOREDROOM_ADDR=127.0.0.1:8080
 
 # Data folder (ledger, backups, exports). The unit sets this already.
 #BOREDROOM_DATA=/var/lib/boredroom
+
+# A label for this instance, shown as a badge on the page and in `version`,
+# so you can tell a test copy from the one you use every day. For example dev
+# on your own computer and prod on the server. Empty shows no badge.
+#BOREDROOM_ENV=prod
+
+# Optional: an Anthropic API key lets a small model accept typed answers that
+# fuzzy matching missed, such as another name for the same thing. Only cards
+# that allow it are judged, each answer at most once. Keep the key here, never
+# in settings: settings are part of the ledger and its exports.
+#BOREDROOM_ANTHROPIC_API_KEY=

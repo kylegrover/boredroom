@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/kylegrover/boredroom/core/catalog"
@@ -116,6 +117,17 @@ func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, erro
 	cands, err := loadCandidates(x, now)
 	if err != nil {
 		return nil, err
+	}
+	// A topic session only draws from that topic, and may go past the daily
+	// new-card limit: choosing a topic is asking for more of it.
+	extra := s.Extra
+	if s.Topic != "" {
+		extra = true
+		for id, c := range cands {
+			if !c.under(s.Topic) {
+				delete(cands, id)
+			}
+		}
 	}
 	skill, err := elo.Load(x)
 	if err != nil {
@@ -268,7 +280,7 @@ func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, erro
 	if p := pick(due, "due"); p != nil {
 		return p, nil
 	}
-	if limits.AllowedNew > 0 || s.Extra {
+	if limits.AllowedNew > 0 || extra {
 		if p := pickFresh(fresh, lastSubject, rnd); p != nil {
 			return p, nil
 		}
@@ -278,10 +290,20 @@ func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, erro
 			return p, nil
 		}
 	}
-	if s.Extra {
+	if extra {
 		return pick(early, "early"), nil
 	}
 	return nil, nil
+}
+
+// under reports whether the card is linked to the topic or anything below it.
+func (c *cand) under(topic string) bool {
+	for _, r := range c.concepts {
+		if r.ID == topic || strings.HasPrefix(r.ID, topic+".") {
+			return true
+		}
+	}
+	return false
 }
 
 func subjectOf(c *cand) string {

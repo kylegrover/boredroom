@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1d2330">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>{{.AppName}}</title>
+<title>{{.Title}}</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -17,11 +17,13 @@
 </head>
 <body hx-headers='{"X-Requested-By": "page"}'>
 <header class="top">
-  <a class="brand" href="/">{{.AppName}}</a>
-  <nav><a href="/me"{{if eq .Page "me"}} aria-current="page"{{end}}>You</a><a href="/saved"{{if eq .Page "saved"}} aria-current="page"{{end}}>Saved</a><a href="/settings"{{if eq .Page "settings"}} aria-current="page"{{end}}>Settings</a></nav>
+  <a class="brand" href="/">{{.AppName}}{{if .Env}} <span class="env env-{{.Env}}">{{.Env}}</span>{{end}}</a>
+  <nav><a href="/play"{{if eq .Page "learn"}} aria-current="page"{{end}}>Play</a><a href="/browse"{{if eq .Page "browse"}} aria-current="page"{{end}}>Browse</a><a href="/me"{{if eq .Page "me"}} aria-current="page"{{end}}>You</a><a href="/saved"{{if eq .Page "saved"}} aria-current="page"{{end}}>Saved</a><a href="/settings"{{if eq .Page "settings"}} aria-current="page"{{end}}>Settings</a></nav>
 </header>
 <main>
 {{if eq .Page "learn"}}{{template "stage" .Stage}}
+{{else if eq .Page "home"}}{{template "home" .}}
+{{else if eq .Page "browse"}}{{template "browse" .}}
 {{else if eq .Page "me"}}{{template "me" .}}
 {{else if eq .Page "saved"}}{{template "saved" .}}
 {{else if eq .Page "settings"}}{{template "settings" .}}

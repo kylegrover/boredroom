@@ -46,7 +46,7 @@ func get(t *testing.T, ts *httptest.Server, path string) (int, string, http.Head
 
 func TestPages(t *testing.T) {
 	_, ts := setup(t)
-	for _, p := range []string{"/", "/me", "/saved", "/settings", "/healthz", "/manifest.webmanifest", "/sw.js", "/static/app.css", "/static/app.js", "/icon-192.png"} {
+	for _, p := range []string{"/", "/play", "/browse", "/browse/demo", "/browse/demo.planets", "/me", "/saved", "/settings", "/healthz", "/manifest.webmanifest", "/sw.js", "/static/app.css", "/static/app.js", "/icon-192.png"} {
 		code, body, h := get(t, ts, p)
 		if code != 200 {
 			t.Errorf("GET %s = %d: %.200s", p, code, body)
@@ -61,8 +61,21 @@ func TestPages(t *testing.T) {
 		}
 	}
 	_, body, _ := get(t, ts, "/")
+	for _, want := range []string{`class="hub"`, "A round of everything", "Just one topic", "Look around"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("home page lacks %q", want)
+		}
+	}
+	_, body, _ = get(t, ts, "/play")
 	if !strings.Contains(body, `id="stage"`) {
-		t.Errorf("home page has no stage")
+		t.Errorf("play page has no stage")
+	}
+	_, body, _ = get(t, ts, "/browse/demo.planets")
+	if !strings.Contains(body, "Jupiter") || !strings.Contains(body, "Practice this topic") {
+		t.Errorf("browse page lacks its notes: %.400s", body)
+	}
+	if code, _, _ := get(t, ts, "/browse/..bad"); code != 400 {
+		t.Errorf("bad topic accepted: %d", code)
 	}
 	if code, _, _ := get(t, ts, "/packs/demo/../../go.mod"); code == 200 {
 		t.Errorf("pack asset path escaped its folder")
@@ -164,5 +177,73 @@ func TestAPIAuth(t *testing.T) {
 	}
 	if code, _ := api(t, ts, "GET", "/api/v1/whoami", learnTok, ""); code != 401 {
 		t.Errorf("revoked token still works: %d", code)
+	}
+}
+
+func post(t *testing.T, ts *httptest.Server, path string, form url.Values) *http.Response {
+	t.Helper()
+	req, _ := http.NewRequest("POST", ts.URL+path, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	cl := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := cl.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	return res
+}
+
+func TestTopicRound(t *testing.T) {
+	e, ts := setup(t)
+	res := post(t, ts, "/session", url.Values{"topic": {"demo.shapes"}})
+	if res.StatusCode != 303 || res.Header.Get("Location") != "/play" {
+		t.Fatalf("POST /session: %d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+	st, err := e.OpenSession()
+	if err != nil || st == nil || st.Topic != "demo.shapes" {
+		t.Fatalf("open session = %+v, %v", st, err)
+	}
+	shown, err := e.Current("me", st.ID)
+	if err != nil || shown == nil {
+		t.Fatalf("current: %v", err)
+	}
+	c, err := e.Cat.Card(e.DB, shown.View.CardID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	under := false
+	for _, ref := range c.Concepts {
+		under = under || strings.HasPrefix(ref.ID, "demo.shapes")
+	}
+	if !under {
+		t.Errorf("topic round showed %s, which is not under demo.shapes", c.ID)
+	}
+	if res := post(t, ts, "/session", url.Values{"topic": {"no..pe"}}); res.StatusCode != 400 {
+		t.Errorf("bad topic: %d", res.StatusCode)
+	}
+}
+
+func TestHomePanels(t *testing.T) {
+	e, ts := setup(t)
+	server.RegisterPanel(server.Panel{Name: "test-hello", Data: func(*server.Server, *server.HomeCtx) (any, error) { return nil, nil }})
+	if _, err := e.SetConfigValue("me", "home.panels", "[today, test-hello, nonsense]"); err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ := get(t, ts, "/")
+	if !strings.Contains(body, "day streak") {
+		t.Errorf("today panel missing")
+	}
+	if strings.Contains(body, "Just one topic") || strings.Contains(body, "A round of everything") {
+		t.Errorf("panels left out of home.panels still show")
+	}
+}
+
+func TestEnvLabel(t *testing.T) {
+	t.Setenv("BOREDROOM_ENV", "Dev!")
+	_, ts := setup(t)
+	_, body, _ := get(t, ts, "/")
+	if !strings.Contains(body, `class="env env-dev"`) || !strings.Contains(body, "<title>boredroom DEV</title>") {
+		t.Errorf("env badge missing: %.600s", body)
 	}
 }

@@ -1,0 +1,6 @@
+# Keep LF line endings in the repo and in checkouts on every OS, so gofmt,
+# embedded templates and shell scripts behave the same on Windows.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary

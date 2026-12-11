@@ -30,6 +30,16 @@ formats:
   demo.planets: typed
   demo.map: [map, typed]
 
+# The home page, top to bottom. Leave a panel out to hide it. Panels:
+# continue, start, topics, today, fact, browse, saved.
+home:
+  panels: [continue, start, topics, today, fact, browse, saved]
+
+# The optional AI answer judge. It runs only when BOREDROOM_ANTHROPIC_API_KEY
+# is set in the env file.
+judge:
+  enabled: true
+
 backup:
   keep_daily: 14
   hour: 4

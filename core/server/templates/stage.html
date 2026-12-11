@@ -111,7 +111,8 @@
 {{if $c.Answered}}<p class="stats">{{$c.Correct}} of {{$c.Answered}} right{{if $c.Streak}}, {{$c.Streak}}-day streak{{end}}.</p>{{end}}
 {{if $c.Message}}<p class="hint">{{$c.Message}}</p>{{end}}
 <div class="row">
-<button class="secondary" hx-post="/session" hx-vals='{"extra":"1"}' hx-target="#stage" hx-swap="outerHTML">One more round</button>
+<button class="secondary" hx-post="/session" hx-vals='{"extra":"1","topic":"{{$c.Topic}}"}' hx-target="#stage" hx-swap="outerHTML">One more round</button>
+<a class="button quiet" href="/">Home</a>
 <a class="button quiet" href="/me">See your progress</a>
 </div>
 </section>

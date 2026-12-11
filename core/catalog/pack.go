@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -91,8 +91,8 @@ func (p *Packs) FS(id, origin string) (fs.FS, error) {
 		}
 	}
 	if p.dataDir != "" {
-		dir := path.Join(p.dataDir, "packs", id)
-		if _, err := os.Stat(path.Join(dir, "manifest.yaml")); err == nil {
+		dir := filepath.Join(p.dataDir, "packs", id)
+		if _, err := os.Stat(filepath.Join(dir, "manifest.yaml")); err == nil {
 			return os.DirFS(dir), nil
 		}
 	}

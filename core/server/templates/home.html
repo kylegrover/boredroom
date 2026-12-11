@@ -1,0 +1,92 @@
+{{define "home"}}
+{{if .Notice}}<p class="flash ok">{{.Notice}}</p>{{end}}
+<div class="hub">{{range .Panels}}{{.}}{{end}}</div>
+{{end}}
+
+{{define "topic-button"}}<form method="post" action="/session" class="inline"><input type="hidden" name="topic" value="{{.ID}}"><button class="chip">{{.Title}}{{if .Due}} <span class="count">{{.Due}}</span>{{end}}</button></form>{{end}}
+
+{{define "panel-continue"}}
+<section class="panel hub-panel continue">
+<p class="hub-title">Pick up where you left off</p>
+<p class="hint">{{if .Topic}}{{.Topic}}: {{end}}{{.S.Answered}} answered so far, {{when .S.LastAt}}.</p>
+<a class="button primary" href="/play">Continue</a>
+</section>
+{{end}}
+
+{{define "panel-start"}}
+<section class="panel hub-panel">
+<p class="hub-title">A round of everything</p>
+<p class="hint">{{if .DueNow}}{{.DueNow}} due for review{{else}}Nothing due{{end}}{{if .AllowedNew}}, {{.AllowedNew}} new left today{{end}}.</p>
+<div class="row">
+<form method="post" action="/session" class="inline"><button class="primary">Start a round</button></form>
+<form method="post" action="/session" class="inline"><input type="hidden" name="extra" value="1"><button class="secondary">Extra practice</button></form>
+</div>
+</section>
+{{end}}
+
+{{define "panel-topics"}}
+<section class="panel hub-panel">
+<p class="hub-title">Just one topic</p>
+<div class="chips">{{range .}}{{template "topic-button" .}}{{end}}</div>
+</section>
+{{end}}
+
+{{define "panel-today"}}
+<section class="panel hub-panel">
+<p class="hub-title">Today</p>
+<div class="stat-row">
+  <div class="stat"><b>{{.AnsweredDay}}</b><span>answered</span></div>
+  <div class="stat"><b>{{if .AnsweredDay}}{{pct .CorrectDay .AnsweredDay}}%{{else}}–{{end}}</b><span>right</span></div>
+  <div class="stat"><b>{{.Limits.DueNow}}</b><span>due now</span></div>
+  <div class="stat"><b>{{.Streak}}</b><span>day streak</span></div>
+</div>
+</section>
+{{end}}
+
+{{define "panel-fact"}}
+<section class="panel hub-panel fact">
+<p class="hub-title">Something to remember</p>
+<p class="fact-text">{{.Text}}</p>
+{{if .Source}}<p class="hint">{{linkify .Source}}</p>{{end}}
+</section>
+{{end}}
+
+{{define "panel-browse"}}
+<section class="panel hub-panel">
+<p class="hub-title">Look around</p>
+<ul class="link-list">{{range .}}<li><a href="/browse/{{.ID}}">{{.Title}}</a> <span class="hint">{{.Cards}} cards</span></li>{{end}}</ul>
+</section>
+{{end}}
+
+{{define "panel-saved"}}
+<section class="panel hub-panel">
+<p class="hub-title">Saved for later</p>
+<ul class="saved">{{range .}}<li><b>{{.Title}}</b>{{if .Detail}}: {{.Detail}}{{end}}{{if .URL}} <a href="{{.URL}}" target="_blank" rel="noopener noreferrer">open</a>{{end}}</li>{{end}}</ul>
+<a class="quiet" href="/saved">All saved</a>
+</section>
+{{end}}
+
+{{define "browse"}}
+{{$b := .Browse}}
+{{if not $b.Topic}}
+<section class="panel">
+<h1>Browse</h1>
+{{if not $b.Subjects}}<p class="hint">Nothing here yet.</p>{{end}}
+<ul class="link-list">{{range $b.Subjects}}<li><a href="/browse/{{.ID}}">{{.Title}}</a> <span class="hint">{{.Cards}} cards</span></li>{{end}}</ul>
+</section>
+{{else}}
+<section class="panel">
+<p class="hint"><a href="/browse">Browse</a></p>
+<h1>{{$b.Title}}</h1>
+<form method="post" action="/session" class="inline"><input type="hidden" name="topic" value="{{$b.Topic}}"><button class="primary">Practice this topic</button></form>
+</section>
+<ul class="notes">
+{{range $b.Notes}}<li class="note-row">
+  {{if .Image}}<img src="{{.Image}}" alt="" loading="lazy">{{end}}
+  <div><b>{{.Title}}</b>
+  {{range .Fields}}<div class="hint">{{.Name}}: {{if .URL}}{{linkify .Value}}{{else}}{{.Value}}{{end}}</div>{{end}}</div>
+</li>{{else}}<li class="hint">Nothing under this topic.</li>{{end}}
+</ul>
+{{if $b.More}}<p class="hint">Showing the first {{len $b.Notes}}.</p>{{end}}
+{{end}}
+{{end}}

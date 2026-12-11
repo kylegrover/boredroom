@@ -113,14 +113,15 @@ func (s *Server) apiRoutes() {
 	// Sessions: an API client can run the same finite rounds the page does.
 	m.HandleFunc("POST /api/v1/sessions", s.api("learn", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
-			Extra bool `json:"extra"`
+			Extra bool   `json:"extra"`
+			Topic string `json:"topic"` // concept id: only cards under it
 		}
 		if r.ContentLength > 0 {
 			if err := decode(r, &in); err != nil {
 				return nil, err
 			}
 		}
-		return s.E.StartSession(tokenFrom(r).Actor, in.Extra, "api")
+		return s.E.StartSessionWith(tokenFrom(r).Actor, engine.StartOptions{Extra: in.Extra, Via: "api", Topic: in.Topic})
 	}))
 	m.HandleFunc("GET /api/v1/sessions/{sid}", s.api("learn", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		st, err := session.Get(s.E.DB, r.PathValue("sid"))

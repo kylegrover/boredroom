@@ -74,6 +74,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) routes() {
 	m := s.mux
 	m.HandleFunc("GET /{$}", s.page(s.handleHome))
+	m.HandleFunc("GET /play", s.page(s.handlePlay))
+	m.HandleFunc("GET /browse", s.page(s.handleBrowse))
+	m.HandleFunc("GET /browse/{topic}", s.page(s.handleBrowse))
 	m.HandleFunc("POST /session", s.page(s.handleNewSession))
 	m.HandleFunc("POST /s/{sid}/answer", s.page(s.handleAnswer))
 	m.HandleFunc("POST /s/{sid}/next", s.page(s.handleNext))
@@ -167,6 +170,10 @@ func sameOrigin(r *http.Request) bool {
 
 type pageData struct {
 	AppName, Version, Page string
+	Env                    string // instance label, e.g. dev
+	Title                  string // page title, with the label
+	Panels                 []template.HTML
+	Browse                 *browseData
 	Stage                  *stageData
 	Summary                *engine.Summary
 	Topics                 []string
@@ -181,6 +188,7 @@ type defaultRow struct{ Key, Value, Help string }
 
 type stageData struct {
 	SessionID string
+	Topic     string // concept id of a topic session
 	Position  int
 	Size      int
 	Dots      []string
@@ -205,6 +213,7 @@ type feedback struct {
 }
 
 type closing struct {
+	Topic             string
 	Headline, Message string
 	Answered, Correct int
 	Streak            int
@@ -221,7 +230,7 @@ func (s *Server) render(w http.ResponseWriter, name string, data any) error {
 }
 
 func (s *Server) base(page string) *pageData {
-	return &pageData{AppName: app.Name, Version: app.Version, Page: page}
+	return &pageData{AppName: app.Name, Version: app.Version, Page: page, Env: app.EnvLabel(), Title: pageTitle()}
 }
 
 func dots(st *session.State, position int) []string {
@@ -248,7 +257,7 @@ func (s *Server) stageFor(sid string, fl *flash) (*stageData, error) {
 	if shown == nil {
 		return s.closingFor(sid)
 	}
-	st := &stageData{SessionID: sid, Position: shown.Position, Size: shown.Session.Size,
+	st := &stageData{SessionID: sid, Topic: shown.Session.Topic, Position: shown.Position, Size: shown.Session.Size,
 		Dots: dots(shown.Session, shown.Position), Card: shown.View, Flash: fl}
 	if c, err := s.E.Cat.Card(s.E.DB, shown.View.CardID); err == nil && len(c.Concepts) > 0 {
 		sub := catalog.Subject(c.Concepts[0].ID)
@@ -267,7 +276,7 @@ func (s *Server) closingFor(sid string) (*stageData, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &closing{Answered: st.Answered, Correct: st.Correct}
+	c := &closing{Answered: st.Answered, Correct: st.Correct, Topic: st.Topic}
 	if sum, err := s.E.LearnerSummary(); err == nil {
 		c.Streak = sum.Streak
 		if sum.Limits.DueNow == 0 && sum.Limits.AllowedNew == 0 {
@@ -296,7 +305,7 @@ func (s *Server) closingFor(sid string) (*stageData, error) {
 
 // ---- learn ----
 
-func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) error {
 	if !s.E.HasContent() {
 		return s.render(w, "layout", s.base("empty"))
 	}
@@ -319,9 +328,17 @@ func (s *Server) handleNewSession(w http.ResponseWriter, r *http.Request) error 
 			return err
 		}
 	}
-	st, err := s.E.StartSession("me", r.FormValue("extra") == "1", "page")
+	topic := r.FormValue("topic")
+	if topic != "" && !catalog.ValidConceptID(topic) {
+		return userError{fmt.Errorf("unknown topic %q", topic)}
+	}
+	st, err := s.E.StartSessionWith("me", engine.StartOptions{Extra: r.FormValue("extra") == "1", Via: "page", Topic: topic})
 	if err != nil {
 		return err
+	}
+	if r.Header.Get("HX-Request") == "" {
+		http.Redirect(w, r, "/play", http.StatusSeeOther)
+		return nil
 	}
 	stage, err := s.stageFor(st.ID, nil)
 	if err != nil {

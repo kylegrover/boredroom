@@ -1,0 +1,147 @@
+package engine
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"github.com/kylegrover/boredroom/core/catalog"
+	"github.com/kylegrover/boredroom/core/exercise"
+)
+
+// NoteView is a note laid out for reading rather than practice.
+type NoteView struct {
+	ID     string      `json:"id"`
+	Kind   string      `json:"kind"`
+	Title  string      `json:"title"`
+	Image  string      `json:"image,omitempty"`
+	Fields []FieldView `json:"fields,omitempty"`
+}
+
+// FieldView is one labelled value of a note.
+type FieldView struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+	URL   bool   `json:"url,omitempty"`
+}
+
+// maxBrowseFields keeps a browse row short; the rest is one click away
+// in practice.
+const maxBrowseFields = 4
+
+// View lays out a note for reading: its primary field as the title, its
+// first image, and a few plain fields.
+func (e *Engine) View(n *catalog.Note) (*NoteView, error) {
+	k, err := e.Cat.Kind(e.DB, n.KindID)
+	if err != nil {
+		return nil, err
+	}
+	primary := k.PrimaryField()
+	v := &NoteView{ID: n.ID, Kind: k.Title, Title: catalog.FieldString(n.Fields[primary])}
+	if v.Kind == "" {
+		v.Kind = k.ID
+	}
+	for _, name := range k.FieldNames() {
+		f := k.Fields[name]
+		val := catalog.FieldString(n.Fields[name])
+		if name == primary || val == "" || f.Key {
+			continue
+		}
+		switch f.Type {
+		case "image":
+			if v.Image == "" {
+				v.Image = exercise.AssetURL(n, val)
+			}
+		case "string", "text", "number", "list", "url", "concept":
+			if len(v.Fields) < maxBrowseFields {
+				v.Fields = append(v.Fields, FieldView{Name: catalog.Humanize(name), Value: val, URL: f.Type == "url"})
+			}
+		}
+	}
+	return v, nil
+}
+
+// Browse lists the active notes that have a card under topic (the concept
+// or any below it), at most limit of them, and whether there are more.
+func (e *Engine) Browse(topic string, limit int) ([]NoteView, bool, error) {
+	if !catalog.ValidConceptID(topic) {
+		return nil, false, fmt.Errorf("unknown topic %q", topic)
+	}
+	rows, err := e.DB.Query(`SELECT DISTINCT n.id FROM note n
+		JOIN card c ON c.note_id=n.id AND c.status='active'
+		JOIN card_concept cc ON cc.card_id=c.id
+		WHERE n.status='active' AND (cc.concept_id=? OR cc.concept_id LIKE ?)
+		ORDER BY n.id LIMIT ?`, topic, topic+".%", limit+1)
+	if err != nil {
+		return nil, false, err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, false, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	more := len(ids) > limit
+	if more {
+		ids = ids[:limit]
+	}
+	out := make([]NoteView, 0, len(ids))
+	for _, id := range ids {
+		n, err := e.Cat.Note(e.DB, id)
+		if err != nil {
+			return nil, false, err
+		}
+		v, err := e.View(n)
+		if err != nil {
+			continue // a note whose kind is gone; skip it rather than fail the page
+		}
+		out = append(out, *v)
+	}
+	return out, more, nil
+}
+
+// Fact is a short thing to read on the home page.
+type Fact struct {
+	Text   string `json:"text"`
+	Source string `json:"source,omitempty"`
+	Topic  string `json:"topic,omitempty"`
+}
+
+// RandomFact picks one active fact card at random, or nil when there are
+// none.
+func (e *Engine) RandomFact() (*Fact, error) {
+	var cardID string
+	err := e.DB.QueryRow(`SELECT id FROM card WHERE status='active' AND exercise='fact'
+		ORDER BY random() LIMIT 1`).Scan(&cardID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	c, err := e.Cat.Card(e.DB, cardID)
+	if err != nil {
+		return nil, err
+	}
+	n, err := e.Cat.Note(e.DB, c.NoteID)
+	if err != nil {
+		return nil, err
+	}
+	k, err := e.Cat.Kind(e.DB, n.KindID)
+	if err != nil {
+		return nil, err
+	}
+	t, ok := k.Templates[c.Template]
+	if !ok {
+		return nil, nil
+	}
+	f := &Fact{Text: catalog.Expand(t.Prompt, n.Fields), Source: catalog.Expand(t.Extra, n.Fields)}
+	if len(c.Concepts) > 0 {
+		f.Topic = c.Concepts[0].ID
+	}
+	return f, nil
+}
