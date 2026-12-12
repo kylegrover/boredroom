@@ -271,148 +271,155 @@ func (e *Engine) Respond(actor, sessionID, attemptID string, a Action) (*Outcome
 		if err != nil {
 			return err
 		}
-		cardID := s.CurrentCard
-		if a.Kind == "answer" && (p.view.Exercise == "choice" || p.view.Exercise == "map") {
-			value, err := p.view.Selection(a.Response.Value)
-			if err != nil {
-				return err
-			}
-			a.Response.Value = value
-		}
-		if err := p.validate(a); err != nil {
-			return err
-		}
-		l, pd := p.loaded, &p.data
-		now := e.Now()
-		lat := now.UnixMilli() - p.event.TS
-		base := func(verb string) *ledger.Event {
-			return &ledger.Event{Actor: actor, Verb: verb, CardID: cardID, NoteID: l.Note.ID, SessionID: sessionID,
-				TS: now.UnixMilli(), LatencyMS: ledger.Int64(lat), RefID: p.event.ID}
-		}
-		outcome := func(ev *ledger.Event) error {
-			return e.emitOutcome(tx, ev, pd.Assessment, p.evidence(ev.Verb, judgment))
-		}
-		subject := ""
-		if len(l.Card.Concepts) > 0 {
-			subject = catalog.Subject(l.Card.Concepts[0].ID)
-		}
-		switch a.Kind {
-		case "answer":
-			if ex := pd.Presented.ExerciseFor(l.T); (ex == "typed" || ex == "cloze") && strings.TrimSpace(a.Response.Value) == "" {
-				return e.reveal(tx, base(ledger.Revealed), p, out)
-			}
-			res, err := exercise.Grade(tx, e.Cat, l, &pd.Presented, a.Response)
-			if err != nil {
-				return err
-			}
-			data := map[string]any{"options": p.view.OptionCount(), "expected": res.Expected, "given": res.Given, "note": res.Note}
-			if res.Judged != "" {
-				data["judged"] = res.Judged
-			}
-			ev := base(ledger.Answered)
-			ev.SetData(data)
-			ev.Correct = res.Correct
-			if res.Grade > 0 {
-				ev.Grade = ledger.Int(res.Grade)
-			}
-			ev.Response = a.Response.Value
-			if len(a.Response.Values) > 0 {
-				ev.Response = strings.Join(a.Response.Values, "\n")
-			}
-			if err := outcome(ev); err != nil {
-				return err
-			}
-			out.Result, out.Resolved = &res, true
-		case "reveal":
-			return e.reveal(tx, base(ledger.Revealed), p, out)
-		case "save":
-			out.Message = "Saved. It's on the Saved page."
-			return tx.Emit(base(ledger.Saved))
-		case "end":
-			ev := base(ledger.SessionEnd)
-			ev.SetData(session.EndData{Reason: "ended"})
-			out.Resolved = true
-			return tx.Emit(ev)
-		case "ack":
-			if err := outcome(base(ledger.Answered)); err != nil {
-				return err
-			}
-			out.Resolved = true
-		case "skip":
-			if err := tx.Emit(base(ledger.Skipped)); err != nil {
-				return err
-			}
-			out.Resolved = true
-		case "open":
-			if err := tx.Emit(base(ledger.Opened)); err != nil {
-				return err
-			}
-			out.Message = "Opened in a new tab. Tap Done when you've read it."
-		case "finish":
-			if err := outcome(base(ledger.Finished)); err != nil {
-				return err
-			}
-			out.Resolved = true
-		case "know":
-			ev := base(ledger.Asserted)
-			ev.SetData(map[string]any{"level": "know"})
-			if err := outcome(ev); err != nil {
-				return err
-			}
-			out.Resolved = true
-		case "rate":
-			switch a.Rating {
-			case "too_easy", "too_hard", "boring", "bad":
-			default:
-				return fmt.Errorf("unknown rating %q", a.Rating)
-			}
-			ev := base(ledger.Rated)
-			ev.SetData(interest.Rating{Rating: a.Rating})
-			if err := tx.Emit(ev); err != nil {
-				return err
-			}
-			if a.Rating == "boring" || a.Rating == "bad" {
-				if err := tx.Emit(base(ledger.Skipped)); err != nil {
-					return err
-				}
-				out.Resolved = true
-			} else {
-				out.Message = "Thanks, noted."
-			}
-		case "steer":
-			if subject == "" {
-				return errors.New("card has no concept to steer")
-			}
-			if a.Direction != "more" && a.Direction != "less" && a.Direction != "off" {
-				return fmt.Errorf("unknown direction %q", a.Direction)
-			}
-			ev := base(ledger.Steered)
-			ev.ConceptID = subject
-			ev.SetData(interest.Steer{Direction: a.Direction})
-			if err := tx.Emit(ev); err != nil {
-				return err
-			}
-			title := subject
-			if c, err := e.Cat.Concept(tx, subject); err == nil {
-				title = c.Title
-			}
-			if a.Direction == "off" {
-				if err := tx.Emit(base(ledger.Skipped)); err != nil {
-					return err
-				}
-				out.Resolved = true
-			}
-			out.Message = fmt.Sprintf("Noted: %s of %s.", map[string]string{"more": "more", "less": "less", "off": "no more"}[a.Direction], title)
-		default:
-			return fmt.Errorf("unknown action %q", a.Kind)
-		}
-		return nil
+		return e.resolve(tx, actor, p, a, judgment, out)
 	})
-	// Return the conflict only after the invalidation has committed.
 	if err == nil && invalidated {
 		return nil, ErrStaleCard
 	}
 	return out, err
+}
+
+// resolve grades an already validated presentation in the caller's transaction.
+func (e *Engine) resolve(tx *model.Tx, actor string, p *presentation, a Action, judgment judgeResult, out *Outcome) error {
+	cardID, sessionID := p.event.CardID, p.event.SessionID
+	if a.Kind == "answer" && (p.view.Exercise == "choice" || p.view.Exercise == "map") {
+		value, err := p.view.Selection(a.Response.Value)
+		if err != nil {
+			return err
+		}
+		a.Response.Value = value
+	}
+	if err := p.validate(a); err != nil {
+		return err
+	}
+	l, pd := p.loaded, &p.data
+	now := e.Now()
+	lat := now.UnixMilli() - p.event.TS
+	base := func(verb string) *ledger.Event {
+		ev := &ledger.Event{Actor: actor, Verb: verb, CardID: cardID, NoteID: l.Note.ID, SessionID: sessionID, TS: now.UnixMilli(), RefID: p.event.ID}
+		if sessionID != "" {
+			ev.LatencyMS = ledger.Int64(lat)
+		}
+		return ev
+	}
+	outcome := func(ev *ledger.Event) error {
+		return e.emitOutcome(tx, ev, pd.Assessment, p.evidence(ev.Verb, judgment))
+	}
+	subject := ""
+	if len(l.Card.Concepts) > 0 {
+		subject = catalog.Subject(l.Card.Concepts[0].ID)
+	}
+	switch a.Kind {
+	case "answer":
+		if ex := pd.Presented.ExerciseFor(l.T); (ex == "typed" || ex == "cloze") && strings.TrimSpace(a.Response.Value) == "" {
+			return e.reveal(tx, base(ledger.Revealed), p, out)
+		}
+		res, err := exercise.Grade(tx, e.Cat, l, &pd.Presented, a.Response)
+		if err != nil {
+			return err
+		}
+		data := map[string]any{"options": p.view.OptionCount(), "expected": res.Expected, "given": res.Given, "note": res.Note}
+		if res.Judged != "" {
+			data["judged"] = res.Judged
+		}
+		ev := base(ledger.Answered)
+		ev.SetData(data)
+		ev.Correct = res.Correct
+		if res.Grade > 0 {
+			ev.Grade = ledger.Int(res.Grade)
+		}
+		ev.Response = a.Response.Value
+		if len(a.Response.Values) > 0 {
+			ev.Response = strings.Join(a.Response.Values, "\n")
+		}
+		if err := outcome(ev); err != nil {
+			return err
+		}
+		out.Result, out.Resolved = &res, true
+	case "reveal":
+		return e.reveal(tx, base(ledger.Revealed), p, out)
+	case "save":
+		out.Message = "Saved. It's on the Saved page."
+		return tx.Emit(base(ledger.Saved))
+	case "end":
+		ev := base(ledger.SessionEnd)
+		ev.SetData(session.EndData{Reason: "ended"})
+		out.Resolved = true
+		return tx.Emit(ev)
+	case "ack":
+		if err := outcome(base(ledger.Answered)); err != nil {
+			return err
+		}
+		out.Resolved = true
+	case "skip":
+		if err := tx.Emit(base(ledger.Skipped)); err != nil {
+			return err
+		}
+		out.Resolved = true
+	case "open":
+		if err := tx.Emit(base(ledger.Opened)); err != nil {
+			return err
+		}
+		out.Message = "Opened in a new tab. Tap Done when you've read it."
+	case "finish":
+		if err := outcome(base(ledger.Finished)); err != nil {
+			return err
+		}
+		out.Resolved = true
+	case "know":
+		ev := base(ledger.Asserted)
+		ev.SetData(map[string]any{"level": "know"})
+		if err := outcome(ev); err != nil {
+			return err
+		}
+		out.Resolved = true
+	case "rate":
+		switch a.Rating {
+		case "too_easy", "too_hard", "boring", "bad":
+		default:
+			return fmt.Errorf("unknown rating %q", a.Rating)
+		}
+		ev := base(ledger.Rated)
+		ev.SetData(interest.Rating{Rating: a.Rating})
+		if err := tx.Emit(ev); err != nil {
+			return err
+		}
+		if a.Rating == "boring" || a.Rating == "bad" {
+			if err := tx.Emit(base(ledger.Skipped)); err != nil {
+				return err
+			}
+			out.Resolved = true
+		} else {
+			out.Message = "Thanks, noted."
+		}
+	case "steer":
+		if subject == "" {
+			return errors.New("card has no concept to steer")
+		}
+		if a.Direction != "more" && a.Direction != "less" && a.Direction != "off" {
+			return fmt.Errorf("unknown direction %q", a.Direction)
+		}
+		ev := base(ledger.Steered)
+		ev.ConceptID = subject
+		ev.SetData(interest.Steer{Direction: a.Direction})
+		if err := tx.Emit(ev); err != nil {
+			return err
+		}
+		title := subject
+		if c, err := e.Cat.Concept(tx, subject); err == nil {
+			title = c.Title
+		}
+		if a.Direction == "off" {
+			if err := tx.Emit(base(ledger.Skipped)); err != nil {
+				return err
+			}
+			out.Resolved = true
+		}
+		out.Message = fmt.Sprintf("Noted: %s of %s.", map[string]string{"more": "more", "less": "less", "off": "no more"}[a.Direction], title)
+	default:
+		return fmt.Errorf("unknown action %q", a.Kind)
+	}
+	return nil
 }
 
 func (e *Engine) reveal(tx *model.Tx, ev *ledger.Event, p *presentation, out *Outcome) error {
@@ -477,7 +484,7 @@ func (e *Engine) Void(actor, eventID, reason string) error {
 			return errors.New("you may only void your own events")
 		}
 		switch ev.Verb {
-		case ledger.Voided, ledger.Presented, ledger.Invalidated, ledger.SessionStart, ledger.SessionEnd,
+		case ledger.ThreadStarted, ledger.ThreadStep, ledger.Voided, ledger.Presented, ledger.Invalidated, ledger.SessionStart, ledger.SessionEnd,
 			ledger.Drafted, ledger.Rejected, ledger.Withdrawn, ledger.Proposed, ledger.Retired:
 			return errors.New("cannot void a structural event")
 		}

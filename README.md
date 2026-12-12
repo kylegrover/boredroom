@@ -211,6 +211,26 @@ respond, end), `steer`,
 `events` (list, append, void), `export/ledger.jsonl`, `config` (get, patch)
 and `catalog/{source}` and `proposals/{id}` (submit and review drafts).
 
+### One question and a short read
+
+The optional `thread` home panel offers an existing typed question without
+starting a round. Try the example pack: check the planet clue, then read the
+story, save it for later or stop. A reveal is unscored. With no new review
+slots, a new question is offered as practice instead. A due question uses the
+same review history as a mixed round. There is no AI call in this flow.
+
+With a `learn` token, GET `/api/v1/thread` returns an offer or `{"empty":true}`.
+POST to the same URL with `{"offer":"…","answer":"…"}` or
+`{"offer":"…","reveal":true}`. A stale or duplicate submission returns 409.
+GET `/api/v1/thread/{id}` to resume the result, or POST there with
+`{"action":"read"}`, `save`, `finish` or `stop`. Finish is only available after
+opening the reading. GET `/api/v1/thread/pending` lists saved and open readings.
+
+To author a thread, see the demo planet kind: use a plain text typed SRS
+prompt without a hint, an explanation in the template’s `extra`, and note
+fields `detour` (the invitation) and `reading` (short offline text). The saved
+copy is the one offered at the time, even if the source later changes.
+
 ### Session actions
 
 Start with `POST /api/v1/sessions`, then use `POST /api/v1/sessions/{sid}/advance`

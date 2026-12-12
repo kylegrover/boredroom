@@ -57,6 +57,17 @@ func TestFullRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	installAll(t, e)
+	offer, err := e.ThreadOffer()
+	if err != nil || offer == nil {
+		t.Fatal(offer, err)
+	}
+	thread, err := e.AnswerOffer("me", offer.Key, "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = e.StepThread("me", thread.ID, "read"); err != nil {
+		t.Fatal(err)
+	}
 	n, err := e.Cat.Note(e.DB, "demo:circle")
 	if err != nil {
 		t.Fatal(err)
@@ -82,6 +93,9 @@ func TestFullRecovery(t *testing.T) {
 	}
 	check := func(t *testing.T, got *engine.Engine) {
 		t.Helper()
+		if resumed, err := got.Thread(thread.ID); err != nil || resumed.State != "reading" || !strings.Contains(resumed.Reading, "243 Earth days") {
+			t.Fatalf("reading lost: %+v %v", resumed, err)
+		}
 		if !bytes.Equal(history(t, got), events) {
 			t.Fatal("ledger changed (including voided events or original decisions)")
 		}

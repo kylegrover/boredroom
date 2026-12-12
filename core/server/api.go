@@ -87,6 +87,7 @@ func decode(r *http.Request, v any) error {
 }
 
 func (s *Server) apiRoutes() {
+	s.threadAPI(s.mux)
 	m := s.mux
 	m.HandleFunc("GET /api/v1/whoami", s.api("read", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		t := tokenFrom(r)

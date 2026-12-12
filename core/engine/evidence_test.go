@@ -50,7 +50,9 @@ func TestPromptAssistance(t *testing.T) {
 
 func TestBacklogDoesNotBlockCuriosity(t *testing.T) {
 	e := open(t)
+	installAll(t, e)
 	b := wordBatch()
+	b.Kinds[0].Templates["recall"].Concepts[0].ID = "words.colors"
 	b.Notes = nil
 	for i := range 40 {
 		b.Notes = append(b.Notes, catalog.NoteIn{Key: fmt.Sprint(i), Kind: "helper/word", Fields: map[string]any{"word": fmt.Sprint(i), "meaning": "Number"}})
@@ -70,6 +72,17 @@ func TestBacklogDoesNotBlockCuriosity(t *testing.T) {
 		t.Fatalf("backlog: %+v %v", l, err)
 	}
 	before := dump(t, e)
+	q, err := e.ThreadOffer()
+	if err != nil || q == nil {
+		t.Fatal(q, err)
+	}
+	a, err := e.AnswerOffer("me", q.Key, "Venus", false)
+	if err != nil || !a.Practice || !a.Right() {
+		t.Fatal(a, err)
+	}
+	if _, err = e.StepThread("me", a.ID, "stop"); err != nil {
+		t.Fatal(err)
+	}
 	s, err := e.StartSessionWith("me", engine.StartOptions{Topic: "me.curiosity"})
 	if err != nil {
 		t.Fatal(err)

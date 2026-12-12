@@ -6,6 +6,9 @@ fields:
   name: {type: string, primary: true}
   aliases: {type: list}
   clue: {type: text}
+  explanation: {type: text}
+  detour: {type: string}
+  reading: {type: text}
 templates:
   from-clue:
     # Asked by typing first; choosing from four names is the other format.
@@ -14,6 +17,7 @@ templates:
     judge: true
     title: Which planet?
     prompt: "{{clue}}"
+    extra: "{{explanation}}"
     answer: "{{name}} | {{aliases}}"
     options: {from: name, n: 3}
     concepts: ["demo.planets"]

@@ -81,6 +81,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) routes() {
 	m := s.mux
 	m.HandleFunc("GET /{$}", s.page(s.handleHome))
+	s.threadPages(m)
 	m.HandleFunc("GET /play", s.page(s.handlePlay))
 	m.HandleFunc("GET /browse", s.page(s.handleBrowse))
 	m.HandleFunc("GET /browse/{topic}", s.page(s.handleBrowse))
@@ -175,6 +176,8 @@ func sameOrigin(r *http.Request) bool {
 // ---- rendering ----
 
 type pageData struct {
+	Thread                 *engine.Thread
+	Pending                []engine.Thread
 	AppName, Version, Page string
 	Env                    string // instance label, e.g. dev
 	Title                  string // page title, with the label
@@ -601,6 +604,10 @@ func (s *Server) handleSaved(w http.ResponseWriter, r *http.Request) error {
 	}
 	d := s.base("saved")
 	d.Saved = items
+	d.Pending, err = s.E.PendingThreads()
+	if err != nil {
+		return err
+	}
 	return s.render(w, "layout", d)
 }
 

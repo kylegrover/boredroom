@@ -120,7 +120,7 @@ func (p *presentation) evidence(verb string, j judgeResult) model.Evidence {
 		d.Kind = "engagement"
 	default:
 		d.Kind = "independent"
-		if d.Purpose == "early" || (d.Format == "map" || d.Format == "choice") && d.Options < 2 {
+		if d.Purpose == "early" || d.Purpose == "detour" || (d.Format == "map" || d.Format == "choice") && d.Options < 2 {
 			d.Kind = "practice"
 		}
 		if d.Format == "typed" && p.view.Hint != "" || d.Format == "cloze" && p.view.ClozeHint != "" {

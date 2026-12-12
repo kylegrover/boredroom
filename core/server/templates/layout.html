@@ -22,6 +22,7 @@
 </header>
 <main>
 {{if eq .Page "learn"}}{{template "stage" .Stage}}
+{{else if eq .Page "thread"}}{{template "thread" .Thread}}
 {{else if eq .Page "home"}}{{template "home" .}}
 {{else if eq .Page "browse"}}{{template "browse" .}}
 {{else if eq .Page "me"}}{{template "me" .}}
