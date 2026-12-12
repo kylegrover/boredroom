@@ -88,6 +88,13 @@ HTTPS, which the PWA needs) in front of it. Then run
 
 `sudo make uninstall` removes the binary and unit and leaves your data.
 
+**Token scopes do not secure the page.** Use `serve --api-only` for an
+instance that serves only the authenticated API. If you need both the page
+and a scoped client, keep the normal listener private and expose only
+`/api/v1/` through a separate, access-controlled proxy. A client with direct
+access to the page, instance files or CLI can act as the learner. Do not run
+two servers against the same database.
+
 ### Telling instances apart
 
 Set `BOREDROOM_ENV` to a short label such as `dev` or `prod`. It shows as a

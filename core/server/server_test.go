@@ -274,6 +274,31 @@ func TestInspection(t *testing.T) {
 	}
 }
 
+func TestAPIOnly(t *testing.T) {
+	e, err := engine.Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	ts := httptest.NewServer(server.NewAPIOnly(e, nil))
+	defer ts.Close()
+	_, tok, err := e.CreateToken("agent:helper", []string{"propose"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := api(t, ts, "GET", "/api/v1/summary", tok, ""); code != 403 {
+		t.Fatalf("wrong scope: %d", code)
+	}
+	if res := post(t, ts, "/add", url.Values{"kind": {"fact"}, "text": {"A fact"}}); res.StatusCode != 404 || e.HasContent() {
+		t.Fatalf("page write accessible: %d", res.StatusCode)
+	}
+	for _, path := range []string{"/", "/play", "/settings", "/browse"} {
+		if code, _, _ := get(t, ts, path); code != 404 {
+			t.Fatalf("%s: %d", path, code)
+		}
+	}
+}
+
 func TestDraftDoesNotPublish(t *testing.T) {
 	e, ts := setup(t)
 	_, tok, err := e.CreateToken("agent:helper", []string{"propose"})

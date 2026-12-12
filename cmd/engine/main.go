@@ -42,7 +42,8 @@ func usage() string {
 	n := app.Name
 	return strings.NewReplacer("PREFIX_", app.EnvPrefix(), "NAME", n).Replace(`usage: NAME <command> [flags]
 
-  serve                      serve the page and API (--addr, default from PREFIX_ADDR or 127.0.0.1:8080)
+  serve                      serve the page and API (--api-only omits the page)
+                             --addr defaults to PREFIX_ADDR or 127.0.0.1:8080
   init                       create the data folder (it starts empty; content is added at runtime)
   pack list                  list content sources (you, agents, scripts, imported packs)
   pack add <folder>          import or re-import a pack: a folder of kinds, concepts and notes
@@ -89,6 +90,7 @@ func run(args []string) error {
 	}
 	dataDir := fs.String("data", defaultDir, "data folder")
 	addr := fs.String("addr", envOr("ADDR", "127.0.0.1:8080"), "listen address (serve)")
+	apiOnly := fs.Bool("api-only", false, "serve only authenticated API endpoints")
 	all := fs.Bool("all", false, "include defaults (config show)")
 	// Flags may come before or after the subcommand words.
 	var words []string
@@ -129,7 +131,7 @@ func run(args []string) error {
 	case "init":
 		return cmdInit(e)
 	case "serve":
-		return cmdServe(e, *addr)
+		return cmdServe(e, *addr, *apiOnly)
 	case "pack":
 		return cmdPack(e, words)
 	case "config":
@@ -208,15 +210,21 @@ func cmdInit(e *engine.Engine) error {
 	return nil
 }
 
-func cmdServe(e *engine.Engine, addr string) error {
+func cmdServe(e *engine.Engine, addr string, apiOnly bool) error {
 	logger := log.New(os.Stderr, "", log.LstdFlags)
 	if key := app.Env("ANTHROPIC_API_KEY"); key != "" {
 		e.Judge = judge.NewAnthropic(key)
 		logger.Printf("AI judge available for typed answers (judge.enabled turns it off)")
 	}
-	s, err := server.New(e, logger)
-	if err != nil {
-		return err
+	var s *server.Server
+	if apiOnly {
+		s = server.NewAPIOnly(e, logger)
+	} else {
+		var err error
+		s, err = server.New(e, logger)
+		if err != nil {
+			return err
+		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

@@ -40,12 +40,19 @@ type Server struct {
 	mux  *http.ServeMux
 }
 
-// New builds the server.
-func New(e *engine.Engine, logger *log.Logger) (*Server, error) {
+// NewAPIOnly exposes only scoped endpoints, never the trusted page routes.
+func NewAPIOnly(e *engine.Engine, logger *log.Logger) *Server {
 	if logger == nil {
 		logger = log.Default()
 	}
 	s := &Server{E: e, Log: logger, mux: http.NewServeMux()}
+	s.apiRoutes()
+	return s
+}
+
+// New serves the trusted personal page as well as the API.
+func New(e *engine.Engine, logger *log.Logger) (*Server, error) {
+	s := NewAPIOnly(e, logger)
 	t, err := template.New("").Funcs(template.FuncMap{
 		"inc":     func(i int) int { return i + 1 },
 		"pct":     func(a, b int) int { return int(float64(a)/float64(max(b, 1))*100 + 0.5) },
@@ -108,7 +115,6 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /icon-512.png", iconHandler(512, false))
 	m.HandleFunc("GET /icon-maskable-512.png", iconHandler(512, true))
 	m.HandleFunc("GET /apple-touch-icon.png", iconHandler(180, true))
-	s.apiRoutes()
 }
 
 func cacheFor(d time.Duration, h http.Handler) http.Handler {
