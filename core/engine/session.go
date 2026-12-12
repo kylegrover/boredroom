@@ -227,9 +227,11 @@ type Outcome struct {
 // Respond records an action on the session's current card.
 func (e *Engine) Respond(actor, sessionID, cardID, attemptID string, a Action) (*Outcome, error) {
 	out := &Outcome{}
+	var judgment judgeResult
 	a.Response.Judged = false // only the engine sets it
 	if a.Kind == "answer" {
-		a.Response.Judged = e.askJudge(sessionID, cardID, attemptID, a.Response.Value)
+		judgment = e.askJudge(sessionID, cardID, attemptID, a.Response.Value)
+		a.Response.Judged = judgment.verdict == "accepted"
 	}
 	var invalidated bool
 	err := e.Runner.Write(func(tx *model.Tx) error {
@@ -261,7 +263,9 @@ func (e *Engine) Respond(actor, sessionID, cardID, attemptID string, a Action) (
 			return &ledger.Event{Actor: actor, Verb: verb, CardID: cardID, NoteID: l.Note.ID, SessionID: sessionID,
 				TS: now.UnixMilli(), LatencyMS: ledger.Int64(lat), RefID: p.event.ID}
 		}
-		outcome := func(ev *ledger.Event) error { return e.emitOutcome(tx, ev, pd.Assessment) }
+		outcome := func(ev *ledger.Event) error {
+			return e.emitOutcome(tx, ev, pd.Assessment, p.evidence(ev.Verb, judgment))
+		}
 		subject := ""
 		if len(l.Card.Concepts) > 0 {
 			subject = catalog.Subject(l.Card.Concepts[0].ID)
@@ -269,7 +273,7 @@ func (e *Engine) Respond(actor, sessionID, cardID, attemptID string, a Action) (
 		switch a.Kind {
 		case "answer":
 			if ex := pd.Presented.ExerciseFor(l.T); (ex == "typed" || ex == "cloze") && strings.TrimSpace(a.Response.Value) == "" {
-				return e.reveal(tx, base(ledger.Revealed), l, pd, out)
+				return e.reveal(tx, base(ledger.Revealed), p, out)
 			}
 			res, err := exercise.Grade(tx, e.Cat, l, &pd.Presented, a.Response)
 			if err != nil {
@@ -294,7 +298,7 @@ func (e *Engine) Respond(actor, sessionID, cardID, attemptID string, a Action) (
 			}
 			out.Result, out.Resolved = &res, true
 		case "reveal":
-			return e.reveal(tx, base(ledger.Revealed), l, pd, out)
+			return e.reveal(tx, base(ledger.Revealed), p, out)
 		case "save":
 			out.Message = "Saved. It's on the Saved page."
 			return tx.Emit(base(ledger.Saved))
@@ -385,7 +389,8 @@ func (e *Engine) Respond(actor, sessionID, cardID, attemptID string, a Action) (
 	return out, err
 }
 
-func (e *Engine) reveal(tx *model.Tx, ev *ledger.Event, l *exercise.Loaded, pd *presentedData, out *Outcome) error {
+func (e *Engine) reveal(tx *model.Tx, ev *ledger.Event, p *presentation, out *Outcome) error {
+	l, pd := p.loaded, &p.data
 	exp := catalog.First(pd.Expect)
 	if ex := pd.Presented.ExerciseFor(l.T); ex != "typed" && ex != "cloze" {
 		exp = catalog.First(catalog.Expand(l.T.Answer, l.Note.Fields))
@@ -393,7 +398,7 @@ func (e *Engine) reveal(tx *model.Tx, ev *ledger.Event, l *exercise.Loaded, pd *
 			exp = catalog.First(catalog.FieldString(l.Note.Fields[l.Kind.PrimaryField()]))
 		}
 	}
-	if err := e.emitOutcome(tx, ev, pd.Assessment); err != nil {
+	if err := e.emitOutcome(tx, ev, pd.Assessment, p.evidence(ev.Verb, judgeResult{})); err != nil {
 		return err
 	}
 	f := false
@@ -470,29 +475,31 @@ func (e *Engine) Void(actor, eventID, reason string) error {
 	})
 }
 
+type judgeResult struct{ model, verdict string }
+
 // askJudge asks the AI judge about a typed answer, outside any transaction,
 // when the card allows it and fuzzy matching would reject the answer.
-func (e *Engine) askJudge(sessionID, cardID, attemptID, given string) bool {
+func (e *Engine) askJudge(sessionID, cardID, attemptID, given string) judgeResult {
 	given = strings.TrimSpace(given)
 	if e.Judge == nil || given == "" || len([]rune(given)) > judge.MaxGiven || !config.Bool(e.DB, "judge.enabled") {
-		return false
+		return judgeResult{}
 	}
 	s, err := session.Get(e.DB, sessionID)
 	if err != nil || s.Ended != 0 || s.CurrentCard != cardID || attemptID == "" || s.AttemptID != attemptID {
-		return false
+		return judgeResult{}
 	}
 	p, err := e.loadPresentation(e.DB, s)
 	if err != nil || !p.loaded.T.Judge {
-		return false
+		return judgeResult{}
 	}
 	l, pd := p.loaded, &p.data
 	ex := pd.Presented.ExerciseFor(l.T)
 	if ex != "typed" || l.T.GradingFor(ex) != "fuzzy" {
-		return false
+		return judgeResult{}
 	}
 	expected := catalog.Alternatives(pd.Expect)
 	if exercise.FuzzyMatch(given, expected) != exercise.NoMatch {
-		return false
+		return judgeResult{}
 	}
 	prompt := catalog.Expand(l.T.Title, l.Note.Fields)
 	if f, ok := catalog.SoleField(l.T.Prompt); !ok || l.Kind.Fields[f].Type != "image" {
@@ -500,6 +507,12 @@ func (e *Engine) askJudge(sessionID, cardID, attemptID, given string) bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
-	ok, err := e.Judge.Accepts(ctx, judge.Question{Prompt: prompt, Expected: expected, Given: given, Model: config.String(e.DB, "judge.model")})
-	return err == nil && ok
+	result := judgeResult{model: config.String(e.DB, "judge.model"), verdict: "rejected"}
+	ok, err := e.Judge.Accepts(ctx, judge.Question{Prompt: prompt, Expected: expected, Given: given, Model: result.model})
+	if err != nil {
+		result.verdict = "unavailable"
+	} else if ok {
+		result.verdict = "accepted"
+	}
+	return result
 }

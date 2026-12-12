@@ -17,7 +17,7 @@ import (
 type Model struct{}
 
 func (Model) ID() string   { return "elo" }
-func (Model) Version() int { return 1 }
+func (Model) Version() int { return 2 }
 
 func (Model) Reset(tx *sql.Tx) error {
 	_, err := tx.Exec(`DROP TABLE IF EXISTS d_concept_skill;
@@ -69,28 +69,20 @@ func (Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 				ev.ConceptID, lvl, ev.TS)
 			return err
 		}
-		if ev.CardID != "" && d.Level == "know" {
-			return update(tx, ev, true, 0)
-		}
 		return nil
 	case ledger.Answered:
-		if ev.Correct == nil || ev.CardID == "" {
+		if ev.CardID == "" {
 			return nil
 		}
-		var d struct {
-			Options int `json:"options"`
+		d, err := model.EvidenceFor(ev)
+		if err != nil || d.Kind != "independent" {
+			return err
 		}
-		ev.DataInto(&d)
 		guess := 0.0
 		if d.Options > 1 {
 			guess = 1 / float64(d.Options)
 		}
 		return update(tx, ev, *ev.Correct, guess)
-	case ledger.Revealed:
-		if ev.CardID == "" {
-			return nil
-		}
-		return update(tx, ev, false, 0)
 	}
 	return nil
 }

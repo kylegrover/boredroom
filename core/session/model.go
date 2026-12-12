@@ -7,13 +7,14 @@ import (
 	"database/sql"
 
 	"github.com/kylegrover/boredroom/core/ledger"
+	"github.com/kylegrover/boredroom/core/model"
 )
 
 // Model projects session events into d_session.
 type Model struct{}
 
 func (Model) ID() string   { return "session" }
-func (Model) Version() int { return 3 }
+func (Model) Version() int { return 4 }
 
 func (Model) Reset(tx *sql.Tx) error {
 	_, err := tx.Exec(`DROP TABLE IF EXISTS d_session;
@@ -64,9 +65,15 @@ func (Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 		answered, hit, skipped := 0, 0, 0
 		switch ev.Verb {
 		case ledger.Answered, ledger.Finished, ledger.Revealed:
-			answered = 1
-			if ev.Correct != nil && *ev.Correct {
-				hit = 1
+			d, err := model.EvidenceFor(ev)
+			if err != nil {
+				return err
+			}
+			if d.Kind == "independent" {
+				answered = 1
+				if *ev.Correct {
+					hit = 1
+				}
 			}
 		case ledger.Skipped:
 			skipped = 1

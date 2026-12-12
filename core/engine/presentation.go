@@ -91,6 +91,35 @@ func (e *Engine) loadPresentation(x ledger.Execer, s *session.State) (*presentat
 	return p, nil
 }
 
+func (p *presentation) evidence(verb string, j judgeResult) model.Evidence {
+	d := model.Evidence{Version: 1, Format: p.view.Exercise, Options: len(p.view.Options), Purpose: p.data.Pool, Assistance: "none", Method: "completion/v1"}
+	switch {
+	case verb == ledger.Asserted || d.Format == "reveal":
+		d.Kind = "self_report"
+		d.Method = "self/v1"
+	case verb == ledger.Revealed:
+		d.Kind = "exposure"
+		d.Assistance = "answer"
+		d.Method = "reveal/v1"
+	case d.Format == "fact":
+		d.Kind = "exposure"
+	case d.Format == "read":
+		d.Kind = "engagement"
+	default:
+		d.Kind = "independent"
+		if d.Purpose == "early" {
+			d.Kind = "practice"
+		}
+		d.Method = d.Format + "/v1"
+		if d.Format == "typed" || d.Format == "cloze" {
+			d.Method = p.loaded.T.GradingFor(d.Format) + "/v1"
+		}
+		d.JudgeModel = j.model
+		d.JudgeVerdict = j.verdict
+	}
+	return d
+}
+
 // Validate against what was actually rendered, not the template default.
 func (p *presentation) validate(a Action) error {
 	ex := p.view.Exercise

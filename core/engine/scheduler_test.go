@@ -18,7 +18,7 @@ import (
 func review(t *testing.T, e *engine.Engine, card string, at time.Time, grade int) *ledger.Event {
 	t.Helper()
 	ev := &ledger.Event{Verb: ledger.Answered, CardID: card, TS: at.UnixMilli(), Correct: ledger.Bool(grade > 1), Grade: ledger.Int(grade)}
-	ev.SetData(map[string]string{"observation_id": ledger.NewID()})
+	ev.SetData(map[string]any{"observation_id": ledger.NewID(), "format": "typed", "unaided": true})
 	id, err := e.AppendEvent("me", ev)
 	if err != nil {
 		t.Fatal(err)
@@ -188,8 +188,8 @@ func TestSchedulerPolicies(t *testing.T) {
 		schedule, action, verb, policy string
 		rating                         gofsrs.Rating
 	}{
-		{"srs", "reveal", ledger.Revealed, "srs/v1", gofsrs.Again},
-		{"srs", "know", ledger.Asserted, "srs/v1", gofsrs.Easy},
+		{"srs", "reveal", ledger.Revealed, "none/v1", 0},
+		{"srs", "know", ledger.Asserted, "none/v1", 0},
 		{"once", "finish", ledger.Finished, "done/v1", 0},
 		{"srs", "ack", ledger.Answered, "none/v1", 0},
 	} {

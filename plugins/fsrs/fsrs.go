@@ -19,7 +19,7 @@ import (
 type Model struct{}
 
 func (Model) ID() string   { return "fsrs" }
-func (Model) Version() int { return 2 }
+func (Model) Version() int { return 3 }
 
 func (Model) Reset(tx *sql.Tx) error {
 	_, err := tx.Exec(`DROP TABLE IF EXISTS d_card_memory;
@@ -108,17 +108,6 @@ func (m Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 // ratingFor maps an event to an FSRS rating, or 0 for none.
 func ratingFor(ev *ledger.Event) gofsrs.Rating {
 	switch ev.Verb {
-	case ledger.Revealed:
-		return gofsrs.Again
-	case ledger.Asserted:
-		var d struct {
-			Level string `json:"level"`
-		}
-		ev.DataInto(&d)
-		if d.Level == "know" {
-			return gofsrs.Easy
-		}
-		return 0
 	case ledger.Answered:
 		if ev.Grade != nil && *ev.Grade >= 1 && *ev.Grade <= 4 {
 			return gofsrs.Rating(*ev.Grade)

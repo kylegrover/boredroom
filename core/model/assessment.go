@@ -24,7 +24,7 @@ func AssessmentFor(c *catalog.Card) Assessment {
 // AssessedCard returns only the card inputs used by projections. Never fill
 // gaps in a versioned snapshot with a later revision of the card.
 func AssessedCard(ev *ledger.Event) (*catalog.Card, error) {
-	if ev.V != 2 {
+	if ev.V != 3 {
 		return nil, fmt.Errorf("unsupported %s version %d", ev.Verb, ev.V)
 	}
 	var d struct {

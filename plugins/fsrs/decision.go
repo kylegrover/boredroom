@@ -12,6 +12,7 @@ import (
 
 	"github.com/kylegrover/boredroom/core/config"
 	"github.com/kylegrover/boredroom/core/ledger"
+	"github.com/kylegrover/boredroom/core/model"
 )
 
 const implementation = "go-fsrs/v3@v3.3.1"
@@ -46,14 +47,17 @@ type Decision struct {
 
 // These policy versions cover event eligibility and the rating mapping,
 // separately from the version of the FSRS implementation.
-func policy(ev *ledger.Event, schedule string) (string, gofsrs.Rating) {
+func policy(ev *ledger.Event, schedule string, evidence model.Evidence) (string, gofsrs.Rating) {
+	if evidence.Kind != "independent" && evidence.Kind != "engagement" && evidence.Kind != "exposure" || ev.Verb == ledger.Revealed {
+		return "none/v1", 0
+	}
 	switch schedule {
 	case "once":
-		if ev.Verb == ledger.Answered || ev.Verb == ledger.Finished || ev.Verb == ledger.Asserted {
+		if ev.Verb == ledger.Answered || ev.Verb == ledger.Finished {
 			return "done/v1", 0
 		}
 	case "daily":
-		if ev.Verb == ledger.Answered {
+		if ev.Verb == ledger.Answered || ev.Verb == ledger.Finished {
 			return "daily/v1", 0
 		}
 	case "srs":
@@ -69,7 +73,11 @@ func policy(ev *ledger.Event, schedule string) (string, gofsrs.Rating) {
 // the instant as well as the zone (including when the host supplies it).
 func Decide(x ledger.Execer, ev *ledger.Event, schedule string) (Decision, error) {
 	var d Decision
-	d.Profile.Policy, d.Rating = policy(ev, schedule)
+	evidence, err := model.EvidenceFor(ev)
+	if err != nil {
+		return d, err
+	}
+	d.Profile.Policy, d.Rating = policy(ev, schedule, evidence)
 	switch d.Profile.Policy {
 	case "daily/v1":
 		loc := config.Location(x)
@@ -100,7 +108,11 @@ func Decide(x ledger.Execer, ev *ledger.Event, schedule string) (Decision, error
 
 func (d Decision) validate(ev *ledger.Event, schedule string) error {
 	p := d.Profile
-	want, rating := policy(ev, schedule)
+	evidence, err := model.EvidenceFor(ev)
+	if err != nil {
+		return err
+	}
+	want, rating := policy(ev, schedule, evidence)
 	if p.Policy != want || d.Rating != rating {
 		return fmt.Errorf("unexpected scheduler policy %q or rating %d", p.Policy, d.Rating)
 	}

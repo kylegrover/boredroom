@@ -312,7 +312,7 @@ func TestDirectAnswerAfterCardEdit(t *testing.T) {
 	batch := wordBatch()
 	c := presentWord(t, e, batch)
 	ev := &ledger.Event{Verb: ledger.Answered, CardID: c.View.CardID, Correct: ledger.Bool(true)}
-	ev.SetData(map[string]any{"options": 4, "detail": "kept", "observation_id": "external"})
+	ev.SetData(map[string]any{"options": 4, "detail": "kept", "observation_id": "external", "format": "choice", "unaided": true})
 	id, err := e.AppendEvent("me", ev)
 	if err != nil {
 		t.Fatal(err)
@@ -356,13 +356,11 @@ func TestDirectAnswerAfterCardEdit(t *testing.T) {
 func TestRebuildWithoutAssessedCard(t *testing.T) {
 	e := open(t)
 	c := presentWord(t, e, wordBatch())
-	if _, err := e.Respond("me", c.Session.ID, c.View.CardID, c.Session.AttemptID, engine.Action{Kind: "reveal"}); err != nil {
-		t.Fatal(err)
-	}
+	answerRight(t, e, c)
 	before := dump(t, e)
-	reveal := onlyEvent(t, e, ledger.Revealed)
-	if reveal.RefID != onlyEvent(t, e, ledger.Presented).ID {
-		t.Fatal("reveal did not reference the presentation")
+	answer := onlyEvent(t, e, ledger.Answered)
+	if answer.RefID != onlyEvent(t, e, ledger.Presented).ID {
+		t.Fatal("answer did not reference the presentation")
 	}
 	if err := e.Void("me", onlyEvent(t, e, ledger.Proposed).ID, "withdraw batch"); err != nil {
 		t.Fatal(err)
@@ -379,11 +377,11 @@ func TestRebuildWithoutAssessedCard(t *testing.T) {
 			t.Errorf("lost %s: %q -> %q", table, before[table], after[table])
 		}
 	}
-	if err := e.Void("me", reveal.ID, "correct reveal"); err != nil {
+	if err := e.Void("me", answer.ID, "correct answer"); err != nil {
 		t.Fatal(err)
 	}
 	if got := dump(t, e); got["d_concept"] != "" || got["d_card_memory"] != "" {
-		t.Error("voided reveal still affects learning state")
+		t.Error("voided answer still affects learning state")
 	}
 }
 
@@ -393,7 +391,7 @@ func TestIncompleteAssessment(t *testing.T) {
 	answerRight(t, e, c)
 	before := dump(t, e)
 	// Missing inputs must never be inferred from today's catalog.
-	bad := &ledger.Event{Actor: "me", Verb: ledger.Answered, V: 2, CardID: c.View.CardID, Correct: ledger.Bool(true),
+	bad := &ledger.Event{Actor: "me", Verb: ledger.Answered, V: 3, CardID: c.View.CardID, Correct: ledger.Bool(true),
 		Data: json.RawMessage(`{"assessment":{"concepts":[{"id":"demo.colors","weight":1}],"schedule":"srs"}}`)}
 	if err := ledger.Append(e.DB, bad); err != nil {
 		t.Fatal(err)

@@ -26,7 +26,7 @@ your packs and settings. There is no pre-release history conversion.
 - **Short, finite sessions.** Five cards by default, then a closing screen.
   Reopening within half an hour picks up where you left off.
 - **Spaced repetition** with [FSRS](https://github.com/open-spaced-repetition/go-fsrs)
-  for every card you have seen, and an Elo-style skill estimate per topic to
+  for independently checked SRS cards, and an Elo-style skill estimate per topic to
   choose new cards you should get right about 70–85% of the time.
 - **Eight exercise types:** multiple choice, reveal and self-grade, typed answer
   (forgiving of accents and small typos, with other accepted names per
@@ -221,7 +221,7 @@ Voiding an outcome removes its credit without reopening the attempt.
 
 ### Card history
 
-Card outcomes (event `v: 2`) record the concept weights, difficulty prior
+Card outcomes (event `v: 3`) record the concept weights, difficulty prior
 and schedule in `data.assessment`. A session outcome references the original
 presentation by `ref_id`. If the question or grading inputs change while it
 is open, the engine closes that presentation without grading it or counting
@@ -232,6 +232,19 @@ for the same actor returns 409, even after a void. Direct answers require a
 card and boolean `correct`; an optional grade must agree (1 wrong, 2–4 right).
 Direct writes cannot name a session or reference an event. Assessment,
 grading provenance and scheduling decisions are engine-owned.
+
+Evidence policy 1 records format, option count, purpose, assistance and
+versioned grading method in `data.evidence`, including the optional judge's
+model and verdict. Only independent checks (including incorrect responses)
+count toward tested accuracy, skill and spaced repetition. Showing the answer,
+self-grading, saying “I know this”, reading, acknowledging a fact and early
+practice do not. Once-only and daily completion can still be recorded.
+
+External claims are unscored by default. A **trusted** events client can
+report an independent check with `data.unaided: true` and `data.format`
+(typed, cloze, order, map or choice; supply `data.options` for choices).
+This is a declaration, not a server-verified grade. Never grant the events
+scope to a content proposer.
 
 `data.scheduler` records the original decision: the scheduling policy, rating
 and due time in Unix milliseconds when applicable. The inline profile has a

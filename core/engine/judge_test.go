@@ -78,6 +78,9 @@ func TestJudge(t *testing.T) {
 	}
 	var data map[string]any
 	json.Unmarshal([]byte(evs[0].Data), &data)
+	if evidence := data["evidence"].(map[string]any); evidence["judge_verdict"] != "accepted" || evidence["judge_model"] != fj.calls[0].Model {
+		t.Fatalf("missing original judgment: %v", evidence)
+	}
 	if data["judged"] != "ai" {
 		t.Errorf("answered event doesn't record the judge: %s", evs[0].Data)
 	}

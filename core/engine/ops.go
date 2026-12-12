@@ -352,7 +352,7 @@ func (e *Engine) LearnerSummary() (*Summary, error) {
 	}
 	day := session.DayStart(e.DB, now)
 	e.DB.QueryRow(`SELECT count(*) FROM event WHERE verb='session_started' AND ts>=? AND `+ledger.Live, day.UnixMilli()).Scan(&s.SessionToday)
-	e.DB.QueryRow(`SELECT count(*), coalesce(sum(correct),0) FROM event WHERE verb='answered' AND correct IS NOT NULL AND ts>=? AND `+ledger.Live,
+	e.DB.QueryRow(`SELECT count(*), coalesce(sum(correct),0) FROM event WHERE verb='answered' AND json_extract(data,'$.evidence.kind')='independent' AND ts>=? AND `+ledger.Live,
 		day.UnixMilli()).Scan(&s.AnsweredDay, &s.CorrectDay)
 	// streak
 	for d := 0; d < 3650; d++ {
@@ -470,7 +470,7 @@ func outcomeData(ev *ledger.Event) (map[string]json.RawMessage, error) {
 
 // Pin the authored assessment and the scheduler's original decision in the
 // same transaction as the outcome. Both direct and session writes come here.
-func (e *Engine) emitOutcome(tx *model.Tx, ev *ledger.Event, a model.Assessment) error {
+func (e *Engine) emitOutcome(tx *model.Tx, ev *ledger.Event, a model.Assessment, evidence model.Evidence) error {
 	data, err := outcomeData(ev)
 	if err != nil {
 		return err
@@ -478,6 +478,11 @@ func (e *Engine) emitOutcome(tx *model.Tx, ev *ledger.Event, a model.Assessment)
 	if ev.TS == 0 {
 		ev.TS = e.Now().UnixMilli()
 	}
+	data["evidence"], err = json.Marshal(evidence)
+	if err != nil {
+		return err
+	}
+	ev.SetData(data)
 	d, err := fsrs.Decide(tx, ev, a.Schedule)
 	if err != nil {
 		return err
@@ -490,7 +495,7 @@ func (e *Engine) emitOutcome(tx *model.Tx, ev *ledger.Event, a model.Assessment)
 	if err != nil {
 		return err
 	}
-	ev.V = 2
+	ev.V = 3
 	ev.SetData(data)
 	return tx.Emit(ev)
 }
@@ -578,7 +583,33 @@ func (e *Engine) AppendEvent(actor string, ev *ledger.Event) (string, error) {
 		if ev.Verb == ledger.Answered || ev.Verb == ledger.Asserted {
 			// Direct observations have no engine presentation. Pin the catalog
 			// at ingestion, even if the client supplies an earlier timestamp.
-			return e.emitOutcome(tx, ev, model.AssessmentFor(c))
+			var input struct {
+				Format  string `json:"format"`
+				Options int    `json:"options"`
+				Unaided bool   `json:"unaided"`
+			}
+			if err := ev.DataInto(&input); err != nil {
+				return err
+			}
+			d := model.Evidence{Version: 1, Kind: "external", Purpose: "external", Method: "reported/v1", Format: "unknown", Assistance: "unknown", Options: input.Options}
+			if input.Format != "" {
+				d.Format = input.Format
+			}
+			if ev.Verb == ledger.Asserted {
+				d.Kind = "self_report"
+			} else if input.Unaided {
+				switch input.Format {
+				case "typed", "cloze", "order", "map", "choice":
+				default:
+					return errors.New("expected an independently checked format")
+				}
+				if c.Exercise == "read" || c.Exercise == "fact" || c.Exercise == "reveal" || input.Format == "choice" && input.Options < 2 || input.Format != "choice" && input.Format != "map" && input.Options != 0 {
+					return errors.New("invalid independent answer conditions")
+				}
+				d.Kind = "independent"
+				d.Assistance = "none"
+			}
+			return e.emitOutcome(tx, ev, model.AssessmentFor(c), d)
 		}
 		return tx.Emit(ev)
 	})
