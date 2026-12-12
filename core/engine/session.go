@@ -455,7 +455,8 @@ func (e *Engine) Void(actor, eventID, reason string) error {
 			return errors.New("you may only void your own events")
 		}
 		switch ev.Verb {
-		case ledger.Voided, ledger.Presented, ledger.Invalidated, ledger.SessionStart, ledger.SessionEnd:
+		case ledger.Voided, ledger.Presented, ledger.Invalidated, ledger.SessionStart, ledger.SessionEnd,
+			ledger.Drafted, ledger.Rejected, ledger.Withdrawn, ledger.Proposed, ledger.Retired:
 			return errors.New("cannot void a structural event")
 		}
 		if done, _ := ledger.IsVoided(tx, eventID); done {

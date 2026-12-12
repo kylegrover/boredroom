@@ -18,16 +18,19 @@ import (
 
 // Core verbs. Plugins add their own as x.<plugin>.<verb>.
 const (
-	Presented    = "presented"  // a card was shown
-	Answered     = "answered"   // graded response
-	Revealed     = "revealed"   // gave up and looked at the answer
-	Skipped      = "skipped"    // moved on without answering
-	Opened       = "opened"     // a reading item was opened
-	Finished     = "finished"   // a reading item was finished
-	Rated        = "rated"      // too easy, too hard, boring, bad card
-	Asserted     = "asserted"   // I know this / some / new to me
-	Steered      = "steered"    // more, less or off for a concept
-	Saved        = "saved"      // a connector brought something in
+	Presented    = "presented" // a card was shown
+	Answered     = "answered"  // graded response
+	Revealed     = "revealed"  // gave up and looked at the answer
+	Skipped      = "skipped"   // moved on without answering
+	Opened       = "opened"    // a reading item was opened
+	Finished     = "finished"  // a reading item was finished
+	Rated        = "rated"     // too easy, too hard, boring, bad card
+	Asserted     = "asserted"  // I know this / some / new to me
+	Steered      = "steered"   // more, less or off for a concept
+	Saved        = "saved"     // a connector brought something in
+	Drafted      = "drafted"   // inert candidate notes awaiting review
+	Rejected     = "rejected"
+	Withdrawn    = "withdrawn"
 	Proposed     = "proposed"   // a note, concept, edge or pack was added or changed
 	Retired      = "retired"    // a note, card or concept left the catalog
 	ConfigSet    = "config_set" // a config key changed
@@ -45,7 +48,7 @@ const (
 var CoreVerbs = map[string]bool{
 	Presented: true, Invalidated: true, Answered: true, Revealed: true, Skipped: true, Opened: true,
 	Finished: true, Rated: true, Asserted: true, Steered: true, Saved: true,
-	Proposed: true, Retired: true, ConfigSet: true, Planned: true, Noted: true,
+	Drafted: true, Rejected: true, Withdrawn: true, Proposed: true, Retired: true, ConfigSet: true, Planned: true, Noted: true,
 	Ran: true, SessionStart: true, SessionEnd: true, ParamsSet: true, Voided: true,
 }
 

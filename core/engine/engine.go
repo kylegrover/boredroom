@@ -158,20 +158,28 @@ func (e *Engine) ApplyBatch(actor, sourceID string, b catalog.NoteBatch) (catalo
 		return st, errors.New("pack sources change only by installing the pack")
 	}
 	err := e.Runner.Write(func(tx *model.Tx) error {
-		ev := &ledger.Event{Actor: actor, Verb: ledger.Proposed, TS: e.Now().UnixMilli()}
-		if err := e.Cat.EnsureSource(tx, sourceID, batchSourceType(sourceID), "", "", ev.TS); err != nil {
-			return err
-		}
 		var err error
-		st, err = e.Cat.Apply(tx, sourceID, b, false, ev.TS)
-		if err != nil {
-			return err
-		}
-		ev.SetData(ProposedData{Kind: "batch", Source: sourceID, Batch: &b, Stats: &st})
-		return tx.Emit(ev)
+		st, err = e.publish(tx, actor, sourceID, b, "")
+		return err
 	})
 	e.Cat.Invalidate()
 	return st, err
+}
+
+func (e *Engine) publish(tx *model.Tx, actor, source string, b catalog.NoteBatch, draftID string) (catalog.Stats, error) {
+	ev := &ledger.Event{Actor: actor, Verb: ledger.Proposed, TS: e.Now().UnixMilli(), RefID: draftID}
+	if err := e.Cat.EnsureSource(tx, source, batchSourceType(source), "", "", ev.TS); err != nil {
+		return catalog.Stats{}, err
+	}
+	st, err := e.Cat.Apply(tx, source, b, false, ev.TS)
+	if err != nil {
+		return st, err
+	}
+	if draftID != "" && st.Added != len(b.Notes) {
+		return st, ErrProposalConflict
+	}
+	ev.SetData(ProposedData{Kind: "batch", Source: source, Batch: &b, Stats: &st})
+	return st, tx.Emit(ev)
 }
 
 // RebuildCatalog replaces the catalog and projections only if both replays

@@ -6,7 +6,7 @@ learning: a question, a term to type, a place to find on a map, a sentence
 with a gap. Then it tells you you're done.
 
 It ships with no content. What you learn is added while it runs: by you on
-the page, by an agent or a script through the API, or imported in bulk.
+the page, through reviewed API proposals, or imported in bulk.
 
 It is a single Go binary with an SQLite database. Everything you do is written
 to an append-only ledger; what the page shows (memory strength, skill per
@@ -37,8 +37,8 @@ your packs and settings. There is no pre-release history conversion.
 - **Steering.** "More of this", "less of this", "I already know this" and
   per-topic interest weights change what comes next.
 - **Content added at runtime.** Card kinds, concepts and notes are created
-  through the page or the API and recorded in the ledger, so an agent can
-  build a whole subject on the fly. A folder of them (a pack) can be imported
+  through local imports and recorded in the ledger. The page adds notes
+  directly; a script can propose notes for review. A folder of them (a pack) can be imported
   in one go, but nothing needs one.
 - **A plain HTTP API** with scoped tokens, so scripts or an agent can read your
   progress, run sessions or propose cards.
@@ -187,10 +187,10 @@ Create a token with the scopes it needs:
 
 ```sh
 boredroom token create script:stats read
-boredroom token create agent:tutor read learn propose
+boredroom token create agent:tutor propose
 ```
 
-Scopes: `read`, `learn` (run sessions and steer), `propose` (add cards under
+Scopes: `read`, `learn` (run sessions and steer), `propose` (submit drafts under
 the token's own source), `config`, `events` (append and void events), `admin`.
 The secret is shown once; only its hash is stored.
 
@@ -202,7 +202,7 @@ Endpoints live under `/api/v1`: `whoami`, `summary`, `concepts`, `sources`,
 `cards/{id}`, `sessions` (start, optionally with a `topic`; current card,
 respond, end), `steer`,
 `events` (list, append, void), `export/ledger.jsonl`, `config` (get, patch)
-and `catalog/{source}` (add or change a source's kinds, concepts and notes).
+and `catalog/{source}` and `proposals/{id}` (submit and review drafts).
 
 ### Session actions
 
@@ -274,25 +274,39 @@ interest are tracked on (`music.chords.minor`).
 Four kinds are built into the engine, for quick add and simple agents:
 `me/qa` (question and answer), `me/term` (an answer to type, with other
 accepted answers), `me/fact` and `me/link`. Anything else is defined at
-runtime. A client with the `propose` scope sends a batch to
-`PUT /api/v1/catalog/{source}`:
+runtime by trusted imports. Sources may reference existing kinds and concepts,
+but cannot edit another source's notes, kinds, concepts or edges. Note keys
+are unique within a source across kinds. Explicit IDs use the same
+`<source-name>:<key>` namespace. Use a new ID for a new learning target.
+
+### Reviewed proposals
+
+Give a content client **only** `propose`. For example, `agent:tutor` sends
+`PUT /api/v1/catalog/agent:tutor` with new notes using existing kinds:
 
 ```json
 {
-  "kinds": [{"id": "helper/word", "version": 1,
-             "fields": {"word": {"type": "string", "key": true, "primary": true},
-                        "meaning": {"type": "text"}},
-             "templates": {"recall": {"exercise": "typed", "prompt": "{{meaning}}",
-                                      "answer": "{{word}}", "concepts": ["words.rare"]}}}],
-  "concepts": [{"id": "words", "title": "Words"}],
-  "notes": [{"kind": "helper/word", "fields": {"word": "petrichor",
-             "meaning": "The smell of rain on dry ground"}}]
+  "provenance": {"reference":"example:revision-1", "method":"manual",
+                 "reason":"Practice one color word"},
+  "notes": [{"key":"grass", "kind":"me/term",
+             "fields":{"prompt":"Color of grass", "answer":"green",
+                       "topic":"words.colors"}}]
 }
 ```
 
-The batch is stored in the ledger, so the catalog can always be rebuilt from
-it. A source may only define kinds under its own name (`agent:helper` defines
-`helper/...`).
+The response contains a pending draft ID. No cards go live. Keep references
+and excerpts appropriate for permanent storage: drafts, even rejected ones,
+are in the ledger, exports and backups. A reader can list submissions with
+`GET /api/v1/events?verb=drafted`. With a separate admin token:
+
+1. Inspect `GET /api/v1/proposals/{id}`. Check the source, answer, topic,
+   and whether you want these notes in future rounds.
+2. Send `POST /api/v1/proposals/{id}/accept` or `/reject`. Acceptance checks
+   the original kind definitions and publishes all notes together or none.
+3. To stop offering an accepted batch, send `POST /api/v1/proposals/{id}/withdraw`.
+   This retires its notes without erasing history or shared vocabulary.
+   Reviewed note IDs cannot be overwritten or reused. Resubmit changes with
+   fresh keys. Decisions are final; conflicting actions return 409.
 
 A template can offer more than one answer format with `formats: [typed,
 choice]`, and `judge: true` lets an optional AI judge accept a typed answer
@@ -300,7 +314,7 @@ that fuzzy matching missed (see Settings).
 
 ### Importing a pack
 
-A pack is the same batch as files: a folder with `manifest.yaml`,
+A pack defines content as files: a folder with `manifest.yaml`,
 `kinds/*.yaml`, `concepts.jsonl`, optional `edges.jsonl` (prerequisites),
 `notes.jsonl` and optional images under `assets/`. Run `boredroom pack add
 <folder>` to import it. Run it again to update changed notes and retire

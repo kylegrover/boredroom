@@ -167,7 +167,6 @@ func (c *Catalog) Apply(x ledger.Execer, sourceID string, b NoteBatch, prune boo
 		st.Edges++
 	}
 	seen := map[string]bool{}
-	prefix := sourceKey(sourceID)
 	for _, n := range b.Notes {
 		k := kinds[n.Kind]
 		if k == nil {
@@ -176,7 +175,7 @@ func (c *Catalog) Apply(x ledger.Execer, sourceID string, b NoteBatch, prune boo
 				return st, fmt.Errorf("note of unknown kind %q", n.Kind)
 			}
 		}
-		id, err := noteID(prefix, k, n)
+		id, err := ResolveNoteID(sourceID, k, n)
 		if err != nil {
 			return st, err
 		}
@@ -252,7 +251,9 @@ func sourceKey(sourceID string) string {
 	return sourceID
 }
 
-func noteID(prefix string, k *KindSpec, n NoteIn) (string, error) {
+// ResolveNoteID uses exactly the same key rules during review and publication.
+func ResolveNoteID(source string, k *KindSpec, n NoteIn) (string, error) {
+	prefix := sourceKey(source)
 	if n.ID != "" {
 		if !strings.HasPrefix(n.ID, prefix+":") || len(n.ID) == len(prefix)+1 || strings.ContainsAny(n.ID, "# ") {
 			return "", fmt.Errorf("invalid note ID %q for %s", n.ID, prefix)
@@ -299,6 +300,19 @@ func (c *Catalog) upsertNote(x ledger.Execer, sourceID, owner string, k *KindSpe
 	hash := hashFields(n.Fields, n.Difficulty)
 	var oldHash, oldStatus, holder, oldKind string
 	err := x.QueryRow(`SELECT hash,status,source_id,kind_id FROM note WHERE id=?`, id).Scan(&oldHash, &oldStatus, &holder, &oldKind)
+	// Only existing, non-pack IDs can conflict with a reviewed publication.
+	// Withdrawal must never retire a later batch's replacement.
+	if err == nil && !strings.HasPrefix(sourceID, "pack:") {
+		var reserved bool
+		if err := x.QueryRow(`SELECT EXISTS(SELECT 1 FROM event e, json_each(e.data,'$.batch.notes') n
+    WHERE e.verb='proposed' AND e.ref_id IS NOT NULL AND json_extract(e.data,'$.source')=?
+    AND json_extract(n.value,'$.id')=?)`, sourceID, id).Scan(&reserved); err != nil {
+			return "", 0, err
+		}
+		if reserved {
+			return "", 0, fmt.Errorf("note %s belongs to a reviewed proposal", id)
+		}
+	}
 	fields, _ := json.Marshal(n.Fields)
 	var diff any
 	if n.Difficulty != nil {

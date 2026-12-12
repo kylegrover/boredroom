@@ -362,7 +362,8 @@ func TestRebuildWithoutAssessedCard(t *testing.T) {
 	if answer.RefID != onlyEvent(t, e, ledger.Presented).ID {
 		t.Fatal("answer did not reference the presentation")
 	}
-	if err := e.Void("me", onlyEvent(t, e, ledger.Proposed).ID, "withdraw batch"); err != nil {
+	// Simulate a missing historical batch. Normal withdrawal retains its notes.
+	if err := ledger.Append(e.DB, &ledger.Event{Actor: "me", Verb: ledger.Voided, RefID: onlyEvent(t, e, ledger.Proposed).ID}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.RebuildCatalog(); err != nil {

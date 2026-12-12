@@ -113,10 +113,10 @@ func (e *Engine) ExportConfig() ([]byte, error) {
 var Scopes = map[string]string{
 	"learn":   "start sessions and answer cards",
 	"read":    "read the ledger, catalog and learner summary",
-	"propose": "add and change notes from its own source",
+	"propose": "submit draft notes for review",
 	"config":  "change settings",
 	"events":  "append arbitrary events (as its own actor)",
-	"admin":   "everything, including voiding any event",
+	"admin":   "all scopes, including proposal review",
 }
 
 // Token is an API token's record (never the secret).

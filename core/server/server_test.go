@@ -274,6 +274,57 @@ func TestInspection(t *testing.T) {
 	}
 }
 
+func TestDraftDoesNotPublish(t *testing.T) {
+	e, ts := setup(t)
+	_, tok, err := e.CreateToken("agent:helper", []string{"propose"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := `{"notes":[{"key":"one","kind":"me/term","fields":{"prompt":"Color of grass","answer":"green","topic":"words.colors"}}]}`
+	path := "/api/v1/catalog/agent:helper"
+	code, out := api(t, ts, "PUT", path, tok, body)
+	if _, err := e.Cat.Note(e.DB, "helper:one"); err == nil {
+		t.Fatalf("proposal published immediately: %d %v", code, out)
+	}
+	if code != 400 {
+		t.Fatalf("expected source requirement: %d %v", code, out)
+	}
+	body = `{"provenance":{"reference":"example:revision-1","reason":"Practice a color","method":"manual"},` + body[1:]
+	code, out = api(t, ts, "PUT", path, tok, body)
+	if code != 200 || out["status"] != "pending" {
+		t.Fatalf("draft: %d %v", code, out)
+	}
+	if _, err := e.Cat.Note(e.DB, "helper:one"); err == nil {
+		t.Fatal("draft leaked into catalog")
+	}
+	review := "/api/v1/proposals/" + out["id"].(string)
+	if code, _ := api(t, ts, "POST", review+"/accept", tok, ""); code != 403 {
+		t.Fatalf("self approval: %d", code)
+	}
+	if code, _ := api(t, ts, "POST", "/api/v1/events", tok, "{}"); code != 403 {
+		t.Fatalf("events access: %d", code)
+	}
+	_, admin, err := e.CreateToken("me", []string{"admin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"accept", "withdraw"} {
+		if code, out := api(t, ts, "GET", review, admin, ""); code != 200 || out["source"] != "agent:helper" || out["provenance"] == nil {
+			t.Fatalf("inspect: %d %v", code, out)
+		}
+		if code, out := api(t, ts, "POST", review+"/"+action, admin, ""); code != 200 {
+			t.Fatalf("%s: %d %v", action, code, out)
+		}
+		if code, _ := api(t, ts, "POST", review+"/"+action, admin, ""); code != 409 {
+			t.Fatalf("repeated %s: %d", action, code)
+		}
+		n, err := e.Cat.Note(e.DB, "helper:one")
+		if err != nil || n.SourceID != "agent:helper" || (n.Status == "active") != (action == "accept") {
+			t.Fatalf("note: %+v %v", n, err)
+		}
+	}
+}
+
 func TestAPIAuth(t *testing.T) {
 	e, ts := setup(t)
 	_, readTok, err := e.CreateToken("script:reader", []string{"read"})

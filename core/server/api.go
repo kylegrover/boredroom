@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/kylegrover/boredroom/core/backup"
-	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/config"
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/exercise"
@@ -274,16 +273,24 @@ func (s *Server) apiRoutes() {
 		return map[string]any{"changes": changes}, nil
 	}))
 
-	// Content from a client's own source.
+	// Submission is inert. Only an explicit admin decision publishes notes.
 	m.HandleFunc("PUT /api/v1/catalog/{source}", s.api("propose", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		t, src := tokenFrom(r), r.PathValue("source")
-		if src != t.Actor && !t.Has("admin") {
-			return nil, httpError{http.StatusForbidden, fmt.Errorf("this token may only write to source %s", t.Actor)}
+		actor := tokenFrom(r).Actor
+		if r.PathValue("source") != actor {
+			return nil, httpError{http.StatusForbidden, errors.New("propose only under your own source")}
 		}
-		var b catalog.NoteBatch
-		if err := decode(r, &b); err != nil {
+		var in engine.Draft
+		if err := decode(r, &in); err != nil {
 			return nil, err
 		}
-		return s.E.ApplyBatch(t.Actor, src, b)
+		return s.E.SubmitDraft(actor, in)
+	}))
+	m.HandleFunc("GET /api/v1/proposals/{id}", s.api("admin", func(w http.ResponseWriter, r *http.Request) (any, error) { return s.E.Proposal(r.PathValue("id")) }))
+	m.HandleFunc("POST /api/v1/proposals/{id}/{action}", s.api("admin", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		p, err := s.E.ReviewDraft(tokenFrom(r).Actor, r.PathValue("id"), r.PathValue("action"))
+		if errors.Is(err, engine.ErrProposalConflict) {
+			return nil, httpError{http.StatusConflict, err}
+		}
+		return p, err
 	}))
 }
