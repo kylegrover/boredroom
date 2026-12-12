@@ -123,6 +123,10 @@ func (p *presentation) evidence(verb string, j judgeResult) model.Evidence {
 		if d.Purpose == "early" || (d.Format == "map" || d.Format == "choice") && d.Options < 2 {
 			d.Kind = "practice"
 		}
+		if d.Format == "typed" && p.view.Hint != "" || d.Format == "cloze" && p.view.ClozeHint != "" {
+			d.Kind = "practice"
+			d.Assistance = "hint"
+		}
 		d.Method = d.Format + "/v1"
 		if d.Format == "typed" || d.Format == "cloze" {
 			d.Method = p.loaded.T.GradingFor(d.Format) + "/v1"

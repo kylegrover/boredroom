@@ -246,8 +246,9 @@ Evidence policy 1 records format, option count, purpose, assistance and
 versioned grading method in `data.evidence`, including the optional judge's
 model and verdict. Only independent checks (including incorrect responses)
 count toward tested accuracy, skill and spaced repetition. Showing the answer,
-self-grading, saying “I know this”, reading, acknowledging a fact and early
-practice do not. Once-only and daily completion can still be recorded.
+self-grading, saying “I know this”, reading, acknowledging a fact, early
+practice, typed or cloze exercises with a displayed hint, and forced choices
+with fewer than two options do not. Once-only and daily completion can still be recorded.
 
 The new-card budget counts the first surviving SRS review of each target on
 its local calendar day, including an initial wrong answer. Presentations,

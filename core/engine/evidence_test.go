@@ -1,15 +1,92 @@
 package engine_test
 
 import (
-	"github.com/kylegrover/boredroom/core/catalog"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/exercise"
 	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/core/session"
 )
+
+func TestPromptAssistance(t *testing.T) {
+	for _, format := range []string{"typed", "cloze"} {
+		t.Run(format, func(t *testing.T) {
+			e := open(t)
+			b := wordBatch()
+			tmpl := b.Kinds[0].Templates["recall"]
+			tmpl.Exercise = format
+			if format == "typed" {
+				tmpl.Hint = "Starts with b"
+			} else {
+				tmpl.Text = "The sky is [[blue::starts with b]]"
+			}
+			b.Kinds[0].Templates["recall"] = tmpl
+			if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
+				t.Fatal(err)
+			}
+			s, err := e.StartSession("me", true, "test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err := e.Advance("me", s.ID)
+			if err != nil || c == nil {
+				t.Fatalf("advance: %v", err)
+			}
+			answerRight(t, e, c)
+			ev := onlyEvent(t, e, ledger.Answered)
+			var data struct {
+				Evidence struct{ Assistance, Kind string }
+			}
+			if err := ev.DataInto(&data); err != nil || data.Evidence.Kind != "practice" || data.Evidence.Assistance != "hint" || dump(t, e)["d_card_memory"] != "" || dump(t, e)["d_concept"] != "" {
+				t.Fatalf("hint credited: %+v %v", data, err)
+			}
+		})
+	}
+}
+
+func TestBacklogDoesNotBlockCuriosity(t *testing.T) {
+	e := open(t)
+	b := wordBatch()
+	b.Notes = nil
+	for i := range 40 {
+		b.Notes = append(b.Notes, catalog.NoteIn{Key: fmt.Sprint(i), Kind: "helper/word", Fields: map[string]any{"word": fmt.Sprint(i), "meaning": "Number"}})
+	}
+	if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
+		t.Fatal(err)
+	}
+	at := e.Now().AddDate(0, 0, -7)
+	for i := range 40 {
+		review(t, e, fmt.Sprintf("helper:%d#recall", i), at, 1)
+	}
+	if _, err := e.QuickAdd("me", "fact", map[string]any{"topic": "curiosity", "text": "Some stars are blue."}); err != nil {
+		t.Fatal(err)
+	}
+	l, err := session.ComputeLimits(e.DB, e.Now())
+	if err != nil || l.DueNow != 40 || l.AllowedNew != 0 {
+		t.Fatalf("backlog: %+v %v", l, err)
+	}
+	before := dump(t, e)
+	s, err := e.StartSessionWith("me", engine.StartOptions{Topic: "me.curiosity"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.Advance("me", s.ID)
+	if err != nil || c == nil || c.View.Exercise != "fact" {
+		t.Fatalf("no detour: %+v %v", c, err)
+	}
+	answerRight(t, e, c)
+	if c, err := e.Advance("me", s.ID); err != nil || c != nil {
+		t.Fatalf("detour did not end: %+v %v", c, err)
+	}
+	after, err := session.ComputeLimits(e.DB, e.Now())
+	if err != nil || l != after || before["d_concept"] != dump(t, e)["d_concept"] {
+		t.Fatalf("detour changed credit or budget: %+v %v", after, err)
+	}
+}
 
 func TestOverlappingTargets(t *testing.T) {
 	for _, kind := range []string{"answer", "reveal"} {
