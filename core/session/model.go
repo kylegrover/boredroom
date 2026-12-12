@@ -61,6 +61,9 @@ func (Model) Apply(tx *sql.Tx, ev *ledger.Event, _ *model.Env) error {
 			ON CONFLICT(session_id) DO NOTHING`, ev.SessionID, ev.TS, d.Size, extra, ev.TS, nullIfEmpty(d.Topic))
 	case ledger.Presented:
 		_, err = tx.Exec(`UPDATE d_session SET shown=shown+1, current_card=?, last_at=? WHERE session_id=?`, ev.CardID, ev.TS, ev.SessionID)
+	case ledger.Invalidated:
+		_, err = tx.Exec(`UPDATE d_session SET current_card=NULL, last_at=? WHERE session_id=? AND current_card=?`,
+			ev.TS, ev.SessionID, ev.CardID)
 	case ledger.Answered, ledger.Finished:
 		hit := 0
 		if ev.Correct != nil && *ev.Correct {

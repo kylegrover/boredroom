@@ -96,9 +96,9 @@ func (Model) Apply(tx *sql.Tx, ev *ledger.Event, env *model.Env) error {
 }
 
 func update(tx *sql.Tx, env *model.Env, ev *ledger.Event, correct bool, guess float64) error {
-	card, err := env.Cat.Card(tx, ev.CardID)
-	if err != nil || len(card.Concepts) == 0 {
-		return nil
+	card, err := env.AssessedCard(tx, ev)
+	if err != nil || card == nil || len(card.Concepts) == 0 {
+		return err
 	}
 	theta, total := 0.0, 0.0
 	abil := make([]float64, len(card.Concepts))

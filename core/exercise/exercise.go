@@ -108,6 +108,9 @@ type Loaded struct {
 	T    catalog.TemplateSpec
 }
 
+// ErrMissingTemplate means an edit removed the template of an existing card.
+var ErrMissingTemplate = errors.New("missing card template")
+
 // Load reads a card, its note and its template.
 func Load(x ledger.Execer, cat *catalog.Catalog, cardID string) (*Loaded, error) {
 	c, err := cat.Card(x, cardID)
@@ -124,7 +127,7 @@ func Load(x ledger.Execer, cat *catalog.Catalog, cardID string) (*Loaded, error)
 	}
 	t, ok := k.Templates[c.Template]
 	if !ok {
-		return nil, fmt.Errorf("kind %s has no template %s", k.ID, c.Template)
+		return nil, fmt.Errorf("%w: kind %s has no template %s", ErrMissingTemplate, k.ID, c.Template)
 	}
 	return &Loaded{Card: c, Note: n, Kind: k, T: t}, nil
 }

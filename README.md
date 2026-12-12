@@ -155,6 +155,20 @@ respond, end), `steer`,
 `events` (list, append, void), `export/ledger.jsonl`, `config` (get, patch)
 and `catalog/{source}` (add or change a source's kinds, concepts and notes).
 
+### Card history
+
+New card outcomes (event `v: 2`) record the concept weights, difficulty prior
+and schedule in `data.assessment`. A session outcome references the original
+presentation by `ref_id`. If the question or grading inputs change while it
+is open, the engine closes that presentation without grading it or counting
+it as a skip. Direct card answers and assertions through `POST /api/v1/events`
+use the catalog at ingestion, not at a client-supplied timestamp. Their data
+must be a JSON object if supplied; `assessment` and `ref_id` are reserved.
+
+Older outcomes lack these inputs. Rebuilds warn when they need the legacy
+fallback: use the current card if available, otherwise skip its model update.
+This cannot recover original credit after an edit. The ledger is unchanged.
+
 ## Content
 
 Everything you learn is a **note** of some **kind**. A kind names its fields

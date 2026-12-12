@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -119,21 +118,24 @@ func (e *Engine) EndSession(actor, id, reason string) error {
 // Current returns the card on screen for a session, presenting the next one
 // if none is. It returns nil when the session is over (and ends it).
 func (e *Engine) Current(actor, sessionID string) (*Shown, error) {
-	s, err := session.Get(e.DB, sessionID)
-	if err != nil {
-		return nil, err
-	}
-	if s.Ended != 0 {
-		return nil, nil
-	}
-	if s.CurrentCard != "" {
-		return e.renderCurrent(s)
-	}
 	var shownCard *Shown
-	err = e.Runner.Write(func(tx *model.Tx) error {
+	err := e.Runner.Write(func(tx *model.Tx) error {
 		s, err := session.Get(tx, sessionID)
-		if err != nil {
+		if err != nil || s.Ended != 0 {
 			return err
+		}
+		if s.CurrentCard != "" {
+			p, err := e.loadPresentation(tx, s.ID, s.CurrentCard)
+			if err == nil {
+				shownCard = &Shown{Session: s, View: p.view, Presented: &p.data.Presented, Position: s.Shown, Pool: p.data.Pool}
+				return nil
+			}
+			if !errors.Is(err, ErrStaleCard) {
+				return err
+			}
+			if err := e.invalidate(tx, p); err != nil {
+				return err
+			}
 		}
 		for attempt := 0; attempt < 5; attempt++ {
 			pick, err := session.Next(tx, s, e.Now(), e.Rand)
@@ -166,60 +168,35 @@ func (e *Engine) Current(actor, sessionID string) (*Shown, error) {
 				}
 				continue
 			}
-			ev := &ledger.Event{Actor: actor, Verb: ledger.Presented, CardID: pick.CardID, NoteID: l.Note.ID,
-				SessionID: s.ID, TS: e.Now().UnixMilli()}
-			ev.SetData(presentedData{Presented: *p, Pool: pick.Pool, Predicted: pick.Predicted})
-			if err := tx.Emit(ev); err != nil {
-				return err
-			}
 			v, err := exercise.Render(tx, e.Cat, l, p)
 			if err != nil {
 				return err
 			}
-			s2, _ := session.Get(tx, s.ID)
+			revision, err := fingerprint(l)
+			if err != nil {
+				return err
+			}
+			viewHash, err := fingerprint(v)
+			if err != nil {
+				return err
+			}
+			ev := &ledger.Event{Actor: actor, Verb: ledger.Presented, V: 2, CardID: pick.CardID, NoteID: l.Note.ID,
+				SessionID: s.ID, TS: e.Now().UnixMilli()}
+			ev.SetData(presentedData{Presented: *p, Pool: pick.Pool, Predicted: pick.Predicted,
+				Assessment: model.AssessmentFor(l.Card), Revision: revision, ViewHash: viewHash})
+			if err := tx.Emit(ev); err != nil {
+				return err
+			}
+			s2, err := session.Get(tx, s.ID)
+			if err != nil {
+				return err
+			}
 			shownCard = &Shown{Session: s2, View: v, Presented: p, Position: s2.Shown, Pool: pick.Pool}
 			return nil
 		}
 		return errors.New("no showable card after several tries")
 	})
 	return shownCard, err
-}
-
-type presentedData struct {
-	exercise.Presented
-	Pool      string  `json:"pool,omitempty"`
-	Predicted float64 `json:"predicted,omitempty"`
-}
-
-func (e *Engine) lastPresented(x ledger.Execer, sessionID, cardID string) (*ledger.Event, *presentedData, error) {
-	evs, err := ledger.List(x, ledger.Filter{SessionID: sessionID, CardID: cardID, Verb: ledger.Presented, Desc: true, Limit: 1})
-	if err != nil {
-		return nil, nil, err
-	}
-	if len(evs) == 0 {
-		return nil, nil, sql.ErrNoRows
-	}
-	var d presentedData
-	if err := evs[0].DataInto(&d); err != nil {
-		return nil, nil, err
-	}
-	return evs[0], &d, nil
-}
-
-func (e *Engine) renderCurrent(s *session.State) (*Shown, error) {
-	_, d, err := e.lastPresented(e.DB, s.ID, s.CurrentCard)
-	if err != nil {
-		return nil, err
-	}
-	l, err := exercise.Load(e.DB, e.Cat, s.CurrentCard)
-	if err != nil {
-		return nil, err
-	}
-	v, err := exercise.Render(e.DB, e.Cat, l, &d.Presented)
-	if err != nil {
-		return nil, err
-	}
-	return &Shown{Session: s, View: v, Presented: &d.Presented, Position: s.Shown, Pool: d.Pool}, nil
 }
 
 // Action is something the learner did to the current card.
@@ -244,6 +221,7 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 	if a.Kind == "answer" {
 		a.Response.Judged = e.askJudge(sessionID, cardID, a.Response.Value)
 	}
+	var invalidated bool
 	err := e.Runner.Write(func(tx *model.Tx) error {
 		s, err := session.Get(tx, sessionID)
 		if err != nil {
@@ -255,19 +233,30 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 		if s.CurrentCard == "" || s.CurrentCard != cardID {
 			return ErrStaleCard
 		}
-		pres, pd, err := e.lastPresented(tx, sessionID, cardID)
+		p, err := e.loadPresentation(tx, sessionID, cardID)
+		if errors.Is(err, ErrStaleCard) {
+			invalidated = true
+			return e.invalidate(tx, p)
+		}
 		if err != nil {
 			return err
 		}
-		l, err := exercise.Load(tx, e.Cat, cardID)
-		if err != nil {
-			return err
-		}
+		l, pd := p.loaded, &p.data
 		now := e.Now()
-		lat := now.UnixMilli() - pres.TS
+		lat := now.UnixMilli() - p.event.TS
 		base := func(verb string) *ledger.Event {
 			return &ledger.Event{Actor: actor, Verb: verb, CardID: cardID, NoteID: l.Note.ID, SessionID: sessionID,
-				TS: now.UnixMilli(), LatencyMS: ledger.Int64(lat)}
+				TS: now.UnixMilli(), LatencyMS: ledger.Int64(lat), RefID: p.event.ID}
+		}
+		outcome := func(verb string, data map[string]any) *ledger.Event {
+			ev := base(verb)
+			ev.V = 2
+			if data == nil {
+				data = map[string]any{}
+			}
+			data["assessment"] = pd.Assessment
+			ev.SetData(data)
+			return ev
 		}
 		subject := ""
 		if len(l.Card.Concepts) > 0 {
@@ -276,13 +265,17 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 		switch a.Kind {
 		case "answer":
 			if ex := pd.Presented.ExerciseFor(l.T); (ex == "typed" || ex == "cloze") && strings.TrimSpace(a.Response.Value) == "" {
-				return e.reveal(tx, base, l, pd, out)
+				return e.reveal(tx, outcome(ledger.Revealed, nil), l, pd, out)
 			}
 			res, err := exercise.Grade(tx, e.Cat, l, &pd.Presented, a.Response)
 			if err != nil {
 				return err
 			}
-			ev := base(ledger.Answered)
+			data := map[string]any{"options": len(pd.Options), "expected": res.Expected, "given": res.Given, "note": res.Note}
+			if res.Judged != "" {
+				data["judged"] = res.Judged
+			}
+			ev := outcome(ledger.Answered, data)
 			ev.Correct = res.Correct
 			if res.Grade > 0 {
 				ev.Grade = ledger.Int(res.Grade)
@@ -291,19 +284,14 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 			if len(a.Response.Values) > 0 {
 				ev.Response = strings.Join(a.Response.Values, "\n")
 			}
-			data := map[string]any{"options": len(pd.Options), "expected": res.Expected, "given": res.Given, "note": res.Note}
-			if res.Judged != "" {
-				data["judged"] = res.Judged
-			}
-			ev.SetData(data)
 			if err := tx.Emit(ev); err != nil {
 				return err
 			}
 			out.Result, out.Resolved = &res, true
 		case "reveal":
-			return e.reveal(tx, base, l, pd, out)
+			return e.reveal(tx, outcome(ledger.Revealed, nil), l, pd, out)
 		case "ack":
-			if err := tx.Emit(base(ledger.Answered)); err != nil {
+			if err := tx.Emit(outcome(ledger.Answered, nil)); err != nil {
 				return err
 			}
 			out.Resolved = true
@@ -318,13 +306,12 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 			}
 			out.Message = "Opened in a new tab. Tap Done when you've read it."
 		case "finish":
-			if err := tx.Emit(base(ledger.Finished)); err != nil {
+			if err := tx.Emit(outcome(ledger.Finished, nil)); err != nil {
 				return err
 			}
 			out.Resolved = true
 		case "know":
-			ev := base(ledger.Asserted)
-			ev.SetData(map[string]string{"level": "know"})
+			ev := outcome(ledger.Asserted, map[string]any{"level": "know"})
 			if err := tx.Emit(ev); err != nil {
 				return err
 			}
@@ -379,11 +366,14 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 		}
 		return nil
 	})
+	// Return the conflict only after the invalidation has committed.
+	if err == nil && invalidated {
+		return nil, ErrStaleCard
+	}
 	return out, err
 }
 
-func (e *Engine) reveal(tx *model.Tx, base func(string) *ledger.Event, l *exercise.Loaded, pd *presentedData, out *Outcome) error {
-	ev := base(ledger.Revealed)
+func (e *Engine) reveal(tx *model.Tx, ev *ledger.Event, l *exercise.Loaded, pd *presentedData, out *Outcome) error {
 	exp := catalog.First(pd.Expect)
 	if ex := pd.Presented.ExerciseFor(l.T); ex != "typed" && ex != "cloze" {
 		exp = catalog.First(catalog.Expand(l.T.Answer, l.Note.Fields))
@@ -462,14 +452,11 @@ func (e *Engine) askJudge(sessionID, cardID, given string) bool {
 	if e.Judge == nil || given == "" || len([]rune(given)) > judge.MaxGiven || !config.Bool(e.DB, "judge.enabled") {
 		return false
 	}
-	_, pd, err := e.lastPresented(e.DB, sessionID, cardID)
-	if err != nil {
+	p, err := e.loadPresentation(e.DB, sessionID, cardID)
+	if err != nil || !p.loaded.T.Judge {
 		return false
 	}
-	l, err := exercise.Load(e.DB, e.Cat, cardID)
-	if err != nil || !l.T.Judge {
-		return false
-	}
+	l, pd := p.loaded, &p.data
 	ex := pd.Presented.ExerciseFor(l.T)
 	if ex != "typed" || l.T.GradingFor(ex) != "fuzzy" {
 		return false

@@ -34,6 +34,7 @@ const (
 	Planned      = "planned"    // agent notebook: a plan version
 	Noted        = "noted"      // agent notebook: a finding or experiment
 	Ran          = "ran"        // agent notebook: a run finished
+	Invalidated  = "invalidated"
 	SessionStart = "session_started"
 	SessionEnd   = "session_ended"
 	ParamsSet    = "params_set" // a model's parameters changed
@@ -42,7 +43,7 @@ const (
 
 // CoreVerbs is the set of verbs the core understands.
 var CoreVerbs = map[string]bool{
-	Presented: true, Answered: true, Revealed: true, Skipped: true, Opened: true,
+	Presented: true, Invalidated: true, Answered: true, Revealed: true, Skipped: true, Opened: true,
 	Finished: true, Rated: true, Asserted: true, Steered: true, Saved: true,
 	Proposed: true, Retired: true, ConfigSet: true, Planned: true, Noted: true,
 	Ran: true, SessionStart: true, SessionEnd: true, ParamsSet: true, Voided: true,
@@ -220,7 +221,7 @@ type Filter struct {
 func List(x Execer, f Filter) ([]*Event, error) {
 	q := `SELECT ` + cols + ` FROM event WHERE 1=1`
 	var args []any
-	add := func(cond string, v any) { q += " AND " + cond; args = append(args, v) }
+	add := func(cond string, v ...any) { q += " AND " + cond; args = append(args, v...) }
 	if f.After != "" {
 		add("id > ?", f.After)
 	}
@@ -237,8 +238,14 @@ func List(x Execer, f Filter) ([]*Event, error) {
 		add("card_id = ?", f.CardID)
 	}
 	if f.ConceptID != "" {
-		add("(concept_id = ? OR card_id IN (SELECT card_id FROM card_concept WHERE concept_id = ?))", f.ConceptID)
-		args = append(args, f.ConceptID)
+		// Use the same historical links as the projections, even when the
+		// card has since left the catalog. Older events have no snapshot.
+		add(`(concept_id = ? OR CASE
+			WHEN v=2 AND verb IN ('presented','answered','revealed','asserted','finished')
+			THEN EXISTS (SELECT 1 FROM json_each(event.data, '$.assessment.concepts')
+			             WHERE json_extract(value, '$.id') = ?)
+			ELSE card_id IN (SELECT card_id FROM card_concept WHERE concept_id = ?)
+		END)`, f.ConceptID, f.ConceptID, f.ConceptID)
 	}
 	if f.SessionID != "" {
 		add("session_id = ?", f.SessionID)

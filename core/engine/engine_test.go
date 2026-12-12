@@ -1,6 +1,8 @@
 package engine_test
 
 import (
+	"encoding/json"
+	"errors"
 	"math/rand/v2"
 	"testing"
 	"time"
@@ -13,7 +15,12 @@ import (
 
 func open(t *testing.T) *engine.Engine {
 	t.Helper()
-	e, err := engine.Open("", nil)
+	return openAt(t, "")
+}
+
+func openAt(t *testing.T, dir string) *engine.Engine {
+	t.Helper()
+	e, err := engine.Open(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,6 +99,10 @@ func TestSessionsAcrossAllPacks(t *testing.T) {
 			if c == nil {
 				break
 			}
+			again, err := e.Current("me", s.ID)
+			if err != nil || again == nil || again.Position != c.Position || again.View.CardID != c.View.CardID {
+				t.Fatalf("could not resume unchanged %s card: %v", c.View.Exercise, err)
+			}
 			n++
 			seen[c.View.Exercise]++
 			out := answerRight(t, e, c)
@@ -162,11 +173,261 @@ func TestRebuildMatchesIncremental(t *testing.T) {
 	}
 }
 
+func wordBatch() catalog.NoteBatch {
+	return catalog.NoteBatch{
+		Kinds: []catalog.KindSpec{{
+			ID: "helper/word", Version: 1,
+			Fields: map[string]catalog.FieldSpec{
+				"word":    {Type: "string", Key: true, Primary: true},
+				"meaning": {Type: "text"},
+			},
+			Templates: map[string]catalog.TemplateSpec{
+				"recall": {Exercise: "typed", Prompt: "{{meaning}}", Answer: "{{word}}", Concepts: []catalog.ConceptRef{{ID: "demo.colors", Weight: 1}}},
+			},
+		}},
+		Notes: []catalog.NoteIn{{Key: "one", Kind: "helper/word", Fields: map[string]any{"word": "blue", "meaning": "Color of a clear sky"}}},
+	}
+}
+
+func presentWord(t *testing.T, e *engine.Engine, batch catalog.NoteBatch) *engine.Shown {
+	t.Helper()
+	if _, err := e.ApplyBatch("agent:helper", "agent:helper", batch); err != nil {
+		t.Fatal(err)
+	}
+	return termRound(t, e)
+}
+
+func onlyEvent(t *testing.T, e *engine.Engine, verb string) *ledger.Event {
+	t.Helper()
+	events, err := ledger.List(e.DB, ledger.Filter{Verb: verb})
+	if err != nil || len(events) != 1 {
+		t.Fatalf("expected one %s event, got %d: %v", verb, len(events), err)
+	}
+	return events[0]
+}
+
+func TestRebuildAfterCardEdit(t *testing.T) {
+	for _, change := range []string{"concept", "weights", "difficulty", "schedule"} {
+		t.Run(change, func(t *testing.T) {
+			dir := t.TempDir()
+			e := openAt(t, dir)
+			batch := wordBatch()
+			tmpl := batch.Kinds[0].Templates["recall"]
+			if change == "weights" {
+				tmpl.Concepts = append(tmpl.Concepts, catalog.ConceptRef{ID: "demo.sky", Weight: 2})
+				batch.Kinds[0].Templates["recall"] = tmpl
+			}
+			c := presentWord(t, e, batch)
+			if out := answerRight(t, e, c); out.Result == nil || out.Result.Correct == nil || !*out.Result.Correct {
+				t.Fatalf("expected a correct answer: %+v", out.Result)
+			}
+			before := dump(t, e)
+			if before["d_concept"] == "" || before["d_card_memory"] == "" {
+				t.Fatal("answer did not update skill and memory")
+			}
+
+			// Keep the card ID. Only future presentations should use this revision.
+			switch change {
+			case "concept":
+				tmpl.Concepts[0].ID = "demo.sky"
+			case "weights":
+				tmpl.Concepts[0].Weight = 4
+			case "difficulty":
+				tmpl.Difficulty = 2
+			case "schedule":
+				tmpl.Schedule = "once"
+			}
+			batch.Kinds[0].Version++
+			batch.Kinds[0].Templates["recall"] = tmpl
+			if _, err := e.ApplyBatch("agent:helper", "agent:helper", batch); err != nil {
+				t.Fatal(err)
+			}
+			check := func(stage string) {
+				t.Helper()
+				after := dump(t, e)
+				if before["card"] == after["card"] && before["card_concept"] == after["card_concept"] {
+					t.Fatalf("%s: expected edited catalog", stage)
+				}
+				for _, table := range []string{"d_concept", "d_card_skill", "d_card_memory"} {
+					if after[table] != before[table] {
+						t.Errorf("%s: %s changed from %q to %q", stage, table, before[table], after[table])
+					}
+				}
+			}
+			check("live")
+			if err := e.Close(); err != nil {
+				t.Fatal(err)
+			}
+			e = openAt(t, dir)
+			check("reopened")
+			if err := e.Runner.Rebuild(); err != nil {
+				t.Fatal(err)
+			}
+			check("model rebuild")
+			if err := e.RebuildCatalog(); err != nil {
+				t.Fatal(err)
+			}
+			check("catalog rebuild")
+		})
+	}
+}
+
+func TestEditDuringPresentation(t *testing.T) {
+	for _, action := range []string{"resume", "submit"} {
+		t.Run(action, func(t *testing.T) {
+			e := open(t)
+			batch := wordBatch()
+			c := presentWord(t, e, batch)
+			// Neither the stable ID nor the kind version detects a note edit.
+			batch.Notes[0].Fields["meaning"] = "Color of grass"
+			batch.Notes[0].Fields["word"] = "green"
+			if _, err := e.ApplyBatch("agent:helper", "agent:helper", batch); err != nil {
+				t.Fatal(err)
+			}
+			if action == "submit" {
+				_, err := e.Respond("me", c.Session.ID, c.View.CardID, engine.Action{Kind: "answer", Response: exercise.Response{Value: "blue"}})
+				if !errors.Is(err, engine.ErrStaleCard) {
+					t.Errorf("expected stale card, got %v", err)
+				}
+			}
+			if next, err := e.Current("me", c.Session.ID); err != nil || next != nil {
+				t.Fatalf("changed presentation should be closed, got %v, %v", next, err)
+			}
+			if onlyEvent(t, e, ledger.Invalidated).RefID != onlyEvent(t, e, ledger.Presented).ID {
+				t.Error("invalidation did not reference the presentation")
+			}
+			if got := dump(t, e); got["d_concept"] != "" || got["d_card_memory"] != "" {
+				t.Error("changed presentation affected learning state")
+			}
+			if next := termRound(t, e); next.Presented.Expect != "green" {
+				t.Errorf("new session got %q, want revised answer", next.Presented.Expect)
+			}
+		})
+	}
+}
+
+func TestDirectAnswerAfterCardEdit(t *testing.T) {
+	e := open(t)
+	batch := wordBatch()
+	c := presentWord(t, e, batch)
+	ev := &ledger.Event{Verb: ledger.Answered, CardID: c.View.CardID, Correct: ledger.Bool(true)}
+	ev.SetData(map[string]any{"options": 4, "detail": "kept"})
+	id, err := e.AppendEvent("me", ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := ledger.Get(e.DB, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var data map[string]any
+	if err := stored.DataInto(&data); err != nil || data["detail"] != "kept" || data["options"] != 4.0 {
+		t.Fatalf("lost answer data: %s, %v", stored.Data, err)
+	}
+	batch.Kinds[0].Templates["recall"].Concepts[0].ID = "demo.sky"
+	if _, err := e.ApplyBatch("agent:helper", "agent:helper", batch); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Runner.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	if got := dump(t, e)["d_concept"]; got != "demo.colors|0.3|1|\n" {
+		t.Errorf("wrong credit for four-option answer: %q", got)
+	}
+	for concept, want := range map[string]int{"demo.colors": 1, "demo.sky": 0} {
+		evs, err := ledger.List(e.DB, ledger.Filter{Verb: ledger.Answered, ConceptID: concept})
+		if err != nil || len(evs) != want {
+			t.Errorf("%s: got %d answers, want %d, err=%v", concept, len(evs), want, err)
+		}
+	}
+	shown, err := ledger.List(e.DB, ledger.Filter{Verb: ledger.Presented, SessionID: c.Session.ID, ConceptID: "demo.colors"})
+	if err != nil || len(shown) != 1 {
+		t.Errorf("expected the original presentation in this session, got %d: %v", len(shown), err)
+	}
+	for _, payload := range []string{`{"assessment":{}}`, `"not an object"`} {
+		ev.Data = json.RawMessage(payload)
+		if _, err := e.AppendEvent("me", ev); err == nil {
+			t.Errorf("accepted invalid direct payload: %s", payload)
+		}
+	}
+}
+
+func TestRebuildWithoutAssessedCard(t *testing.T) {
+	e := open(t)
+	c := presentWord(t, e, wordBatch())
+	if _, err := e.Respond("me", c.Session.ID, c.View.CardID, engine.Action{Kind: "reveal"}); err != nil {
+		t.Fatal(err)
+	}
+	before := dump(t, e)
+	reveal := onlyEvent(t, e, ledger.Revealed)
+	if reveal.RefID != onlyEvent(t, e, ledger.Presented).ID {
+		t.Fatal("reveal did not reference the presentation")
+	}
+	if err := e.Void("me", onlyEvent(t, e, ledger.Proposed).ID, "withdraw batch"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.RebuildCatalog(); err != nil {
+		t.Fatal(err)
+	}
+	if e.HasContent() {
+		t.Fatal("voided batch still in catalog")
+	}
+	after := dump(t, e)
+	for _, table := range []string{"d_concept", "d_card_skill", "d_card_memory"} {
+		if before[table] == "" || after[table] != before[table] {
+			t.Errorf("lost %s: %q -> %q", table, before[table], after[table])
+		}
+	}
+	if err := e.Void("me", reveal.ID, "correct reveal"); err != nil {
+		t.Fatal(err)
+	}
+	if got := dump(t, e); got["d_concept"] != "" || got["d_card_memory"] != "" {
+		t.Error("voided reveal still affects learning state")
+	}
+}
+
+func TestLegacyAndIncompleteAssessment(t *testing.T) {
+	dir := t.TempDir()
+	e := openAt(t, dir)
+	c := presentWord(t, e, wordBatch())
+	// Simulate an old database whose projections are behind the ledger.
+	legacy := &ledger.Event{Actor: "me", Verb: ledger.Answered, V: 1, CardID: c.View.CardID,
+		SessionID: c.Session.ID, Correct: ledger.Bool(true), Data: json.RawMessage(`{"options":0}`)}
+	if err := ledger.Append(e.DB, legacy); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Close(); err != nil {
+		t.Fatal(err)
+	}
+	e = openAt(t, dir)
+	stored, err := ledger.Get(e.DB, legacy.ID)
+	if err != nil || stored.V != 1 || string(stored.Data) != string(legacy.Data) {
+		t.Fatalf("legacy event changed: %+v, %v", stored, err)
+	}
+	before := dump(t, e)
+	if before["d_concept"] != "demo.colors|0.4|1|\n" || before["d_card_memory"] == "" {
+		t.Fatal("legacy answer not replayed")
+	}
+	// A v2 event without a prior must not silently use zero or today's card.
+	bad := &ledger.Event{Actor: "me", Verb: ledger.Answered, V: 2, CardID: c.View.CardID, Correct: ledger.Bool(true),
+		Data: json.RawMessage(`{"assessment":{"concepts":[{"id":"demo.colors","weight":1}],"schedule":"srs"}}`)}
+	if err := ledger.Append(e.DB, bad); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Runner.Rebuild(); err == nil {
+		t.Fatal("rebuilt an incomplete assessment")
+	}
+	if after := dump(t, e); after["d_concept"] != before["d_concept"] || after["d_card_memory"] != before["d_card_memory"] {
+		t.Error("failed rebuild replaced the last good projections")
+	}
+}
+
 func dump(t *testing.T, e *engine.Engine) map[string]string {
 	t.Helper()
 	out := map[string]string{}
 	for tbl, q := range map[string]string{
-		"card":          `SELECT id, status, schedule FROM card ORDER BY id`,
+		"card":          `SELECT id, status, schedule, difficulty_prior FROM card ORDER BY id`,
+		"d_card_skill":  `SELECT card_id, difficulty, attempts FROM d_card_skill ORDER BY 1`,
 		"card_concept":  `SELECT card_id, concept_id, weight FROM card_concept ORDER BY 1,2`,
 		"d_card_memory": `SELECT card_id, due, round(stability,6), state, reps FROM d_card_memory ORDER BY 1`,
 		"d_concept":     `SELECT concept_id, round(ability,6), attempts FROM d_concept_skill ORDER BY 1`,
@@ -185,13 +446,19 @@ func dump(t *testing.T, e *engine.Engine) map[string]string {
 			for i := range vals {
 				ptrs[i] = &vals[i]
 			}
-			rows.Scan(ptrs...)
+			if err := rows.Scan(ptrs...); err != nil {
+				rows.Close()
+				t.Fatal(err)
+			}
 			for _, v := range vals {
 				s += toS(v) + "|"
 			}
 			s += "\n"
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
 		out[tbl] = s
 	}
 	return out
@@ -280,22 +547,12 @@ func TestNoPacks(t *testing.T) {
 	if _, err := e.QuickAdd("me", "term", map[string]any{"prompt": "Largest planet?", "answer": "Jupiter", "aliases": []any{"Jove"}}); err != nil {
 		t.Fatal(err)
 	}
-	batch := catalog.NoteBatch{
-		Kinds: []catalog.KindSpec{{
-			ID: "helper/word", Version: 1,
-			Fields: map[string]catalog.FieldSpec{
-				"word":    {Type: "string", Key: true, Primary: true},
-				"meaning": {Type: "text"},
-			},
-			Templates: map[string]catalog.TemplateSpec{
-				"recall": {Exercise: "typed", Prompt: "{{meaning}}", Answer: "{{word}}", Concepts: []catalog.ConceptRef{{ID: "words.rare", Weight: 1}}},
-			},
-		}},
-		Concepts: []catalog.Concept{{ID: "words", Title: "Words"}},
-		Notes: []catalog.NoteIn{
-			{Kind: "helper/word", Fields: map[string]any{"word": "petrichor", "meaning": "The smell of rain on dry ground"}},
-			{Kind: "helper/word", Fields: map[string]any{"word": "susurrus", "meaning": "A soft whispering sound"}},
-		},
+	batch := wordBatch()
+	batch.Kinds[0].Templates["recall"].Concepts[0].ID = "words.rare"
+	batch.Concepts = []catalog.Concept{{ID: "words", Title: "Words"}}
+	batch.Notes = []catalog.NoteIn{
+		{Kind: "helper/word", Fields: map[string]any{"word": "petrichor", "meaning": "The smell of rain on dry ground"}},
+		{Kind: "helper/word", Fields: map[string]any{"word": "susurrus", "meaning": "A soft whispering sound"}},
 	}
 	st, err := e.ApplyBatch("agent:helper", "agent:helper", batch)
 	if err != nil {

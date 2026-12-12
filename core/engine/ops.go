@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -472,13 +473,38 @@ func (e *Engine) AppendEvent(actor string, ev *ledger.Event) (string, error) {
 	}
 	ev.Actor = actor
 	ev.ID = ""
-	if ev.CardID != "" {
-		c, err := e.Cat.Card(e.DB, ev.CardID)
+	err := e.Runner.Write(func(tx *model.Tx) error {
+		if ev.CardID == "" {
+			return tx.Emit(ev)
+		}
+		c, err := e.Cat.Card(tx, ev.CardID)
 		if err != nil {
-			return "", fmt.Errorf("no card %s", ev.CardID)
+			return fmt.Errorf("no card %s: %w", ev.CardID, err)
 		}
 		ev.NoteID = c.NoteID
-	}
-	err := e.Runner.Write(func(tx *model.Tx) error { return tx.Emit(ev) })
+		if ev.Verb == ledger.Answered || ev.Verb == ledger.Asserted {
+			// Direct observations have no engine presentation. Pin the catalog
+			// at ingestion, even if the client supplies an earlier timestamp.
+			data := map[string]json.RawMessage{}
+			if err := ev.DataInto(&data); err != nil || data == nil {
+				return errors.New("card outcome data must be an object")
+			}
+			for key := range data {
+				if strings.EqualFold(key, "assessment") {
+					return errors.New("assessment is set by the engine")
+				}
+			}
+			if ev.RefID != "" {
+				return errors.New("direct card outcomes cannot reference a presentation")
+			}
+			data["assessment"], err = json.Marshal(model.AssessmentFor(c))
+			if err != nil {
+				return err
+			}
+			ev.V = 2
+			ev.SetData(data)
+		}
+		return tx.Emit(ev)
+	})
 	return ev.ID, err
 }

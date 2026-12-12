@@ -24,7 +24,8 @@ type Model interface {
 
 // Env is what a model may read while applying an event.
 type Env struct {
-	Cat *catalog.Catalog
+	Cat          *catalog.Catalog
+	warnedLegacy bool
 }
 
 // Runner appends events and keeps every model's tables in step with them,
@@ -175,9 +176,11 @@ func (r *Runner) rebuildLocked(ids []string) error {
 			return fmt.Errorf("reset %s: %w", m.ID(), err)
 		}
 	}
+	env := *r.Env
+	env.warnedLegacy = false
 	err = ledger.Replay(tx, func(e *ledger.Event) error {
 		for _, m := range targets {
-			if err := m.Apply(tx, e, r.Env); err != nil {
+			if err := m.Apply(tx, e, &env); err != nil {
 				return fmt.Errorf("model %s: %w", m.ID(), err)
 			}
 		}

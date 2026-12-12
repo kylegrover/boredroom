@@ -63,9 +63,9 @@ func (m Model) Apply(tx *sql.Tx, ev *ledger.Event, env *model.Env) error {
 	if ev.CardID == "" {
 		return nil
 	}
-	card, err := env.Cat.Card(tx, ev.CardID)
-	if err != nil {
-		return nil // the card left the catalog; history stays in the ledger
+	card, err := env.AssessedCard(tx, ev)
+	if err != nil || card == nil {
+		return err
 	}
 	now := ev.Time()
 	switch card.Schedule {
