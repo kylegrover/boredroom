@@ -9,6 +9,7 @@ import (
 
 	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/config"
+	"github.com/kylegrover/boredroom/core/exercise"
 	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/plugins/elo"
 	"github.com/kylegrover/boredroom/plugins/fsrs"
@@ -17,21 +18,21 @@ import (
 
 // Pick is the composer's choice for the next card, with the reason.
 type Pick struct {
-	CardID    string
-	Pool      string // due | new | light | early
-	Predicted float64
+	CardID string
+	Pool   string // due | new | light | early
+	Format string
 }
 
 type cand struct {
-	id       string
-	exercise string
-	schedule string
-	prior    float64
-	concepts []catalog.ConceptRef
-	due      int64
-	hasMem   bool
-	done     bool
-	retr     float64
+	id             string
+	kind, template string
+	schedule       string
+	prior          float64
+	concepts       []catalog.ConceptRef
+	due            int64
+	hasMem         bool
+	done           bool
+	retr           float64
 }
 
 // Limits reports the daily new-card metering.
@@ -59,7 +60,9 @@ func ComputeLimits(x ledger.Execer, now time.Time) (Limits, error) {
 	day := DayStart(x, now)
 	endTomorrow := day.AddDate(0, 0, 2).UnixMilli()
 	if err := x.QueryRow(`SELECT count(*) FROM (SELECT card_id, min(ts) AS first FROM event
-		WHERE verb='presented' AND card_id IS NOT NULL AND `+ledger.Live+` GROUP BY card_id) WHERE first >= ?`, day.UnixMilli()).Scan(&l.NewToday); err != nil {
+		WHERE verb='answered' AND json_extract(data,'$.scheduler.profile.policy')='srs/v1'
+    AND card_id IS NOT NULL AND `+ledger.Live+` GROUP BY card_id)
+    WHERE first >= ? AND first < ?`, day.UnixMilli(), day.AddDate(0, 0, 1).UnixMilli()).Scan(&l.NewToday); err != nil {
 		return l, err
 	}
 	if err := x.QueryRow(`SELECT count(*) FROM d_card_memory m JOIN card c ON c.id=m.card_id
@@ -81,7 +84,7 @@ func ComputeLimits(x ledger.Execer, now time.Time) (Limits, error) {
 
 // Next chooses the next card for a session, or returns nil when the session
 // is full or nothing is left to show.
-func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, error) {
+func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *rand.Rand) (*Pick, error) {
 	if s.Shown >= s.Size {
 		return nil, nil
 	}
@@ -162,7 +165,10 @@ func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, erro
 		score   float64
 		p       float64
 		subject string
+		format  string
 	}
+	prefs := config.Formats(x)
+	counts := map[[2]string]int{}
 	var due, fresh, light, early []scored
 	nowMS := now.UnixMilli()
 	for _, c := range cands {
@@ -185,7 +191,34 @@ func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, erro
 			if !prereqsMet(c, prereqs, skill) {
 				continue
 			}
-			sc.p = skill.Predict(c.id, c.prior, c.concepts, optionsFor(c.exercise))
+			k, err := cat.Kind(x, c.kind)
+			if err != nil {
+				return nil, err
+			}
+			tmpl := k.Templates[c.template]
+			sc.format = exercise.ChooseFormat(prefs, &catalog.Card{Concepts: c.concepts}, tmpl, rnd)
+			if c.schedule == "srs" && (sc.format == "read" || sc.format == "fact" || sc.format == "reveal") {
+				sc.score = w
+				light = append(light, sc)
+				continue
+			}
+			if c.schedule == "srs" && limits.AllowedNew == 0 && !extra {
+				continue
+			}
+			options := 0
+			if sc.format == "choice" || sc.format == "map" && tmpl.Map != nil && tmpl.Map.Mode == "identify" {
+				key := [2]string{c.kind, c.template}
+				var ok bool
+				if options, ok = counts[key]; !ok {
+					notes, err := cat.NotesOfKind(x, c.kind)
+					if err != nil {
+						return nil, err
+					}
+					options = exercise.OptionCount(notes, tmpl)
+					counts[key] = options
+				}
+			}
+			sc.p = skill.Predict(c.id, c.prior, c.concepts, options)
 			// Closeness to the target band: 1 inside it, falling off outside.
 			dist := 0.0
 			if sc.p < lo {
@@ -254,7 +287,7 @@ func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, erro
 			r -= weight[sub]
 		}
 		c := best[chosen]
-		return &Pick{CardID: c.c.id, Pool: "new", Predicted: c.p}
+		return &Pick{CardID: c.c.id, Pool: "new", Format: c.format}
 	}
 	byScore(light)
 	byScore(early)
@@ -271,7 +304,7 @@ func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, erro
 				break
 			}
 		}
-		return &Pick{CardID: chosen.c.id, Pool: pool, Predicted: chosen.p}
+		return &Pick{CardID: chosen.c.id, Pool: pool, Format: chosen.format}
 	}
 	lastSlot := s.Shown == s.Size-1
 	if lastSlot && !lightShown && len(light) > 0 && rnd.Float64() < 0.5 {
@@ -280,10 +313,8 @@ func Next(x ledger.Execer, s *State, now time.Time, rnd *rand.Rand) (*Pick, erro
 	if p := pick(due, "due"); p != nil {
 		return p, nil
 	}
-	if limits.AllowedNew > 0 || extra {
-		if p := pickFresh(fresh, lastSubject, rnd); p != nil {
-			return p, nil
-		}
+	if p := pickFresh(fresh, lastSubject, rnd); p != nil {
+		return p, nil
 	}
 	if !lightShown {
 		if p := pick(light, "light"); p != nil {
@@ -311,14 +342,6 @@ func subjectOf(c *cand) string {
 		return ""
 	}
 	return catalog.Subject(c.concepts[0].ID)
-}
-
-func optionsFor(exercise string) int {
-	switch exercise {
-	case "choice", "map":
-		return 4
-	}
-	return 0
 }
 
 // prereqsMet is the outer-fringe rule: a new card is offered only when
@@ -352,7 +375,7 @@ func loadPrereqs(x ledger.Execer) (map[string][]string, error) {
 
 func loadCandidates(x ledger.Execer, now time.Time) (map[string]*cand, error) {
 	out := map[string]*cand{}
-	rows, err := x.Query(`SELECT c.id, c.exercise, c.schedule, coalesce(c.difficulty_prior,0),
+	rows, err := x.Query(`SELECT c.id, n.kind_id,c.template, c.schedule, coalesce(c.difficulty_prior,0),
 		m.due, m.state, m.stability, m.last_review, cc.concept_id, cc.weight
 		FROM card c
 		JOIN note n ON n.id=c.note_id AND n.status='active'
@@ -365,18 +388,18 @@ func loadCandidates(x ledger.Execer, now time.Time) (map[string]*cand, error) {
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var id, ex, sched string
+		var id, kind, template, sched string
 		var prior float64
 		var due, state, last *int64
 		var stab *float64
 		var concept *string
 		var weight *float64
-		if err := rows.Scan(&id, &ex, &sched, &prior, &due, &state, &stab, &last, &concept, &weight); err != nil {
+		if err := rows.Scan(&id, &kind, &template, &sched, &prior, &due, &state, &stab, &last, &concept, &weight); err != nil {
 			return nil, err
 		}
 		c, ok := out[id]
 		if !ok {
-			c = &cand{id: id, exercise: ex, schedule: sched, prior: prior, retr: -1}
+			c = &cand{id: id, kind: kind, template: template, schedule: sched, prior: prior, retr: -1}
 			if state != nil {
 				c.hasMem = true
 				c.done = *state == fsrs.StateDone

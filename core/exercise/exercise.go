@@ -210,13 +210,42 @@ func equal(a, b []string) bool {
 	return true
 }
 
+func optionLabel(n *catalog.Note, t catalog.TemplateSpec) string {
+	for _, field := range t.Requires {
+		if catalog.FieldString(n.Fields[field]) == "" {
+			return ""
+		}
+	}
+	return catalog.First(catalog.FieldString(n.Fields[t.Options.From]))
+}
+
+func distractorCount(o *catalog.OptionsSpec) int {
+	if o.N > 0 {
+		return o.N
+	}
+	return 3
+}
+
+// OptionCount predicts the size of the choice set without randomizing every
+// candidate. The composer caches this per kind and template for one pick.
+func OptionCount(notes []*catalog.Note, t catalog.TemplateSpec) int {
+	labels := map[string]bool{}
+	limit := 1 + distractorCount(t.Options)
+	for _, n := range notes {
+		if label := optionLabel(n, t); label != "" {
+			labels[label] = true
+		}
+		if len(labels) >= limit {
+			break
+		}
+	}
+	return len(labels)
+}
+
 // distractors picks the answer plus n other notes of the same kind,
 // preferring notes that share the near field (same region, same letter type).
 func distractors(x ledger.Execer, cat *catalog.Catalog, l *Loaded, o *catalog.OptionsSpec, rnd *rand.Rand) ([]string, error) {
-	n := 3
-	if o.N > 0 {
-		n = o.N
-	}
+	n := distractorCount(o)
 	all, err := cat.NotesOfKind(x, l.Note.KindID)
 	if err != nil {
 		return nil, err
@@ -230,21 +259,8 @@ func distractors(x ledger.Execer, cat *catalog.Catalog, l *Loaded, o *catalog.Op
 	labels := map[string]bool{answerLabel: true}
 	for _, c := range rnd.Perm(len(all)) {
 		cand := all[c]
-		lbl := catalog.First(catalog.FieldString(cand.Fields[o.From]))
+		lbl := optionLabel(cand, l.T)
 		if cand.ID == l.Note.ID || lbl == "" || labels[lbl] {
-			continue
-		}
-		// Notes that produce no card for this template (for example map
-		// shapes of territories) can still serve as distractors only if
-		// they would be valid answers somewhere; skip ones missing a
-		// required field.
-		skip := false
-		for _, r := range l.T.Requires {
-			if catalog.FieldString(cand.Fields[r]) == "" {
-				skip = true
-			}
-		}
-		if skip {
 			continue
 		}
 		labels[lbl] = true

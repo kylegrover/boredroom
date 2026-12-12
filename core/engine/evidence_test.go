@@ -1,13 +1,107 @@
 package engine_test
 
 import (
+	"github.com/kylegrover/boredroom/core/catalog"
 	"testing"
+	"time"
 
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/exercise"
 	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/core/session"
 )
+
+func TestSharedTargetPractice(t *testing.T) {
+	e := open(t)
+	c := presentWord(t, e, wordBatch())
+	answerRight(t, e, c)
+	before := dump(t, e)
+	s, err := e.StartSessionWith("me", engine.StartOptions{Topic: "demo.colors"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	practice, err := e.Advance("me", s.ID)
+	if err != nil || practice == nil || practice.Pool != "early" || practice.View.CardID != c.View.CardID {
+		t.Fatalf("expected early repeat: %+v %v", practice, err)
+	}
+	if _, err := e.Respond("me", s.ID, c.View.CardID, c.Session.AttemptID, engine.Action{Kind: "skip"}); err != engine.ErrStaleCard {
+		t.Fatalf("same card accepted old attempt: %v", err)
+	}
+	answerRight(t, e, practice)
+	after := dump(t, e)
+	for _, table := range []string{"d_card_memory", "d_concept", "d_card_skill"} {
+		if before[table] == "" || before[table] != after[table] {
+			t.Errorf("early practice changed %s", table)
+		}
+	}
+	sum, err := e.LearnerSummary()
+	if err != nil || sum.Limits.NewToday != 1 || sum.AnsweredDay != 1 {
+		t.Fatalf("practice counted again: %+v %v", sum, err)
+	}
+}
+
+func TestChoicePrediction(t *testing.T) {
+	e := open(t)
+	b := wordBatch()
+	tmpl := b.Kinds[0].Templates["recall"]
+	tmpl.Formats = []string{"typed", "choice"}
+	tmpl.Options = &catalog.OptionsSpec{From: "word", N: 3}
+	b.Kinds[0].Templates["recall"] = tmpl
+	b.Notes = append(b.Notes, catalog.NoteIn{Key: "two", Kind: "helper/word", Fields: map[string]any{"word": "green", "meaning": "Color of grass"}})
+	if _, err := e.ApplyBatch("agent:helper", "agent:helper", b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.SetConfig("me", map[string]any{"formats": map[string]any{"demo": "choice"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	s, err := e.StartSession("me", false, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.Advance("me", s.ID)
+	if err != nil || c == nil || len(c.View.Options) != 2 {
+		t.Fatalf("expected two options: %+v %v", c, err)
+	}
+	var data struct{ Predicted float64 }
+	if err := onlyEvent(t, e, ledger.Presented).DataInto(&data); err != nil || data.Predicted != 0.75 {
+		t.Fatalf("two choices at even odds: %+v %v", data, err)
+	}
+	answerRight(t, e, c)
+	var d struct {
+		Evidence struct {
+			Format  string
+			Options int
+		}
+	}
+	if err := onlyEvent(t, e, ledger.Answered).DataInto(&d); err != nil || d.Evidence.Format != "choice" || d.Evidence.Options != 2 {
+		t.Fatalf("bad evidence: %+v %v", d, err)
+	}
+}
+
+func TestBudgetBoundary(t *testing.T) {
+	e := open(t)
+	c := presentWord(t, e, wordBatch())
+	if _, err := e.SetConfig("me", map[string]any{"timezone": "Europe/Madrid"}, false); err != nil {
+		t.Fatal(err)
+	}
+	midnight := time.Date(2026, 3, 29, 22, 0, 0, 0, time.UTC)
+	check := func(at time.Time, want int) {
+		t.Helper()
+		l, err := session.ComputeLimits(e.DB, at)
+		if err != nil || l.NewToday != want {
+			t.Fatalf("%v: %+v want %d %v", at, l, want, err)
+		}
+	}
+	first := review(t, e, c.View.CardID, midnight.Add(-time.Minute), 1)
+	review(t, e, c.View.CardID, midnight, 3)
+	check(midnight.Add(-time.Second), 1)
+	check(midnight, 0)
+	if err := e.Void("me", first.ID, "correction"); err != nil {
+		t.Fatal(err)
+	}
+	check(midnight.Add(-time.Second), 0)
+	check(midnight, 1)
+}
 
 func TestEvidence(t *testing.T) {
 	for _, tc := range []struct {
@@ -42,6 +136,9 @@ func TestEvidence(t *testing.T) {
 			if err != nil || c == nil {
 				t.Fatalf("advance: %v", err)
 			}
+			if l, err := session.ComputeLimits(e.DB, e.Now()); err != nil || l.NewToday != 0 {
+				t.Errorf("presentation spent budget: %+v %v", l, err)
+			}
 			a := engine.Action{Kind: tc.action}
 			if a.Kind == "wrong" {
 				a.Kind = "answer"
@@ -62,7 +159,7 @@ func TestEvidence(t *testing.T) {
 					t.Errorf("session: %+v %v", st, err)
 				}
 				sum, err := e.LearnerSummary()
-				if err != nil || sum.AnsweredDay != expected || sum.CorrectDay != 0 {
+				if err != nil || sum.Limits.NewToday != expected || sum.AnsweredDay != expected || sum.CorrectDay != 0 {
 					t.Errorf("summary: %+v %v", sum, err)
 				}
 				state := dump(t, e)

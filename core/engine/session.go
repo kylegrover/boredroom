@@ -14,6 +14,7 @@ import (
 	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/core/model"
 	"github.com/kylegrover/boredroom/core/session"
+	"github.com/kylegrover/boredroom/plugins/elo"
 	"github.com/kylegrover/boredroom/plugins/interest"
 )
 
@@ -148,7 +149,7 @@ func (e *Engine) Advance(actor, sessionID string) (*Shown, error) {
 			}
 		}
 		for attempt := 0; attempt < 5; attempt++ {
-			pick, err := session.Next(tx, s, e.Now(), e.Rand)
+			pick, err := session.Next(tx, e.Cat, s, e.Now(), e.Rand)
 			if err != nil {
 				return err
 			}
@@ -167,7 +168,10 @@ func (e *Engine) Advance(actor, sessionID string) (*Shown, error) {
 			if err != nil {
 				return err
 			}
-			format := exercise.ChooseFormat(config.Formats(tx), l.Card, l.T, e.Rand)
+			format := pick.Format
+			if format == "" {
+				format = exercise.ChooseFormat(config.Formats(tx), l.Card, l.T, e.Rand)
+			}
 			p, err := exercise.Prepare(tx, e.Cat, l, format, e.Rand)
 			if err != nil {
 				// A card that can't be shown (bad data) is skipped, not fatal.
@@ -192,7 +196,7 @@ func (e *Engine) Advance(actor, sessionID string) (*Shown, error) {
 			}
 			ev := &ledger.Event{Actor: actor, Verb: ledger.Presented, V: 2, CardID: pick.CardID, NoteID: l.Note.ID,
 				SessionID: s.ID, TS: e.Now().UnixMilli()}
-			ev.SetData(presentedData{Presented: *p, Pool: pick.Pool, Predicted: pick.Predicted,
+			ev.SetData(presentedData{Presented: *p, Pool: pick.Pool, Predicted: elo.Predict(tx, l.Card, len(v.Options)),
 				Assessment: model.AssessmentFor(l.Card), Revision: revision, ViewHash: viewHash})
 			if err := tx.Emit(ev); err != nil {
 				return err

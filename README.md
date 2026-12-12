@@ -240,6 +240,12 @@ count toward tested accuracy, skill and spaced repetition. Showing the answer,
 self-grading, saying “I know this”, reading, acknowledging a fact and early
 practice do not. Once-only and daily completion can still be recorded.
 
+The new-card budget counts the first surviving SRS review of each target on
+its local calendar day, including an initial wrong answer. Presentations,
+practice, skips, assertions, once-only and daily activities don't spend it.
+Choosing a topic or extra practice explicitly can go beyond the mixed-round
+limit. Changing response format does not create another memory target.
+
 External claims are unscored by default. A **trusted** events client can
 report an independent check with `data.unaided: true` and `data.format`
 (typed, cloze, order, map or choice; supply `data.options` for choices).
