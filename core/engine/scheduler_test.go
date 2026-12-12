@@ -18,6 +18,7 @@ import (
 func review(t *testing.T, e *engine.Engine, card string, at time.Time, grade int) *ledger.Event {
 	t.Helper()
 	ev := &ledger.Event{Verb: ledger.Answered, CardID: card, TS: at.UnixMilli(), Correct: ledger.Bool(grade > 1), Grade: ledger.Int(grade)}
+	ev.SetData(map[string]string{"observation_id": ledger.NewID()})
 	id, err := e.AppendEvent("me", ev)
 	if err != nil {
 		t.Fatal(err)
@@ -250,7 +251,7 @@ func TestSchedulerNever(t *testing.T) {
 func TestSchedulerReserved(t *testing.T) {
 	e := open(t)
 	c := presentWord(t, e, wordBatch())
-	ev := &ledger.Event{Verb: ledger.Answered, CardID: c.View.CardID, Correct: ledger.Bool(true), Data: json.RawMessage(`{"Scheduler":{"due_ms":1}}`)}
+	ev := &ledger.Event{Verb: ledger.Answered, CardID: c.View.CardID, Correct: ledger.Bool(true), Data: json.RawMessage(`{"observation_id":"reserved","Scheduler":{"due_ms":1}}`)}
 	if _, err := e.AppendEvent("me", ev); err == nil {
 		t.Error("client supplied a scheduler decision")
 	}

@@ -227,8 +227,11 @@ presentation by `ref_id`. If the question or grading inputs change while it
 is open, the engine closes that presentation without grading it or counting
 it as a skip. Direct card answers and assertions through `POST /api/v1/events`
 use the catalog at ingestion, not at a client-supplied timestamp. Their data
-must be a JSON object if supplied; `assessment`, `scheduler` and `ref_id` are
-reserved.
+must include a nonblank `data.observation_id` (up to 128 bytes). Reusing a key
+for the same actor returns 409, even after a void. Direct answers require a
+card and boolean `correct`; an optional grade must agree (1 wrong, 2–4 right).
+Direct writes cannot name a session or reference an event. Assessment,
+grading provenance and scheduling decisions are engine-owned.
 
 `data.scheduler` records the original decision: the scheduling policy, rating
 and due time in Unix milliseconds when applicable. The inline profile has a

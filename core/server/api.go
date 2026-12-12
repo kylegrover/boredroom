@@ -216,6 +216,9 @@ func (s *Server) apiRoutes() {
 			return nil, err
 		}
 		id, err := s.E.AppendEvent(tokenFrom(r).Actor, &ev)
+		if errors.Is(err, engine.ErrDuplicateObservation) {
+			return nil, httpError{http.StatusConflict, err}
+		}
 		if err != nil {
 			return nil, err
 		}

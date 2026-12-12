@@ -13,6 +13,47 @@ import (
 	"github.com/kylegrover/boredroom/core/session"
 )
 
+func TestDirectIntegrity(t *testing.T) {
+	e := open(t)
+	c := presentWord(t, e, wordBatch())
+	input := func() *ledger.Event {
+		ev := &ledger.Event{Verb: ledger.Answered, CardID: c.View.CardID, Correct: ledger.Bool(true)}
+		ev.SetData(map[string]any{"observation_id": "first"})
+		return ev
+	}
+	for name, change := range map[string]func(*ledger.Event){
+		"session": func(ev *ledger.Event) { ev.SessionID = c.Session.ID }, "cardless": func(ev *ledger.Event) { ev.CardID = "" }, "reference": func(ev *ledger.Event) { ev.RefID = c.Session.AttemptID }, "grade": func(ev *ledger.Event) { ev.Grade = ledger.Int(5) }, "contradiction": func(ev *ledger.Event) { ev.Grade = ledger.Int(1) }, "missing": func(ev *ledger.Event) { ev.Data = nil }, "options": func(ev *ledger.Event) { ev.SetData(map[string]any{"observation_id": "first", "options": -1}) },
+	} {
+		ev := input()
+		change(ev)
+		if _, err := e.AppendEvent("me", ev); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+	id, err := e.AppendEvent("me", input())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := e.AppendEvent("me", input()); err == nil {
+			t.Fatal("duplicate accepted")
+		}
+		other := input()
+		other.Correct = ledger.Bool(false)
+		if _, err := e.AppendEvent("me", other); err == nil {
+			t.Fatal("conflicting retry accepted")
+		}
+		if voided, err := ledger.IsVoided(e.DB, id); err != nil {
+			t.Fatal(err)
+		} else if !voided {
+			if err := e.Void("me", id, "correction"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	onlyEvent(t, e, ledger.Answered)
+}
+
 func TestAttemptIntegrity(t *testing.T) {
 	for _, kind := range []string{"ack", "finish", "open", "know", "void"} {
 		t.Run(kind, func(t *testing.T) {

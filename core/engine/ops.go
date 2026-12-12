@@ -495,20 +495,79 @@ func (e *Engine) emitOutcome(tx *model.Tx, ev *ledger.Event, a model.Assessment)
 	return tx.Emit(ev)
 }
 
+var ErrDuplicateObservation = errors.New("observation ID already used")
+
+// Direct clients have no presentation ID. Reserve their key permanently,
+// including after a correction, within the authenticated actor's namespace.
+func validateDirect(tx *model.Tx, ev *ledger.Event) error {
+	if ev.SessionID != "" || ev.RefID != "" {
+		return errors.New("use session actions for session events")
+	}
+	if ev.Verb != ledger.Answered && (ev.Grade != nil || ev.Correct != nil) {
+		return errors.New("only answers have grades")
+	}
+	if ev.Verb != ledger.Answered && ev.Verb != ledger.Asserted {
+		return nil
+	}
+	data, err := outcomeData(ev)
+	if err != nil {
+		return err
+	}
+	for key := range data {
+		switch strings.ToLower(key) {
+		case "observation_id", "options", "level":
+			if key != strings.ToLower(key) {
+				return errors.New("use lowercase observation fields")
+			}
+		case "judged", "evidence":
+			return errors.New("grading provenance is set by the engine")
+		}
+	}
+	var d struct {
+		Key     string `json:"observation_id"`
+		Options int    `json:"options"`
+		Level   string `json:"level"`
+	}
+	if err := ev.DataInto(&d); err != nil || strings.TrimSpace(d.Key) == "" || len(d.Key) > 128 {
+		return errors.New("expected data.observation_id (1-128 bytes)")
+	}
+	if ev.Verb == ledger.Answered {
+		if ev.CardID == "" || ev.ConceptID != "" || ev.Correct == nil || d.Options < 0 || d.Options == 1 {
+			return errors.New("expected a card, correctness and valid option count")
+		}
+		if g := ev.Grade; g != nil && (*g < 1 || *g > 4 || (*g > 1) != *ev.Correct) {
+			return errors.New("invalid or conflicting grade")
+		}
+	} else if (ev.CardID == "") == (ev.ConceptID == "") || (d.Level != "know" && d.Level != "some" && d.Level != "new") {
+		return errors.New("expected one assertion target and a valid level")
+	}
+	var used bool
+	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM event WHERE actor=? AND verb IN ('answered','asserted') AND session_id IS NULL AND json_extract(data,'$.observation_id')=?)`, ev.Actor, d.Key).Scan(&used); err != nil {
+		return err
+	}
+	if used {
+		return ErrDuplicateObservation
+	}
+	// Canonicalize duplicate JSON keys before indexing and replay.
+	ev.SetData(data)
+	return nil
+}
+
 // AppendEvent writes an event for an API client, as that client's actor.
 func (e *Engine) AppendEvent(actor string, ev *ledger.Event) (string, error) {
 	if !appendable[ev.Verb] && !strings.HasPrefix(ev.Verb, "x.") {
 		return "", fmt.Errorf("verb %q can't be written directly", ev.Verb)
 	}
+	copyEvent := *ev
+	ev = &copyEvent
 	ev.Actor = actor
 	ev.ID = ""
+	ev.V = 1
 	err := e.Runner.Write(func(tx *model.Tx) error {
+		if err := validateDirect(tx, ev); err != nil {
+			return err
+		}
 		if ev.CardID == "" {
-			if ev.Verb == ledger.Answered || ev.Verb == ledger.Asserted {
-				if _, err := outcomeData(ev); err != nil {
-					return err
-				}
-			}
 			return tx.Emit(ev)
 		}
 		c, err := e.Cat.Card(tx, ev.CardID)
@@ -519,9 +578,6 @@ func (e *Engine) AppendEvent(actor string, ev *ledger.Event) (string, error) {
 		if ev.Verb == ledger.Answered || ev.Verb == ledger.Asserted {
 			// Direct observations have no engine presentation. Pin the catalog
 			// at ingestion, even if the client supplies an earlier timestamp.
-			if ev.RefID != "" {
-				return errors.New("direct card outcomes cannot reference a presentation")
-			}
 			return e.emitOutcome(tx, ev, model.AssessmentFor(c))
 		}
 		return tx.Emit(ev)

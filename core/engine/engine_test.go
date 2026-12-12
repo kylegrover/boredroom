@@ -312,7 +312,7 @@ func TestDirectAnswerAfterCardEdit(t *testing.T) {
 	batch := wordBatch()
 	c := presentWord(t, e, batch)
 	ev := &ledger.Event{Verb: ledger.Answered, CardID: c.View.CardID, Correct: ledger.Bool(true)}
-	ev.SetData(map[string]any{"options": 4, "detail": "kept"})
+	ev.SetData(map[string]any{"options": 4, "detail": "kept", "observation_id": "external"})
 	id, err := e.AppendEvent("me", ev)
 	if err != nil {
 		t.Fatal(err)
@@ -345,7 +345,7 @@ func TestDirectAnswerAfterCardEdit(t *testing.T) {
 	if err != nil || len(shown) != 1 {
 		t.Errorf("expected the original presentation in this session, got %d: %v", len(shown), err)
 	}
-	for _, payload := range []string{`{"assessment":{}}`, `"not an object"`} {
+	for _, payload := range []string{`{"observation_id":"reserved","assessment":{}}`, `"not an object"`} {
 		ev.Data = json.RawMessage(payload)
 		if _, err := e.AppendEvent("me", ev); err == nil {
 			t.Errorf("accepted invalid direct payload: %s", payload)
