@@ -443,7 +443,7 @@ func dump(t *testing.T, e *engine.Engine) map[string]string {
 		"card":          `SELECT id, status, schedule, difficulty_prior FROM card ORDER BY id`,
 		"d_card_skill":  `SELECT card_id, difficulty, attempts FROM d_card_skill ORDER BY 1`,
 		"card_concept":  `SELECT card_id, concept_id, weight FROM card_concept ORDER BY 1,2`,
-		"d_card_memory": `SELECT card_id, due, round(stability,6), state, reps FROM d_card_memory ORDER BY 1`,
+		"d_card_memory": `SELECT card_id, due, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, state, last_review, last_rating FROM d_card_memory ORDER BY 1`,
 		"d_concept":     `SELECT concept_id, round(ability,6), attempts FROM d_concept_skill ORDER BY 1`,
 		"d_interest":    `SELECT concept_id, base, delta, off FROM d_interest ORDER BY 1`,
 		"d_session":     `SELECT session_id, shown, answered, correct, skipped FROM d_session ORDER BY 1`,

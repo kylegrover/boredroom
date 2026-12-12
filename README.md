@@ -165,10 +165,20 @@ presentation by `ref_id`. If the question or grading inputs change while it
 is open, the engine closes that presentation without grading it or counting
 it as a skip. Direct card answers and assertions through `POST /api/v1/events`
 use the catalog at ingestion, not at a client-supplied timestamp. Their data
-must be a JSON object if supplied; `assessment` and `ref_id` are reserved.
+must be a JSON object if supplied; `assessment`, `scheduler` and `ref_id` are
+reserved.
 
-Rebuilds reject missing or unsupported assessment data instead of assigning
-credit using today's catalog.
+`data.scheduler` records the original decision: the scheduling policy, rating
+and due time in Unix milliseconds when applicable. The inline profile has a
+SHA-256 ID. For FSRS it includes the exact implementation and effective
+parameters (including default weights). Daily cards pin the zone and next
+midnight; finishing a once-only card and leaving memory unchanged are
+distinct decisions.
+
+Rebuilds use the recorded inputs, not today's catalog, defaults or time zone.
+Voiding a review can change the current FSRS due date: the remaining reviews
+are recomputed in order. Their original decisions stay in the ledger.
+Missing or unsupported assessment or scheduling data stops the rebuild.
 
 ## Content
 

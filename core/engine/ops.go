@@ -466,6 +466,46 @@ var appendable = map[string]bool{
 	ledger.Rated: true, ledger.Saved: true,
 }
 
+func outcomeData(ev *ledger.Event) (map[string]json.RawMessage, error) {
+	data := map[string]json.RawMessage{}
+	if err := ev.DataInto(&data); err != nil || data == nil {
+		return nil, errors.New("outcome data must be an object")
+	}
+	for key := range data {
+		if strings.EqualFold(key, "assessment") || strings.EqualFold(key, "scheduler") {
+			return nil, fmt.Errorf("%s is set by the engine", key)
+		}
+	}
+	return data, nil
+}
+
+// Pin the authored assessment and the scheduler's original decision in the
+// same transaction as the outcome. Both direct and session writes come here.
+func (e *Engine) emitOutcome(tx *model.Tx, ev *ledger.Event, a model.Assessment) error {
+	data, err := outcomeData(ev)
+	if err != nil {
+		return err
+	}
+	if ev.TS == 0 {
+		ev.TS = e.Now().UnixMilli()
+	}
+	d, err := fsrs.Decide(tx, ev, a.Schedule)
+	if err != nil {
+		return err
+	}
+	data["assessment"], err = json.Marshal(a)
+	if err != nil {
+		return err
+	}
+	data["scheduler"], err = json.Marshal(d)
+	if err != nil {
+		return err
+	}
+	ev.V = 2
+	ev.SetData(data)
+	return tx.Emit(ev)
+}
+
 // AppendEvent writes an event for an API client, as that client's actor.
 func (e *Engine) AppendEvent(actor string, ev *ledger.Event) (string, error) {
 	if !appendable[ev.Verb] && !strings.HasPrefix(ev.Verb, "x.") {
@@ -475,6 +515,11 @@ func (e *Engine) AppendEvent(actor string, ev *ledger.Event) (string, error) {
 	ev.ID = ""
 	err := e.Runner.Write(func(tx *model.Tx) error {
 		if ev.CardID == "" {
+			if ev.Verb == ledger.Answered || ev.Verb == ledger.Asserted {
+				if _, err := outcomeData(ev); err != nil {
+					return err
+				}
+			}
 			return tx.Emit(ev)
 		}
 		c, err := e.Cat.Card(tx, ev.CardID)
@@ -485,24 +530,10 @@ func (e *Engine) AppendEvent(actor string, ev *ledger.Event) (string, error) {
 		if ev.Verb == ledger.Answered || ev.Verb == ledger.Asserted {
 			// Direct observations have no engine presentation. Pin the catalog
 			// at ingestion, even if the client supplies an earlier timestamp.
-			data := map[string]json.RawMessage{}
-			if err := ev.DataInto(&data); err != nil || data == nil {
-				return errors.New("card outcome data must be an object")
-			}
-			for key := range data {
-				if strings.EqualFold(key, "assessment") {
-					return errors.New("assessment is set by the engine")
-				}
-			}
 			if ev.RefID != "" {
 				return errors.New("direct card outcomes cannot reference a presentation")
 			}
-			data["assessment"], err = json.Marshal(model.AssessmentFor(c))
-			if err != nil {
-				return err
-			}
-			ev.V = 2
-			ev.SetData(data)
+			return e.emitOutcome(tx, ev, model.AssessmentFor(c))
 		}
 		return tx.Emit(ev)
 	})

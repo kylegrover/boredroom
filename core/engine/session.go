@@ -248,16 +248,7 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 			return &ledger.Event{Actor: actor, Verb: verb, CardID: cardID, NoteID: l.Note.ID, SessionID: sessionID,
 				TS: now.UnixMilli(), LatencyMS: ledger.Int64(lat), RefID: p.event.ID}
 		}
-		outcome := func(verb string, data map[string]any) *ledger.Event {
-			ev := base(verb)
-			ev.V = 2
-			if data == nil {
-				data = map[string]any{}
-			}
-			data["assessment"] = pd.Assessment
-			ev.SetData(data)
-			return ev
-		}
+		outcome := func(ev *ledger.Event) error { return e.emitOutcome(tx, ev, pd.Assessment) }
 		subject := ""
 		if len(l.Card.Concepts) > 0 {
 			subject = catalog.Subject(l.Card.Concepts[0].ID)
@@ -265,7 +256,7 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 		switch a.Kind {
 		case "answer":
 			if ex := pd.Presented.ExerciseFor(l.T); (ex == "typed" || ex == "cloze") && strings.TrimSpace(a.Response.Value) == "" {
-				return e.reveal(tx, outcome(ledger.Revealed, nil), l, pd, out)
+				return e.reveal(tx, base(ledger.Revealed), l, pd, out)
 			}
 			res, err := exercise.Grade(tx, e.Cat, l, &pd.Presented, a.Response)
 			if err != nil {
@@ -275,7 +266,8 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 			if res.Judged != "" {
 				data["judged"] = res.Judged
 			}
-			ev := outcome(ledger.Answered, data)
+			ev := base(ledger.Answered)
+			ev.SetData(data)
 			ev.Correct = res.Correct
 			if res.Grade > 0 {
 				ev.Grade = ledger.Int(res.Grade)
@@ -284,14 +276,14 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 			if len(a.Response.Values) > 0 {
 				ev.Response = strings.Join(a.Response.Values, "\n")
 			}
-			if err := tx.Emit(ev); err != nil {
+			if err := outcome(ev); err != nil {
 				return err
 			}
 			out.Result, out.Resolved = &res, true
 		case "reveal":
-			return e.reveal(tx, outcome(ledger.Revealed, nil), l, pd, out)
+			return e.reveal(tx, base(ledger.Revealed), l, pd, out)
 		case "ack":
-			if err := tx.Emit(outcome(ledger.Answered, nil)); err != nil {
+			if err := outcome(base(ledger.Answered)); err != nil {
 				return err
 			}
 			out.Resolved = true
@@ -306,13 +298,14 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 			}
 			out.Message = "Opened in a new tab. Tap Done when you've read it."
 		case "finish":
-			if err := tx.Emit(outcome(ledger.Finished, nil)); err != nil {
+			if err := outcome(base(ledger.Finished)); err != nil {
 				return err
 			}
 			out.Resolved = true
 		case "know":
-			ev := outcome(ledger.Asserted, map[string]any{"level": "know"})
-			if err := tx.Emit(ev); err != nil {
+			ev := base(ledger.Asserted)
+			ev.SetData(map[string]any{"level": "know"})
+			if err := outcome(ev); err != nil {
 				return err
 			}
 			if err := tx.Emit(base(ledger.Skipped)); err != nil {
@@ -381,7 +374,7 @@ func (e *Engine) reveal(tx *model.Tx, ev *ledger.Event, l *exercise.Loaded, pd *
 			exp = catalog.First(catalog.FieldString(l.Note.Fields[l.Kind.PrimaryField()]))
 		}
 	}
-	if err := tx.Emit(ev); err != nil {
+	if err := e.emitOutcome(tx, ev, pd.Assessment); err != nil {
 		return err
 	}
 	f := false

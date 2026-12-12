@@ -5,6 +5,7 @@ package fsrs
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	gofsrs "github.com/open-spaced-repetition/go-fsrs/v3"
@@ -18,7 +19,7 @@ import (
 type Model struct{}
 
 func (Model) ID() string   { return "fsrs" }
-func (Model) Version() int { return 1 }
+func (Model) Version() int { return 2 }
 
 func (Model) Reset(tx *sql.Tx) error {
 	_, err := tx.Exec(`DROP TABLE IF EXISTS d_card_memory;
@@ -50,8 +51,14 @@ func (m Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 	switch ev.Verb {
 	case ledger.ParamsSet:
 		var p Params
-		if err := ev.DataInto(&p); err != nil || p.Model != "fsrs" || len(p.Weights) == 0 {
+		if err := ev.DataInto(&p); err != nil {
+			return err
+		}
+		if p.Model != "fsrs" {
 			return nil
+		}
+		if len(p.Weights) != len(gofsrs.Weights{}) {
+			return fmt.Errorf("expected %d FSRS weights", len(gofsrs.Weights{}))
 		}
 		b, _ := json.Marshal(p.Weights)
 		_, err := tx.Exec(`INSERT INTO d_fsrs_params(id, weights) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET weights=excluded.weights`, string(b))
@@ -67,38 +74,35 @@ func (m Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 	if err != nil {
 		return err
 	}
-	now := ev.Time()
-	switch card.Schedule {
-	case "never":
+	var data struct {
+		Scheduler Decision `json:"scheduler"`
+	}
+	if err := ev.DataInto(&data); err != nil {
+		return err
+	}
+	d := data.Scheduler
+	if err := d.validate(ev, card.Schedule); err != nil {
+		return err
+	}
+	switch d.Profile.Policy {
+	case "none/v1":
 		return nil
-	case "once":
-		if ev.Verb == ledger.Answered || ev.Verb == ledger.Finished || ev.Verb == ledger.Asserted {
-			return markDone(tx, card.ID, now)
-		}
-		return nil
-	case "daily":
-		if ev.Verb != ledger.Answered {
-			return nil
-		}
-		loc := config.Location(tx)
-		t := now.In(loc)
-		next := time.Date(t.Year(), t.Month(), t.Day()+1, 0, 0, 0, 0, loc)
+	case "done/v1":
+		return markDone(tx, card.ID, ev.Time())
+	case "daily/v1":
 		_, err := tx.Exec(`INSERT INTO d_card_memory(card_id, due, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, state, last_review)
 			VALUES (?,?,0,0,0,1,1,0,2,?) ON CONFLICT(card_id) DO UPDATE SET due=excluded.due, reps=reps+1, last_review=excluded.last_review`,
-			card.ID, next.UnixMilli(), now.UnixMilli())
+			card.ID, *d.DueMS, ev.TS)
 		return err
+	case "srs/v1":
+		c, err := d.next(tx, ev)
+		if err != nil {
+			return err
+		}
+		return save(tx, card.ID, c, int(d.Rating))
+	default:
+		return fmt.Errorf("unsupported scheduler policy %q", d.Profile.Policy)
 	}
-	rating := ratingFor(ev)
-	if rating == 0 {
-		return nil
-	}
-	c, err := load(tx, card.ID)
-	if err != nil {
-		return err
-	}
-	f := gofsrs.NewFSRS(params(tx))
-	info := f.Next(c, now, rating)
-	return save(tx, card.ID, info.Card, int(rating))
 }
 
 // ratingFor maps an event to an FSRS rating, or 0 for none.
@@ -129,7 +133,7 @@ func ratingFor(ev *ledger.Event) gofsrs.Rating {
 	return 0
 }
 
-func params(x ledger.Execer) gofsrs.Parameters {
+func params(x ledger.Execer) (gofsrs.Parameters, error) {
 	p := gofsrs.DefaultParam()
 	p.RequestRetention = config.Float(x, "memory.desired_retention")
 	if p.RequestRetention <= 0 || p.RequestRetention >= 1 {
@@ -141,13 +145,19 @@ func params(x ledger.Execer) gofsrs.Parameters {
 	p.EnableShortTerm = true
 	p.EnableFuzz = false // keep replays exactly reproducible
 	var w string
-	if x.QueryRow(`SELECT weights FROM d_fsrs_params WHERE id=1`).Scan(&w) == nil {
-		var ws []float64
-		if json.Unmarshal([]byte(w), &ws) == nil && len(ws) == len(p.W) {
-			copy(p.W[:], ws)
-		}
+	err := x.QueryRow(`SELECT weights FROM d_fsrs_params WHERE id=1`).Scan(&w)
+	if err == sql.ErrNoRows {
+		return p, nil
 	}
-	return p
+	if err != nil {
+		return p, err
+	}
+	var ws []float64
+	if err := json.Unmarshal([]byte(w), &ws); err != nil || len(ws) != len(p.W) {
+		return p, fmt.Errorf("invalid FSRS weights")
+	}
+	copy(p.W[:], ws)
+	return p, nil
 }
 
 func load(x ledger.Execer, cardID string) (gofsrs.Card, error) {
@@ -168,10 +178,10 @@ func load(x ledger.Execer, cardID string) (gofsrs.Card, error) {
 	}
 	c.State = gofsrs.State(state)
 	if due.Valid {
-		c.Due = time.UnixMilli(due.Int64)
+		c.Due = time.UnixMilli(due.Int64).UTC()
 	}
 	if last.Valid {
-		c.LastReview = time.UnixMilli(last.Int64)
+		c.LastReview = time.UnixMilli(last.Int64).UTC()
 	}
 	return c, nil
 }
@@ -202,5 +212,9 @@ func Retrievability(x ledger.Execer, cardID string, t time.Time) float64 {
 	if err != nil || c.State == gofsrs.New {
 		return -1
 	}
-	return gofsrs.NewFSRS(params(x)).GetRetrievability(c, t)
+	p, err := params(x)
+	if err != nil {
+		return -1
+	}
+	return gofsrs.NewFSRS(p).GetRetrievability(c, t)
 }
