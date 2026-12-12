@@ -6,9 +6,46 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/ledger"
 )
+
+func TestThreadRevealCooldown(t *testing.T) {
+	e := open(t)
+	b := wordBatch()
+	k := &b.Kinds[0]
+	k.Fields["reading"] = catalog.FieldSpec{Type: "text"}
+	k.Fields["detour"] = catalog.FieldSpec{Type: "string"}
+	b.Notes[0].Fields["reading"] = "Air scatters short wavelengths more strongly."
+	b.Notes[0].Fields["detour"] = "Why does the sky change at sunset?"
+	if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
+		t.Fatal(err)
+	}
+	q, err := e.ThreadOffer()
+	if err != nil || q == nil {
+		t.Fatal(q, err)
+	}
+	if _, err = e.AnswerOffer("me", q.Key, "", true); err != nil {
+		t.Fatal(err)
+	}
+	s, err := e.StartSession("me", false, "mixed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := e.Advance("me", s.ID); err != nil || c != nil {
+		t.Fatalf("just-revealed answer offered for immediate credit: %+v %v", c, err)
+	}
+	now := e.Now().Add(3 * time.Hour)
+	e.Now = func() time.Time { return now }
+	s, err = e.StartSession("me", false, "mixed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := e.Advance("me", s.ID); err != nil || c == nil {
+		t.Fatalf("target never returned: %v", err)
+	}
+}
 
 func TestThreadEligibility(t *testing.T) {
 	e := open(t)

@@ -103,9 +103,9 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 		lastSubject = catalog.Subject(c)
 	}
 	rows.Close()
-	// Cards skipped in the last two hours stay out for now.
+	// Avoid immediate retries after a skip or seeing the answer.
 	recent := map[string]bool{}
-	rows, err = x.Query(`SELECT DISTINCT card_id FROM event WHERE verb='skipped' AND ts >= ? AND card_id IS NOT NULL AND `+ledger.Live,
+	rows, err = x.Query(`SELECT DISTINCT card_id FROM event WHERE (verb='revealed' OR (verb='skipped' AND `+ledger.Live+`) OR (verb='answered' AND json_extract(data,'$.evidence.purpose')='detour')) AND ts >= ? AND card_id IS NOT NULL`,
 		now.Add(-2*time.Hour).UnixMilli())
 	if err != nil {
 		return nil, err

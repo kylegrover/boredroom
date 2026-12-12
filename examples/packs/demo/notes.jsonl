@@ -16,5 +16,5 @@
 {"kind":"demo/place","fields":{"key":"saltmarsh","name":"Saltmarsh","area":"island","shape":"M10 -5L20 -5L20 0L10 0Z","bbox":[10,-5,20,0]}}
 {"kind":"demo/place","fields":{"key":"gull-rock","name":"Gull Rock","area":"island","shape":"M22 -3L24 -3L24 -1L22 -1Z","bbox":[22,-3,24,-1]}}
 {"kind":"me/qa","fields":{"id":"demo-qa","question":"Why does a pack need no special kinds?","answer":"Notes in a pack can use the kinds every instance has, like this question and answer.","topic":"demo"}}
-{"kind":"me/fact","fields":{"id":"demo-fact","text":"A day on Venus is longer than its year.","topic":"demo.planets"}}
+{"kind":"me/fact","fields":{"id":"demo-fact","text":"Light from the Sun takes about eight minutes to reach Earth. When you watch a sunset, you’re looking into the past.","topic":"demo.planets"}}
 {"kind":"me/link","fields":{"id":"demo-link","title":"The Solar System","url":"https://en.wikipedia.org/wiki/Solar_System","why":"A long read on everything that orbits the Sun.","topic":"demo.planets"}}

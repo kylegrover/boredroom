@@ -21,7 +21,7 @@ func TestOneQuestion(t *testing.T) {
 	}
 	key := q["offer"].(string)
 	_, home, _ := get(t, ts, "/")
-	if !strings.Contains(home, key) || strings.Contains(home, "runaway greenhouse") {
+	if !strings.Contains(home, key) || strings.Contains(home, "runaway greenhouse") || strings.Contains(home, "A day on Venus") {
 		t.Fatal("home preview incorrect")
 	}
 	if id, _ := ledger.LastID(e.DB); id != before {

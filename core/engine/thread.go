@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/exercise"
@@ -57,8 +58,8 @@ func (e *Engine) offer(x ledger.Execer) (*Offer, *presentation, error) {
  WHERE c.status='active' AND n.status='active' AND c.exercise='typed' AND c.schedule='srs'
  AND json_extract(n.fields,'$.reading')<>'' AND json_extract(n.fields,'$.detour')<>''
  AND (m.due IS NULL OR m.due<=?) AND NOT EXISTS(SELECT 1 FROM d_session WHERE current_card=c.id)
- AND NOT EXISTS(SELECT 1 FROM event WHERE card_id=c.id AND ts>=? AND verb IN ('answered','revealed','skipped','asserted'))
- ORDER BY m.due IS NULL,m.due,n.rowid,c.id`, now.UnixMilli(), day)
+ AND NOT EXISTS(SELECT 1 FROM event WHERE card_id=c.id AND ts>=min(?,?) AND verb IN ('answered','revealed','skipped','asserted'))
+ ORDER BY m.due IS NULL,m.due,n.rowid,c.id`, now.UnixMilli(), day, now.Add(-2*time.Hour).UnixMilli())
 	if err != nil {
 		return nil, nil, err
 	}
