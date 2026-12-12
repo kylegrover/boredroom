@@ -474,6 +474,50 @@ func TestQuestionPrivacy(t *testing.T) {
 	}
 }
 
+func TestFocusRound(t *testing.T) {
+	e, ts := setup(t)
+	const topic = "me.words.colors"
+	if _, err := e.QuickAdd("me", "term", map[string]any{"topic": topic, "prompt": "Color of grass", "answer": "green"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Assert("me", topic, "some"); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := ledger.LastID(e.DB)
+	_, body, _ := get(t, ts, "/me")
+	if !strings.Contains(body, "Choose a focus") || !strings.Contains(body, `value="me.words.colors"`) || !strings.Contains(body, "Some familiarity") || !strings.Contains(body, "No checks yet") {
+		t.Fatal("missing subtopic or starting point")
+	}
+	if after, _ := ledger.LastID(e.DB); after != before {
+		t.Fatal("opening progress wrote history")
+	}
+	if res := post(t, ts, "/session", url.Values{"topic": {topic}}); res.StatusCode != 303 {
+		t.Fatal(res.StatusCode)
+	}
+	st, err := e.OpenSession()
+	if err != nil || st.Topic != topic {
+		t.Fatal("wrong focus")
+	}
+	if _, err := e.Respond("me", st.ID, st.AttemptID, engine.Action{Kind: "answer", Response: exercise.Response{Value: "green"}}); err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ = get(t, ts, "/me")
+	if !strings.Contains(body, "1 check · 1 right") {
+		t.Fatal("missing observed result")
+	}
+	evs, err := ledger.List(e.DB, ledger.Filter{Verb: ledger.Answered})
+	if err != nil || len(evs) != 1 {
+		t.Fatal("expected one answer")
+	}
+	if err := e.Void("me", evs[0].ID, "correction"); err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ = get(t, ts, "/me")
+	if strings.Contains(body, "1 check · 1 right") || !strings.Contains(body, "Some familiarity") {
+		t.Fatal("incorrect progress after correction")
+	}
+}
+
 func TestMapCorrection(t *testing.T) {
 	e, ts := setup(t)
 	_, page, _ := get(t, ts, "/me")

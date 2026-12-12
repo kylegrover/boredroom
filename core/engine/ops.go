@@ -316,6 +316,43 @@ func (e *Engine) Saved(limit int) ([]SavedItem, error) {
 
 // ---- summary ----
 
+// Focus is an active subtopic. Self-reports set a starting point; only
+// independent checks contribute to the two counters.
+type Focus struct {
+	ID, Title, Level string
+	Checks, Right    int
+}
+
+func (e *Engine) FocusTopics() (map[string][]Focus, error) {
+	rows, err := e.DB.Query(`WITH available AS (
+        SELECT DISTINCT cc.concept_id FROM card_concept cc JOIN card c ON c.id=cc.card_id
+        WHERE c.status='active' AND c.schedule='srs'
+    ), reports AS (
+        SELECT concept_id,json_extract(data,'$.level') AS level,
+               row_number() OVER(PARTITION BY concept_id ORDER BY id DESC) AS rank
+        FROM event WHERE verb='asserted' AND card_id IS NULL AND ` + ledger.Live + `
+    ) SELECT c.id,c.title,coalesce(r.level,''),coalesce(s.attempts,0),coalesce(s.correct,0)
+      FROM available a JOIN concept c ON c.id=a.concept_id
+      LEFT JOIN d_concept_skill s ON s.concept_id=c.id
+      LEFT JOIN reports r ON r.concept_id=c.id AND r.rank=1
+      WHERE c.status='active' ORDER BY c.title,c.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]Focus{}
+	for rows.Next() {
+		var f Focus
+		if err := rows.Scan(&f.ID, &f.Title, &f.Level, &f.Checks, &f.Right); err != nil {
+			return nil, err
+		}
+		if sub := catalog.Subject(f.ID); sub != f.ID {
+			out[sub] = append(out[sub], f)
+		}
+	}
+	return out, rows.Err()
+}
+
 // Subject is one top-level area in the learner summary.
 type Subject struct {
 	ID       string  `json:"id"`

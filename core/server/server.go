@@ -192,6 +192,7 @@ type pageData struct {
 	Browse                 *browseData
 	Stage                  *stageData
 	Summary                *engine.Summary
+	Focus                  map[string][]engine.Focus
 	Topics                 []string
 	Saved                  []engine.SavedItem
 	ConfigYAML             string
@@ -551,6 +552,10 @@ func (s *Server) mePage(notice, errText string) (*pageData, error) {
 		return nil, err
 	}
 	d := s.base("me")
+	d.Focus, err = s.E.FocusTopics()
+	if err != nil {
+		return nil, err
+	}
 	d.Summary, d.Notice, d.Error = sum, notice, errText
 	if cs, err := s.E.Cat.Concepts(s.E.DB, "me."); err == nil {
 		for _, c := range cs {

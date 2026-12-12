@@ -268,6 +268,10 @@ requests a one-time reminder in a round, starting on that local calendar
 day. Without one, the card rests for today and can turn up casually later.
 There is no notification, FSRS review, accuracy credit or budget charge.
 
+Where subjects contain subtopics, **Progress → Choose a focus** starts a
+short topic round without previewing the answers. Self-reported starting
+points are separate from the observed check counts.
+
 ### Card notes
 
 Use **More → Leave a note** during a round or **Leave a note** on the

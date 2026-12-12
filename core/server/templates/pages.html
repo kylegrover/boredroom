@@ -23,6 +23,16 @@
   {{if .Attempts}}<div class="bar" title="Estimated success on an average card, not mastery"><span data-pct="{{pct1 .Ability}}"></span></div>
 <p class="hint">{{if lt .Attempts 5}}Early estimate · {{end}}{{.Attempts}} skill updates</p>
 {{else}}<p class="hint">Not tested yet. Play when you like.</p>{{end}}
+  {{if not .Off}}{{with index $.Focus .ID}}
+  <details class="focus"><summary>Choose a focus</summary>
+  <p class="hint">A short round on one topic. Starting points are self-reports, separate from checks.</p>
+  {{range .}}<form method="post" action="/session">
+    <div><b>{{.Title}}</b>
+    <div class="hint">{{if .Checks}}{{.Checks}} check{{if ne .Checks 1}}s{{end}} · {{.Right}} right{{else}}No checks yet{{end}}</div>
+    {{if .Level}}<div class="hint">Starting point: {{if eq .Level "know"}}Know it well{{else if eq .Level "some"}}Some familiarity{{else}}New to me{{end}}</div>{{end}}</div>
+    <button name="topic" value="{{.ID}}" aria-label="Play {{.Title}}">Play ↗</button>
+  </form>{{end}}</details>
+  {{end}}{{end}}
   <form class="steer" method="post" action="/steer">
     <input type="hidden" name="concept" value="{{.ID}}">
     {{if .Off}}<button name="direction" value="on">Turn on</button>

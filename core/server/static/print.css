@@ -144,6 +144,10 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 .correction .land.missed { fill: var(--red); stroke-width: 1.5; stroke-dasharray: 4 2; }
 .target-key::before, .correction:has(.missed) ~ .map-given::before { content: ''; display: inline-block; width: .8em; height: .8em; margin-right: .4em; background: var(--green); border-radius: 50%; }
 .correction:has(.missed) ~ .map-given::before { background: var(--red); border-radius: 2px; }
+.focus { margin-block: .8rem; }
+.focus summary { cursor: pointer; font-weight: 750; color: var(--blue); }
+.focus form { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .7rem; border-top: 1px solid var(--line); }
+.focus button { background: var(--sun); border: 0; white-space: nowrap; }
 .stage .title { font-weight: 800; color: var(--blue); }
 .stage .prompt-text { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
 .stage .opt { background: var(--bg); border: 2px solid transparent; }
