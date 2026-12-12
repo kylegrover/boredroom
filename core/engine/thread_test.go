@@ -11,6 +11,76 @@ import (
 	"github.com/kylegrover/boredroom/core/ledger"
 )
 
+func TestReviewedThread(t *testing.T) {
+	e := open(t)
+	installAll(t, e)
+	// Finish the built-in offers without earning credit. A helper can suggest
+	// a related question, but neither a proposal nor a rejection may enroll it.
+	for range 2 {
+		q, err := e.ThreadOffer()
+		if err != nil || q == nil {
+			t.Fatal(q, err)
+		}
+		if _, err = e.AnswerOffer("me", q.Key, "", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := draftNotes("outer")
+	d.Provenance.Reason = "Another planet with an unusual rotation"
+	d.Notes[0].Kind = "demo/planet"
+	d.Notes[0].Fields = map[string]any{"key": "outer", "name": "Uranus", "clue": "An ice giant spinning almost on its side.", "explanation": "Its axis is tilted by about 98 degrees.", "detour": "How long is a summer?", "reading": "One season lasts roughly 21 Earth years."}
+	for _, action := range []string{"reject", "accept"} {
+		p, err := e.SubmitDraft("agent:helper", d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if q, err := e.ThreadOffer(); err != nil || q != nil {
+			t.Fatal("pending content offered", q, err)
+		}
+		if _, err = e.ReviewDraft("me", p.ID, action); err != nil {
+			t.Fatal(err)
+		}
+		if err = e.RebuildCatalog(); err != nil {
+			t.Fatal(err)
+		}
+		q, err := e.ThreadOffer()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if action == "reject" {
+			if q != nil {
+				t.Fatal("rejected content offered")
+			}
+			continue
+		}
+		if q == nil || !strings.Contains(q.Prompt, "ice giant") {
+			t.Fatal("accepted question missing")
+		}
+		if sum, err := e.LearnerSummary(); err != nil || sum.Limits.NewToday != 0 {
+			t.Fatal("publication created a review", err)
+		}
+		a, err := e.AnswerOffer("me", q.Key, "Uranus", false)
+		if err != nil || !a.Right() {
+			t.Fatal(a, err)
+		}
+		if _, err = e.StepThread("me", a.ID, "save"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = e.ReviewDraft("me", p.ID, "withdraw"); err != nil {
+			t.Fatal(err)
+		}
+		if err = e.RebuildCatalog(); err != nil {
+			t.Fatal(err)
+		}
+		if r, err := e.StepThread("me", a.ID, "read"); err != nil || !strings.Contains(r.Reading, "21 Earth years") {
+			t.Fatal(r, err)
+		}
+		if sum, err := e.LearnerSummary(); err != nil || sum.AnsweredDay != 1 || sum.CorrectDay != 1 {
+			t.Fatal("withdrawal erased the observation", err)
+		}
+	}
+}
+
 func TestThreadRevealCooldown(t *testing.T) {
 	e := open(t)
 	b := wordBatch()
