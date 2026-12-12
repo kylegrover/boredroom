@@ -229,12 +229,12 @@ type Outcome struct {
 }
 
 // Respond records an action on the session's current card.
-func (e *Engine) Respond(actor, sessionID, cardID, attemptID string, a Action) (*Outcome, error) {
+func (e *Engine) Respond(actor, sessionID, attemptID string, a Action) (*Outcome, error) {
 	out := &Outcome{}
 	var judgment judgeResult
 	a.Response.Judged = false // only the engine sets it
 	if a.Kind == "answer" {
-		judgment = e.askJudge(sessionID, cardID, attemptID, a.Response.Value)
+		judgment = e.askJudge(sessionID, attemptID, a.Response.Value)
 		a.Response.Judged = judgment.verdict == "accepted"
 	}
 	var invalidated bool
@@ -246,7 +246,7 @@ func (e *Engine) Respond(actor, sessionID, cardID, attemptID string, a Action) (
 		if s.Ended != 0 {
 			return ErrSessionEnded
 		}
-		if attemptID == "" || s.AttemptID != attemptID || s.CurrentCard == "" || s.CurrentCard != cardID {
+		if attemptID == "" || s.AttemptID != attemptID || s.CurrentCard == "" {
 			return ErrStaleCard
 		}
 		p, err := e.loadPresentation(tx, s)
@@ -256,6 +256,14 @@ func (e *Engine) Respond(actor, sessionID, cardID, attemptID string, a Action) (
 		}
 		if err != nil {
 			return err
+		}
+		cardID := s.CurrentCard
+		if a.Kind == "answer" && (p.view.Exercise == "choice" || p.view.Exercise == "map") {
+			value, err := p.view.Selection(a.Response.Value)
+			if err != nil {
+				return err
+			}
+			a.Response.Value = value
 		}
 		if err := p.validate(a); err != nil {
 			return err
@@ -484,13 +492,13 @@ type judgeResult struct{ model, verdict string }
 
 // askJudge asks the AI judge about a typed answer, outside any transaction,
 // when the card allows it and fuzzy matching would reject the answer.
-func (e *Engine) askJudge(sessionID, cardID, attemptID, given string) judgeResult {
+func (e *Engine) askJudge(sessionID, attemptID, given string) judgeResult {
 	given = strings.TrimSpace(given)
 	if e.Judge == nil || given == "" || len([]rune(given)) > judge.MaxGiven || !config.Bool(e.DB, "judge.enabled") {
 		return judgeResult{}
 	}
 	s, err := session.Get(e.DB, sessionID)
-	if err != nil || s.Ended != 0 || s.CurrentCard != cardID || attemptID == "" || s.AttemptID != attemptID {
+	if err != nil || s.Ended != 0 || s.CurrentCard == "" || attemptID == "" || s.AttemptID != attemptID {
 		return judgeResult{}
 	}
 	p, err := e.loadPresentation(e.DB, s)

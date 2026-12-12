@@ -53,7 +53,19 @@ func answerRight(t *testing.T, e *engine.Engine, s *engine.Shown) *engine.Outcom
 	p := s.Presented
 	switch s.View.Exercise {
 	case "choice", "map":
-		a.Response = exercise.Response{Value: p.Expect}
+		q := s.View.Question()
+		for i, o := range s.View.Options {
+			if o.Value == p.Expect {
+				a.Response.Value = q.Options[i].Value
+			}
+		}
+		if s.View.Map != nil {
+			for i, shape := range s.View.Map.Shapes {
+				if shape.Value == p.Expect {
+					a.Response.Value = q.Map.Shapes[i].Value
+				}
+			}
+		}
 	case "typed", "cloze":
 		a.Response = exercise.Response{Value: catalog.First(p.Expect)}
 	case "reveal":
@@ -72,7 +84,7 @@ func answerRight(t *testing.T, e *engine.Engine, s *engine.Shown) *engine.Outcom
 	case "fact":
 		a.Kind = "ack"
 	}
-	out, err := e.Respond("me", s.Session.ID, s.View.CardID, s.Session.AttemptID, a)
+	out, err := e.Respond("me", s.Session.ID, s.Session.AttemptID, a)
 	if err != nil {
 		t.Fatalf("respond to %s (%s): %v", s.View.CardID, s.View.Exercise, err)
 	}
@@ -154,7 +166,7 @@ func TestRebuildMatchesIncremental(t *testing.T) {
 			}
 			if i%2 == 0 {
 				answerRight(t, e, c)
-			} else if _, err := e.Respond("me", s.ID, c.View.CardID, c.Session.AttemptID, engine.Action{Kind: "skip"}); err != nil {
+			} else if _, err := e.Respond("me", s.ID, c.Session.AttemptID, engine.Action{Kind: "skip"}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -286,7 +298,7 @@ func TestEditDuringPresentation(t *testing.T) {
 				t.Fatal(err)
 			}
 			if action == "submit" {
-				_, err := e.Respond("me", c.Session.ID, c.View.CardID, c.Session.AttemptID, engine.Action{Kind: "answer", Response: exercise.Response{Value: "blue"}})
+				_, err := e.Respond("me", c.Session.ID, c.Session.AttemptID, engine.Action{Kind: "answer", Response: exercise.Response{Value: "blue"}})
 				if !errors.Is(err, engine.ErrStaleCard) {
 					t.Errorf("expected stale card, got %v", err)
 				}

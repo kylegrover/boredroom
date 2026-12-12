@@ -17,11 +17,11 @@ func TestOverlappingTargets(t *testing.T) {
 			e := open(t)
 			a := presentWord(t, e, wordBatch())
 			b := termRound(t, e)
-			if _, err := e.Respond("me", a.Session.ID, a.View.CardID, a.Session.AttemptID, engine.Action{Kind: kind, Response: exercise.Response{Value: "blue"}}); err != nil {
+			if _, err := e.Respond("me", a.Session.ID, a.Session.AttemptID, engine.Action{Kind: kind, Response: exercise.Response{Value: "blue"}}); err != nil {
 				t.Fatal(err)
 			}
 			before := dump(t, e)
-			if _, err := e.Respond("me", b.Session.ID, b.View.CardID, b.Session.AttemptID, engine.Action{Kind: "answer", Response: exercise.Response{Value: "blue"}}); err != engine.ErrStaleCard {
+			if _, err := e.Respond("me", b.Session.ID, b.Session.AttemptID, engine.Action{Kind: "answer", Response: exercise.Response{Value: "blue"}}); err != engine.ErrStaleCard {
 				t.Errorf("accepted overlapping attempt: %v", err)
 			}
 			after := dump(t, e)
@@ -82,7 +82,7 @@ func TestSharedTargetPractice(t *testing.T) {
 	if err != nil || practice == nil || practice.Pool != "early" || practice.View.CardID != c.View.CardID {
 		t.Fatalf("expected early repeat: %+v %v", practice, err)
 	}
-	if _, err := e.Respond("me", s.ID, c.View.CardID, c.Session.AttemptID, engine.Action{Kind: "skip"}); err != engine.ErrStaleCard {
+	if _, err := e.Respond("me", s.ID, c.Session.AttemptID, engine.Action{Kind: "skip"}); err != engine.ErrStaleCard {
 		t.Fatalf("same card accepted old attempt: %v", err)
 	}
 	answerRight(t, e, practice)
@@ -204,7 +204,7 @@ func TestEvidence(t *testing.T) {
 			} else if a.Kind == "answer" {
 				a.Response.Self = 4
 			}
-			if _, err := e.Respond("me", s.ID, c.View.CardID, c.Session.AttemptID, a); err != nil {
+			if _, err := e.Respond("me", s.ID, c.Session.AttemptID, a); err != nil {
 				t.Fatal(err)
 			}
 			expected := 0

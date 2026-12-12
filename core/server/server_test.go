@@ -228,7 +228,7 @@ func TestInspection(t *testing.T) {
 						if state != "exhausted" {
 							break
 						}
-						if _, err := e.Respond("me", st.ID, c.View.CardID, c.Session.AttemptID, engine.Action{Kind: "skip"}); err != nil {
+						if _, err := e.Respond("me", st.ID, c.Session.AttemptID, engine.Action{Kind: "skip"}); err != nil {
 							t.Fatal(err)
 						}
 					}
@@ -358,11 +358,13 @@ func TestAPIAuth(t *testing.T) {
 	if code != 200 || cur["done"] != false {
 		t.Fatalf("current: %d %v", code, cur)
 	}
-	card := cur["card"].(map[string]any)["card_id"].(string)
+	if cur["card"] == nil {
+		t.Fatal("missing question")
+	}
 	attempt := cur["attempt_id"].(string)
 	path := "/api/v1/sessions/" + sid + "/respond"
 	for i, id := range []string{"", "other", attempt, attempt} {
-		code, out := api(t, ts, "POST", path, learnTok, `{"card":"`+card+`","action":"skip","attempt_id":"`+id+`"}`)
+		code, out := api(t, ts, "POST", path, learnTok, `{"action":"skip","attempt_id":"`+id+`"}`)
 		want := 409
 		if i == 2 {
 			want = 200
@@ -392,6 +394,58 @@ func post(t *testing.T, ts *httptest.Server, path string, form url.Values) *http
 	}
 	res.Body.Close()
 	return res
+}
+
+func TestQuestionPrivacy(t *testing.T) {
+	e, ts := setup(t)
+	_, tok, err := e.CreateToken("script:test", []string{"learn"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, topic := range []string{"demo.shapes", "demo.map"} {
+		s, err := e.StartSessionWith("me", engine.StartOptions{Topic: topic})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := e.Advance("me", s.ID)
+		if err != nil || c == nil {
+			t.Fatalf("advance: %v", err)
+		}
+		path := "/api/v1/sessions/" + s.ID
+		_, page, _ := get(t, ts, "/play")
+		for _, suffix := range []string{"", "/current"} {
+			code, body := api(t, ts, "GET", path+suffix, tok, "")
+			raw, _ := json.Marshal(body)
+			if code != 200 || strings.Contains(string(raw), "demo:") || strings.Contains(page, "demo:") {
+				t.Errorf("%s leaked a stable answer ID", suffix)
+			}
+		}
+		if !strings.Contains(page, `name="attempt_id" value="`+c.Session.AttemptID+`"`) {
+			t.Fatal("missing form attempt")
+		}
+		if topic == "demo.shapes" {
+			var answer string
+			for i, o := range c.View.Options {
+				if o.Value == c.Presented.Expect {
+					answer = c.View.Question().Options[i].Value
+				}
+			}
+			if answer == "" {
+				t.Fatal("missing answer handle")
+			}
+			form := url.Values{"attempt_id": {c.Session.AttemptID}, "value": {answer}}
+			if res := post(t, ts, "/s/"+s.ID+"/answer", form); res.StatusCode != 200 {
+				t.Fatalf("form returned %d", res.StatusCode)
+			}
+			got, err := session.Get(e.DB, s.ID)
+			if err != nil || got.Answered != 1 || got.Correct != 1 {
+				t.Fatalf("choice not graded: %+v %v", got, err)
+			}
+		}
+		if c.View.Map != nil && (!strings.Contains(page, "<svg") || c.View.Exercise == "typed" && !strings.Contains(page, "land target")) {
+			t.Error("page omitted map stimulus")
+		}
+	}
 }
 
 func TestTopicRound(t *testing.T) {

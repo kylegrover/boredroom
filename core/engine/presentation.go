@@ -158,18 +158,9 @@ func (p *presentation) validate(a Action) error {
 				}
 			}
 			return nil
-		case "map":
-			if p.view.Map != nil && p.view.Map.Clickable {
-				for _, shape := range p.view.Map.Shapes {
-					if shape.Value != "" && shape.Value == r.Value {
-						return nil
-					}
-				}
-				break
-			}
-			return nil // Grade checks the offered options.
-		case "choice", "reveal", "typed", "cloze":
+		case "map", "choice", "reveal", "typed", "cloze":
 			return nil
+
 		}
 	case "reveal":
 		if ex == "typed" || ex == "cloze" {

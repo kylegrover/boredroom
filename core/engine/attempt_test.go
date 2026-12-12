@@ -61,7 +61,7 @@ func TestAttemptIntegrity(t *testing.T) {
 			c := presentWord(t, e, wordBatch())
 			sid := c.Session.ID
 			act := func(kind string) error {
-				_, err := e.Respond("me", sid, c.View.CardID, c.Session.AttemptID, engine.Action{Kind: kind, Response: exercise.Response{Value: "blue"}})
+				_, err := e.Respond("me", sid, c.Session.AttemptID, engine.Action{Kind: kind, Response: exercise.Response{Value: "blue"}})
 				return err
 			}
 			switch kind {
@@ -127,7 +127,7 @@ func TestConcurrentAttempts(t *testing.T) {
 					if v == "skip" {
 						a.Kind = "skip"
 					}
-					_, err := e.Respond("me", s.ID, p.View.CardID, p.Session.AttemptID, a)
+					_, err := e.Respond("me", s.ID, p.Session.AttemptID, a)
 					results <- err
 				}()
 			}
@@ -171,7 +171,7 @@ func TestLateJudge(t *testing.T) {
 			j := blockingJudge{make(chan struct{}), make(chan struct{})}
 			e.Judge = j
 			respond := func(kind, value string) error {
-				_, err := e.Respond("me", c.Session.ID, c.View.CardID, c.Session.AttemptID, engine.Action{Kind: kind, Response: exercise.Response{Value: value}})
+				_, err := e.Respond("me", c.Session.ID, c.Session.AttemptID, engine.Action{Kind: kind, Response: exercise.Response{Value: value}})
 				return err
 			}
 			done := make(chan error, 1)

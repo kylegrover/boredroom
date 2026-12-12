@@ -103,7 +103,7 @@ type State struct {
 	Correct     int    `json:"correct"`
 	Skipped     int    `json:"skipped"`
 	LastAt      int64  `json:"last_at"`
-	CurrentCard string `json:"current_card"`
+	CurrentCard string `json:"-"`
 	AttemptID   string `json:"attempt_id,omitempty"`
 	Reason      string `json:"reason"`
 	Topic       string `json:"topic,omitempty"`

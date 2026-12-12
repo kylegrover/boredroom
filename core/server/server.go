@@ -275,7 +275,7 @@ func (s *Server) advanceStage(sid string, fl *flash) (*stageData, error) {
 
 func (s *Server) cardStage(sid string, shown *engine.Shown, fl *flash) *stageData {
 	st := &stageData{SessionID: sid, AttemptID: shown.Session.AttemptID, Topic: shown.Session.Topic, Position: shown.Position, Size: shown.Session.Size,
-		Dots: dots(shown.Session, shown.Position), Card: shown.View, Flash: fl}
+		Dots: dots(shown.Session, shown.Position), Card: shown.View.Question(), Flash: fl}
 	if c, err := s.E.Cat.Card(s.E.DB, shown.View.CardID); err == nil && len(c.Concepts) > 0 {
 		sub := catalog.Subject(c.Concepts[0].ID)
 		st.Subject = sub
@@ -383,7 +383,7 @@ func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
 	if err := r.ParseForm(); err != nil {
 		return userError{err}
 	}
-	sid, cardID := r.PathValue("sid"), r.FormValue("card")
+	sid := r.PathValue("sid")
 	act := engine.Action{Kind: "answer"}
 	if v := r.Form["action"]; len(v) > 0 {
 		act.Kind = v[len(v)-1]
@@ -413,7 +413,7 @@ func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	view, _ := s.currentView(sid)
-	out, err := s.E.Respond("me", sid, cardID, r.FormValue("attempt_id"), act)
+	out, err := s.E.Respond("me", sid, r.FormValue("attempt_id"), act)
 	if errors.Is(err, engine.ErrStaleCard) || errors.Is(err, engine.ErrSessionEnded) {
 		stage, err := s.stageFor(sid, nil)
 		if err != nil {

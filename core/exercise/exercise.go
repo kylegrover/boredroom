@@ -61,7 +61,7 @@ type MapView struct {
 
 // View is everything a page needs to draw a card.
 type View struct {
-	CardID      string   `json:"card_id"`
+	CardID      string   `json:"card_id,omitempty"`
 	Exercise    string   `json:"exercise"`
 	Title       string   `json:"title"`
 	Prompt      Content  `json:"prompt"`
@@ -77,6 +77,47 @@ type View struct {
 	LinkURL     string   `json:"link_url"`
 	LinkTitle   string   `json:"link_title"`
 	Numeric     bool     `json:"numeric"`
+}
+
+// Question is the pre-answer view shared by the page and learn API. Note
+// IDs often spell out the answer. Only send positions in this presentation,
+// never the mapping used to grade them or the post-answer explanation.
+func (v *View) Question() *View {
+	q := *v
+	q.CardID = ""
+	if v.Exercise != "fact" && v.Exercise != "reveal" {
+		q.Extra = ""
+	}
+	q.Options = append([]Option(nil), v.Options...)
+	for i := range q.Options {
+		q.Options[i].Value = strconv.Itoa(i)
+	}
+	if v.Map != nil {
+		m := *v.Map
+		m.Shapes = append([]MapShape(nil), v.Map.Shapes...)
+		for i := range m.Shapes {
+			m.Shapes[i].Title = ""
+			if m.Shapes[i].Value != "" {
+				m.Shapes[i].Value = strconv.Itoa(i)
+			}
+		}
+		q.Map = &m
+	}
+	return &q
+}
+
+// Selection resolves only a handle that Question actually offered.
+func (v *View) Selection(value string) (string, error) {
+	i, err := strconv.Atoi(value)
+	if err == nil && i >= 0 && strconv.Itoa(i) == value {
+		if i < len(v.Options) {
+			return v.Options[i].Value, nil
+		}
+		if v.Map != nil && v.Map.Clickable && i < len(v.Map.Shapes) && v.Map.Shapes[i].Value != "" {
+			return v.Map.Shapes[i].Value, nil
+		}
+	}
+	return "", errors.New("invalid selection")
 }
 
 // OptionCount includes actual clickable shapes, not background geography.
