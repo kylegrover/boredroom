@@ -116,27 +116,15 @@ func (e *Engine) RemovePack(id, actor string) (int, error) {
 	src := "pack:" + id
 	n := 0
 	err := e.Runner.Write(func(tx *model.Tx) error {
-		rows, err := tx.Query(`SELECT id FROM note WHERE source_id=? AND status='active'`, src)
+		ev := &ledger.Event{Actor: actor, Verb: ledger.Retired, TS: e.Now().UnixMilli()}
+		var err error
+		n, err = e.Cat.RetireSource(tx, src, ev.TS)
 		if err != nil {
 			return err
 		}
-		var ids []string
-		for rows.Next() {
-			var nid string
-			rows.Scan(&nid)
-			ids = append(ids, nid)
-		}
-		rows.Close()
-		if len(ids) == 0 {
+		if n == 0 {
 			return fmt.Errorf("pack %q has no active notes", id)
 		}
-		for _, nid := range ids {
-			if _, err := e.Cat.RetireNote(tx, nid, src); err != nil {
-				return err
-			}
-		}
-		n = len(ids)
-		ev := &ledger.Event{Actor: actor, Verb: ledger.Retired}
 		ev.SetData(map[string]any{"kind": "pack", "pack": id, "notes": n})
 		return tx.Emit(ev)
 	})
@@ -167,15 +155,15 @@ func (e *Engine) ApplyBatch(actor, sourceID string, b catalog.NoteBatch) (catalo
 		return st, errors.New("pack sources change only by installing the pack")
 	}
 	err := e.Runner.Write(func(tx *model.Tx) error {
-		if err := e.Cat.EnsureSource(tx, sourceID, batchSourceType(sourceID), "", ""); err != nil {
+		ev := &ledger.Event{Actor: actor, Verb: ledger.Proposed, TS: e.Now().UnixMilli()}
+		if err := e.Cat.EnsureSource(tx, sourceID, batchSourceType(sourceID), "", "", ev.TS); err != nil {
 			return err
 		}
 		var err error
-		st, err = e.Cat.Apply(tx, sourceID, actor, b, false)
+		st, err = e.Cat.Apply(tx, sourceID, actor, b, false, ev.TS)
 		if err != nil {
 			return err
 		}
-		ev := &ledger.Event{Actor: actor, Verb: ledger.Proposed}
 		ev.SetData(ProposedData{Kind: "batch", Source: sourceID, Batch: &b, Stats: &st})
 		return tx.Emit(ev)
 	})
@@ -209,23 +197,23 @@ func (e *Engine) replayCatalog(tx *sql.Tx) error {
 				if ev.V != 2 {
 					return fmt.Errorf("unsupported pack event version %d", ev.V)
 				}
-				_, err := e.applyRevision(tx, d)
+				_, err := e.applyRevision(tx, d, ev.TS)
 				return err
 			case "batch":
 				if d.Batch == nil || d.Source == "" {
 					return errors.New("incomplete catalog batch")
 				}
-				if err := e.Cat.EnsureSource(tx, d.Source, batchSourceType(d.Source), "", ""); err != nil {
+				if err := e.Cat.EnsureSource(tx, d.Source, batchSourceType(d.Source), "", "", ev.TS); err != nil {
 					return err
 				}
-				_, err := e.Cat.Apply(tx, d.Source, ev.Actor, *d.Batch, false)
+				_, err := e.Cat.Apply(tx, d.Source, ev.Actor, *d.Batch, false, ev.TS)
 				return err
 			default:
 				return fmt.Errorf("unknown catalog proposal %q", d.Kind)
 			}
 		case ledger.Retired:
 			if ev.NoteID != "" {
-				_, err := e.Cat.RetireNote(tx, ev.NoteID, "")
+				_, err := e.Cat.RetireNote(tx, ev.NoteID, "", ev.TS)
 				return err
 			}
 			var d struct {
@@ -238,11 +226,7 @@ func (e *Engine) replayCatalog(tx *sql.Tx) error {
 			if d.Kind != "pack" || d.Pack == "" {
 				return errors.New("invalid catalog retirement")
 			}
-			src := "pack:" + d.Pack
-			if _, err := tx.Exec(`UPDATE note SET status='retired' WHERE source_id=?`, src); err != nil {
-				return err
-			}
-			_, err := tx.Exec(`UPDATE card SET status='retired' WHERE note_id IN (SELECT id FROM note WHERE source_id=?)`, src)
+			_, err := e.Cat.RetireSource(tx, "pack:"+d.Pack, ev.TS)
 			return err
 		}
 		return nil
@@ -252,13 +236,14 @@ func (e *Engine) replayCatalog(tx *sql.Tx) error {
 // RetireNote retires one note (and its cards) and logs it.
 func (e *Engine) RetireNote(actor, noteID string) error {
 	return e.Runner.Write(func(tx *model.Tx) error {
-		ok, err := e.Cat.RetireNote(tx, noteID, "")
+		ev := &ledger.Event{Actor: actor, Verb: ledger.Retired, NoteID: noteID, TS: e.Now().UnixMilli()}
+		ok, err := e.Cat.RetireNote(tx, noteID, "", ev.TS)
 		if err != nil {
 			return err
 		}
 		if !ok {
 			return fmt.Errorf("no active note %s", noteID)
 		}
-		return tx.Emit(&ledger.Event{Actor: actor, Verb: ledger.Retired, NoteID: noteID})
+		return tx.Emit(ev)
 	})
 }

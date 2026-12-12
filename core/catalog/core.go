@@ -54,7 +54,8 @@ func (c *Catalog) EnsureCore(x ledger.Execer) error {
 	if err != nil {
 		return err
 	}
-	if err := c.EnsureSource(x, CoreSource, "core", "", ""); err != nil {
+	// The built-in source has no installation event.
+	if err := c.EnsureSource(x, CoreSource, "core", "", "", 0); err != nil {
 		return err
 	}
 	for _, k := range ks {

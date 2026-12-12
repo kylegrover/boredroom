@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/kylegrover/boredroom/core/ledger"
 )
@@ -108,10 +107,10 @@ func (c *Catalog) Invalidate() {
 }
 
 // EnsureSource creates or updates a source row.
-func (c *Catalog) EnsureSource(x ledger.Execer, id, typ, version, origin string) error {
+func (c *Catalog) EnsureSource(x ledger.Execer, id, typ, version, origin string, at int64) error {
 	_, err := x.Exec(`INSERT INTO source(id, type, version, origin, installed_at) VALUES (?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET type=excluded.type, version=excluded.version, origin=excluded.origin`,
-		id, typ, version, origin, time.Now().UnixMilli())
+		id, typ, version, origin, at)
 	return err
 }
 
@@ -119,9 +118,8 @@ func (c *Catalog) EnsureSource(x ledger.Execer, id, typ, version, origin string)
 // stable ids, so re-applying the same batch changes nothing and editing a
 // note keeps its cards' history. If prune is set, the source's notes missing
 // from the batch are retired (a full pack sync).
-func (c *Catalog) Apply(x ledger.Execer, sourceID, owner string, b NoteBatch, prune bool) (Stats, error) {
+func (c *Catalog) Apply(x ledger.Execer, sourceID, owner string, b NoteBatch, prune bool, now int64) (Stats, error) {
 	var st Stats
-	now := time.Now().UnixMilli()
 	defer c.Invalidate()
 	kinds := map[string]*KindSpec{}
 	for i := range b.Kinds {
@@ -203,7 +201,7 @@ func (c *Catalog) Apply(x ledger.Execer, sourceID, owner string, b NoteBatch, pr
 		}
 	}
 	for _, id := range b.Retire {
-		ok, err := c.RetireNote(x, id, sourceID)
+		ok, err := c.RetireNote(x, id, sourceID, now)
 		if err != nil {
 			return st, err
 		}
@@ -226,7 +224,7 @@ func (c *Catalog) Apply(x ledger.Execer, sourceID, owner string, b NoteBatch, pr
 		}
 		rows.Close()
 		for _, id := range gone {
-			if _, err := c.RetireNote(x, id, sourceID); err != nil {
+			if _, err := c.RetireNote(x, id, sourceID, now); err != nil {
 				return st, err
 			}
 			st.Retired++
@@ -450,10 +448,26 @@ func nullable(s string) any {
 	return s
 }
 
+// RetireSource retires active notes in one operation. Leave previously
+// pruned notes' timestamps at the revision that actually retired them.
+func (c *Catalog) RetireSource(x ledger.Execer, sourceID string, at int64) (int, error) {
+	res, err := x.Exec(`UPDATE note SET status='retired', updated_at=? WHERE source_id=? AND status='active'`, at, sourceID)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil || n == 0 {
+		return 0, err
+	}
+	_, err = x.Exec(`UPDATE card SET status='retired' WHERE note_id IN (SELECT id FROM note WHERE source_id=?)`, sourceID)
+	c.Invalidate()
+	return int(n), err
+}
+
 // RetireNote marks a note and its cards retired. History stays. When
 // sourceID is set, only that source's notes may be retired.
-func (c *Catalog) RetireNote(x ledger.Execer, id, sourceID string) (bool, error) {
-	q, args := `UPDATE note SET status='retired', updated_at=? WHERE id=? AND status<>'retired'`, []any{time.Now().UnixMilli(), id}
+func (c *Catalog) RetireNote(x ledger.Execer, id, sourceID string, at int64) (bool, error) {
+	q, args := `UPDATE note SET status='retired', updated_at=? WHERE id=? AND status<>'retired'`, []any{at, id}
 	if sourceID != "" {
 		q += ` AND source_id=?`
 		args = append(args, sourceID)

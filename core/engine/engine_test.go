@@ -440,13 +440,20 @@ func dump(t *testing.T, e *engine.Engine) map[string]string {
 	t.Helper()
 	out := map[string]string{}
 	for tbl, q := range map[string]string{
-		"card":          `SELECT id, status, schedule, difficulty_prior FROM card ORDER BY id`,
+		"source":        `SELECT * FROM source ORDER BY id`,
+		"kind":          `SELECT * FROM kind ORDER BY id`,
+		"note":          `SELECT * FROM note ORDER BY id`,
+		"concept":       `SELECT * FROM concept ORDER BY id`,
+		"concept_edge":  `SELECT * FROM concept_edge ORDER BY src,dst,type`,
+		"pack_asset":    `SELECT * FROM pack_asset ORDER BY pack,revision,path`,
+		"d_config":      `SELECT * FROM d_config ORDER BY key`,
+		"card":          `SELECT * FROM card ORDER BY id`,
 		"d_card_skill":  `SELECT card_id, difficulty, attempts FROM d_card_skill ORDER BY 1`,
 		"card_concept":  `SELECT card_id, concept_id, weight FROM card_concept ORDER BY 1,2`,
 		"d_card_memory": `SELECT card_id, due, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, state, last_review, last_rating FROM d_card_memory ORDER BY 1`,
 		"d_concept":     `SELECT concept_id, round(ability,6), attempts FROM d_concept_skill ORDER BY 1`,
 		"d_interest":    `SELECT concept_id, base, delta, off FROM d_interest ORDER BY 1`,
-		"d_session":     `SELECT session_id, shown, answered, correct, skipped FROM d_session ORDER BY 1`,
+		"d_session":     `SELECT * FROM d_session ORDER BY 1`,
 	} {
 		rows, err := e.DB.Query(q)
 		if err != nil {

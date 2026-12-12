@@ -51,12 +51,12 @@ func (e *Engine) InstallPack(dir, actor string) (*catalog.Pack, catalog.Stats, e
 		if err != nil {
 			return err
 		}
-		st, err = e.applyRevision(tx, d)
+		ev := &ledger.Event{Actor: actor, Verb: ledger.Proposed, V: 2, TS: e.Now().UnixMilli()}
+		st, err = e.applyRevision(tx, d, ev.TS)
 		if err != nil {
 			return err
 		}
 		d.Stats = &st
-		ev := &ledger.Event{Actor: actor, Verb: ledger.Proposed, V: 2}
 		ev.SetData(d)
 		return tx.Emit(ev)
 	})
@@ -114,7 +114,7 @@ func importImages(x ledger.Execer, f fs.FS, assets map[string]string) error {
 
 // Both import and replay verify the revision against the actual stored bytes.
 // Never consult a folder for a v2 event, even when a blob is missing.
-func (e *Engine) applyRevision(x ledger.Execer, d ProposedData) (catalog.Stats, error) {
+func (e *Engine) applyRevision(x ledger.Execer, d ProposedData, at int64) (catalog.Stats, error) {
 	var st catalog.Stats
 	if d.Manifest == nil || d.Batch == nil || d.Manifest.ID == "" || d.Manifest.Version == "" {
 		return st, errors.New("incomplete pack revision")
@@ -141,13 +141,13 @@ func (e *Engine) applyRevision(x ledger.Execer, d ProposedData) (catalog.Stats, 
 		}
 	}
 	src := "pack:" + id
-	if err := e.Cat.EnsureSource(x, src, "pack", d.Manifest.Version, "path"); err != nil {
+	if err := e.Cat.EnsureSource(x, src, "pack", d.Manifest.Version, "path", at); err != nil {
 		return st, err
 	}
 	if _, err := x.Exec(`UPDATE source SET cursor=? WHERE id=?`, hash, src); err != nil {
 		return st, err
 	}
-	st, err = e.Cat.Apply(x, src, src, *d.Batch, true)
+	st, err = e.Cat.Apply(x, src, src, *d.Batch, true, at)
 	if err != nil {
 		return st, err
 	}
