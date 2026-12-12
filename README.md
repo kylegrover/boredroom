@@ -50,6 +50,13 @@ your packs and settings. There is no pre-release history conversion.
 
 Requires Go 1.26 or later.
 
+**Try it without setting up an instance:** run `go run ./cmd/engine demo`
+from the repository root. Open the local URL it prints. Try one question,
+save the short read, return to it from Saved, or start a mixed round. The
+example pack runs in memory with no AI judge. Ctrl+C discards the visit.
+
+For a persistent instance:
+
 ```sh
 make build
 ./bin/boredroom init --data ./data

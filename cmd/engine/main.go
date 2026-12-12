@@ -42,6 +42,7 @@ func usage() string {
 	n := app.Name
 	return strings.NewReplacer("PREFIX_", app.EnvPrefix(), "NAME", n).Replace(`usage: NAME <command> [flags]
 
+  demo                       try the example pack locally in memory (run from repo root)
   serve                      serve the page and API (--api-only omits the page)
                              --addr defaults to PREFIX_ADDR or 127.0.0.1:8080
   init                       create the data folder (it starts empty; content is added at runtime)
@@ -74,6 +75,11 @@ func run(args []string) error {
 	}
 	cmd, rest := args[0], args[1:]
 	switch cmd {
+	case "demo":
+		if len(rest) != 0 {
+			return errors.New("demo takes no arguments; run it from the repository root")
+		}
+		return demo()
 	case "version":
 		fmt.Println(app.Name, app.VersionString())
 		return nil
@@ -210,12 +216,34 @@ func cmdInit(e *engine.Engine) error {
 	return nil
 }
 
+// demo never opens a data folder, enables an external judge or binds off-host.
+func demo() error {
+	e, err := engine.Open("")
+	if err != nil {
+		return err
+	}
+	defer e.Close()
+	if _, _, err := e.InstallPack(filepath.Join("examples", "packs", "demo"), "me"); err != nil {
+		return fmt.Errorf("run demo from the folder containing examples/packs/demo: %w", err)
+	}
+	if err := os.Setenv(app.EnvPrefix()+"ENV", "demo"); err != nil {
+		return err
+	}
+	logger := log.New(os.Stderr, "", 0)
+	logger.Println("Temporary demo. Open the URL below. Ctrl+C stops it and discards the visit.")
+	return serve(e, "127.0.0.1:0", false, logger)
+}
+
 func cmdServe(e *engine.Engine, addr string, apiOnly bool) error {
 	logger := log.New(os.Stderr, "", log.LstdFlags)
 	if key := app.Env("ANTHROPIC_API_KEY"); key != "" {
 		e.Judge = judge.NewAnthropic(key)
 		logger.Printf("AI judge available for typed answers (judge.enabled turns it off)")
 	}
+	return serve(e, addr, apiOnly, logger)
+}
+
+func serve(e *engine.Engine, addr string, apiOnly bool, logger *log.Logger) error {
 	var s *server.Server
 	if apiOnly {
 		s = server.NewAPIOnly(e, logger)
