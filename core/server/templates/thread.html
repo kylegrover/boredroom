@@ -1,33 +1,34 @@
 {{define "panel-thread"}}
-{{range .Pending}}{{if eq .State "reading"}}<section class="panel hub-panel"><p class="hub-title">Continue reading</p><a href="/thread/{{.ID}}">{{.Detour}}</a></section>{{end}}{{end}}
-{{with .Offer}}<section class="panel hub-panel">
-<p class="hub-title">Just one question</p>
+{{range .Pending}}{{if eq .State "reading"}}<section class="panel hub-panel continue"><p class="hub-title">Continue reading</p><a href="/thread/{{.ID}}">{{.Detour}}</a></section>{{end}}{{end}}
+{{with .Offer}}<section class="panel hub-panel quick ink">
 <form method="post" action="/thread" autocomplete="off">
 <input type="hidden" name="offer" value="{{.Key}}">
+<div class="quick-label"><span>Just one question</span><span>01 / 01</span></div>
 <label class="prompt-text" for="quick-answer">{{.Prompt}}</label>
-<div class="typed"><input class="answer-input" id="quick-answer" name="answer" required placeholder="Your answer" spellcheck="false"></div>
-<div class="row"><button class="primary">Check</button><button name="action" value="reveal" formnovalidate class="secondary">Show me instead</button></div>
+<div class="launch" aria-hidden="true"></div>
+<div class="check"><input class="answer-input" id="quick-answer" name="answer" required placeholder="Your answer" spellcheck="false"><button class="primary">Check <span aria-hidden="true">→</span></button></div>
+<button class="reveal" name="action" value="reveal" formnovalidate>Show me instead</button>
 <p class="hint">{{.Reason}}</p></form></section>{{end}}
 {{end}}
 
-{{define "thread"}}<section class="panel">
+{{define "thread"}}<section class="panel story {{if .}}{{.State}}{{end}}">
 {{if not .}}<h1>This one has changed</h1><p>Nothing else was recorded. Return home for the latest question.</p>
 {{else}}
 {{if eq .State "reading"}}
-<h1>{{.Detour}}</h1><p>{{.Reading}}</p>
+<div class="eyebrow">The short read</div><h1>{{.Detour}}</h1><p>{{.Reading}}</p>
 <form method="post" action="/thread/{{.ID}}" class="row"><button class="primary" name="action" value="finish">Done reading</button><button class="secondary" name="action" value="save">Save for later</button></form>
 {{else if or (eq .State "finished") (eq .State "stopped")}}
-<h1>That’s a wrap</h1><p>{{.Prompt}} <strong>{{.Answer}}</strong></p>
+<div class="eyebrow">One question · complete</div><h1>That’s a wrap</h1><p>{{.Prompt}} <strong>{{.Answer}}</strong></p>
 <p>{{if not .Correct}}Answer revealed. No score.{{else if .Practice}}One practice question. No review added.{{else if .Right}}One question answered correctly.{{else}}One question answered. Not quite right this time.{{end}}{{if eq .State "finished"}} One short read finished.{{end}}</p>
 {{else}}
 <p class="hint">{{.Prompt}}</p>
 <h1>{{if not .Correct}}The answer is {{.Answer}}{{else if .Right}}Right! {{.Answer}}{{else}}Not quite. It’s {{.Answer}}{{end}}</h1>
 <p>{{.Explanation}}</p>
 {{if eq .State "saved"}}<p class="flash ok">Saved for later. You can find it in <a href="/saved">Saved</a>.</p>{{end}}
-<h2>{{.Detour}}</h2><p class="hint">A short read. No extra review.</p>
+<div class="detour ink"><h2>{{.Detour}}</h2><p class="hint">A short read. No extra review.</p>
 <form method="post" action="/thread/{{.ID}}" class="row">
 <button class="primary" name="action" value="read">Find out</button>
 {{if ne .State "saved"}}<button class="secondary" name="action" value="save">Save for later</button>{{end}}
-<button class="quiet" name="action" value="stop">{{if eq .State "saved"}}Remove from saved{{else}}Stop here{{end}}</button></form>
+<button class="quiet" name="action" value="stop">{{if eq .State "saved"}}Remove from saved{{else}}Stop here{{end}}</button></form></div>
 {{end}}{{end}}
 <div class="row"><a class="button secondary" href="/">Home</a><a class="button quiet" href="/play">Go to rounds</a></div></section>{{end}}

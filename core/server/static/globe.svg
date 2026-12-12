@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 320" fill="#122979">
+<defs><pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="3" cy="3" r="1.8"/></pattern><path id="star" d="M0 -19Q2 -2 15 0Q2 2 0 19Q-2 2 -15 0Q-2 -2 0 -19Z"/></defs>
+<defs><clipPath id="ball"><circle cx="172" cy="155" r="120"/></clipPath></defs>
+<g transform="rotate(19 172 155)" stroke="#fff0ce" fill="none">
+<circle cx="172" cy="155" r="120" stroke-width="7"/>
+<g clip-path="url(#ball)" stroke-width="2"><ellipse cx="172" cy="155" rx="72" ry="120"/><ellipse cx="172" cy="155" rx="31" ry="120"/>
+<path d="M51 155H296M37 85Q173 141 304 85M36 218Q173 177 310 218M79 60Q172 100 264 60M79 255Q172 210 264 255"/>
+<path fill="#fff0ce" d="M57 65L90 36L162 25L160 36L182 46L165 59L178 75L165 85L142 61L132 87L145 99L128 112L133 130L111 136L99 148L82 139L73 153L94 164L103 178L119 173L146 180L154 190L171 195L160 216L158 230L140 238L131 267L110 261L120 240L116 222L96 204L108 189L86 166L67 160L47 143Z M179 34L214 30L217 58L202 82L187 70Z M235 42L216 85L225 94L212 104L220 111L197 117L201 132L225 127L237 137L222 141L206 138L185 162L189 184L219 187L230 221L243 233L261 212L251 193L282 168L255 154L273 146L304 160L306 62Z"/>
+<path stroke="url(#dots)" stroke-width="43" d="M169 38A118 119 0 0 1 178 276"/></g>
+<path stroke-width="10" d="M172 7V32M172 274V307M178 17A138 138 0 0 1 178 293"/></g>
+<path fill="#fff0ce" d="M113 289L124 291L136 318H62L90 306Z"/>
+<g stroke="#fff0ce" stroke-linecap="round" stroke-width="6"><path d="M49 55L29 38M69 38L59 11M35 77L9 70M292 235L313 251M310 209L340 211"/></g>
+</svg>

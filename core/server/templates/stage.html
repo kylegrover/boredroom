@@ -3,7 +3,7 @@
 {{else if .Feedback}}{{template "feedback" .}}
 {{else if .Card}}{{template "card" .}}
 {{else if .SessionID}}<button class="primary" hx-post="/s/{{.SessionID}}/next" hx-target="#stage" hx-swap="outerHTML">Continue</button>
-{{else}}<form method="post" action="/session"><button class="primary">Start a round</button></form>
+{{else}}<form class="panel mix ink" method="post" action="/session"><div class="eyebrow">Mixed round</div><h1 class="hub-title">A round of everything</h1><div class="row"><button class="primary">Start a round <span aria-hidden="true">↗</span></button></div></form>
 {{end}}
 </div>{{end}}
 

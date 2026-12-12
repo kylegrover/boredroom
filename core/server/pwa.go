@@ -21,8 +21,8 @@ func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
 		"start_url":        "/",
 		"scope":            "/",
 		"display":          "standalone",
-		"background_color": "#14171d",
-		"theme_color":      "#1d2330",
+		"background_color": "#fff2d8",
+		"theme_color":      "#fff2d8",
 		"description":      "A few minutes of learning instead of scrolling.",
 		"icons": []map[string]string{
 			{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},

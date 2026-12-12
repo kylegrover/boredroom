@@ -1,6 +1,7 @@
 {{define "home"}}
 {{if .Notice}}<p class="flash ok">{{.Notice}}</p>{{end}}
 <div class="hub">{{range .Panels}}{{.}}{{end}}</div>
+<div class="view-switch"><a href="/?view={{if .Compact}}poster{{else}}list{{end}}">{{if .Compact}}Illustrated view{{else}}List view{{end}}</a></div>
 {{end}}
 
 {{define "topic-button"}}<form method="post" action="/session" class="inline"><input type="hidden" name="topic" value="{{.ID}}"><button class="chip">{{.Title}}{{if .Due}} <span class="count">{{.Due}}</span>{{end}}</button></form>{{end}}
@@ -14,25 +15,27 @@
 {{end}}
 
 {{define "panel-start"}}
-<section class="panel hub-panel">
-<p class="hub-title">A round of everything</p>
-<p class="hint">{{if .DueNow}}{{.DueNow}} due for review{{else}}Nothing due{{end}}{{if .AllowedNew}}, {{.AllowedNew}} new left today{{end}}.</p>
-<div class="row">
-<form method="post" action="/session" class="inline"><button class="primary">Start a round</button></form>
-<form method="post" action="/session" class="inline"><input type="hidden" name="extra" value="1"><button class="secondary">Extra practice</button></form>
-</div>
+<section class="panel hub-panel mix ink">
+<div class="eyebrow">Mixed round</div>
+<h2 class="hub-title">A round of everything</h2>
+<div class="row"><form method="post" action="/session" class="inline"><button class="primary">Start a round <span aria-hidden="true">↗</span></button></form>
+<form method="post" action="/session" class="inline"><input type="hidden" name="extra" value="1"><button class="secondary">Extra practice</button></form></div>
+{{if .DueNow}}<p class="hint">{{.DueNow}} due for review</p>{{end}}
 </section>
 {{end}}
 
 {{define "panel-topics"}}
-<section class="panel hub-panel">
-<p class="hub-title">Just one topic</p>
-<div class="chips">{{range .}}{{template "topic-button" .}}{{end}}</div>
+<section class="covers" aria-label="Just one topic">
+{{range .Covers}}
+<form method="post" action="/session"><input type="hidden" name="topic" value="{{.ID}}">
+<button class="cover ink" data-topic="{{.ID}}" title="Start a round: {{.Title}}"><span>{{.Title}}</span><span aria-hidden="true">↗</span><small>{{.Cards}} {{if eq .Cards 1}}card{{else}}cards{{end}}{{if .Due}} · {{.Due}} due{{end}}</small></button></form>
+{{end}}
 </section>
+{{if .More}}<section class="more-topics"><strong>More topics</strong>{{range .More}}{{template "topic-button" .}}{{end}}</section>{{end}}
 {{end}}
 
 {{define "panel-today"}}
-<section class="panel hub-panel">
+<section class="panel hub-panel today">
 <p class="hub-title">Today</p>
 <div class="stat-row">
   <div class="stat"><b>{{.AnsweredDay}}</b><span>answered</span></div>
@@ -44,17 +47,17 @@
 {{end}}
 
 {{define "panel-fact"}}
-<section class="panel hub-panel fact">
-<p class="hub-title">Something to remember</p>
+<section class="panel hub-panel fact ink">
+<p class="hub-title">Tiny fact</p>
 <p class="fact-text">{{.Text}}</p>
 {{if .Source}}<p class="hint">{{linkify .Source}}</p>{{end}}
 </section>
 {{end}}
 
 {{define "panel-browse"}}
-<section class="panel hub-panel">
+<section class="panel hub-panel directory">
 <p class="hub-title">Look around</p>
-<ul class="link-list">{{range .}}<li><a href="/browse/{{.ID}}">{{.Title}}</a> <span class="hint">{{.Cards}} cards</span></li>{{end}}</ul>
+<ul class="link-list">{{range .}}<li><a href="/browse/{{.ID}}">{{.Title}}</a> <span class="hint">{{.Cards}} {{if eq .Cards 1}}card{{else}}cards{{end}}</span></li>{{end}}</ul>
 </section>
 {{end}}
 

@@ -15,6 +15,7 @@ import (
 
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/exercise"
+	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/core/server"
 	"github.com/kylegrover/boredroom/core/session"
 )
@@ -110,7 +111,7 @@ func TestPackImagesSurviveReimport(t *testing.T) {
 
 func TestPages(t *testing.T) {
 	_, ts := setup(t)
-	for _, p := range []string{"/", "/play", "/browse", "/browse/demo", "/browse/demo.planets", "/me", "/saved", "/settings", "/healthz", "/manifest.webmanifest", "/sw.js", "/static/app.css", "/static/app.js", "/icon-192.png"} {
+	for _, p := range []string{"/", "/play", "/browse", "/browse/demo", "/browse/demo.planets", "/me", "/saved", "/settings", "/healthz", "/manifest.webmanifest", "/sw.js", "/static/app.css", "/static/print.css", "/static/app.js", "/static/outfit.ttf", "/static/grain.png", "/static/rocket.svg", "/static/orbit.svg", "/static/globe.svg", "/static/burst.svg", "/static/island.svg", "/static/shapes.svg", "/icon-192.png"} {
 		code, body, h := get(t, ts, p)
 		if code != 200 {
 			t.Errorf("GET %s = %d: %.200s", p, code, body)
@@ -503,6 +504,42 @@ func TestTopicRound(t *testing.T) {
 	}
 	if latest, err := e.OpenSession(); err != nil || latest == nil || latest.AttemptID != shown.Session.AttemptID {
 		t.Fatal("invalid topic closed the active attempt")
+	}
+}
+
+func TestCoverLayout(t *testing.T) {
+	e, ts := setup(t)
+	s, err := e.StartSessionWith("me", engine.StartOptions{Topic: "demo.shapes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.Advance("me", s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := ledger.LastID(e.DB)
+	for _, path := range []string{"/", "/?view=list", "/play"} {
+		code, body, _ := get(t, ts, path)
+		if code != 200 || !strings.Contains(body, "/static/print.css") {
+			t.Fatalf("missing design on %s", path)
+		}
+		if path == "/play" {
+			if !strings.Contains(body, c.Session.AttemptID) {
+				t.Fatal("lost attempt")
+			}
+			continue
+		}
+		for _, value := range []string{"demo.shapes", "demo.planets", "demo.map", "/play", "/thread", "/session", "view="} {
+			if !strings.Contains(body, value) {
+				t.Fatalf("%s missing %s", path, value)
+			}
+		}
+		if strings.Contains(body, "data-view=\"list\"") != (path != "/") {
+			t.Fatal("layout switch ignored")
+		}
+	}
+	if after, _ := ledger.LastID(e.DB); after != before {
+		t.Fatal("changing layout wrote to history")
 	}
 }
 

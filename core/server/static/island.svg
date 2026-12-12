@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 232" fill="#122979">
+<defs><pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="3" cy="3" r="1.8"/></pattern><path id="star" d="M0 -19Q2 -2 15 0Q2 2 0 19Q-2 2 -15 0Q-2 -2 0 -19Z"/></defs>
+<g fill="#122979"><path d="M15 194Q208 169 331 191Q233 215 15 194M35 210H192L103 216Z M210 211L302 206L244 216Z"/><path d="M82 191 Q146 109 275 191Z"/></g>
+<path fill="#fff0ce" d="M69 189Q155 122 270 189Z"/><path fill="url(#dots)" d="M119 190Q162 139 270 189Z"/>
+<path d="M147 178Q153 102 100 55Q139 105 126 175Z"/>
+<path d="M106 61Q18 52 32 121Q37 101 50 94L51 81L55 90L106 61M105 64Q38 15 3 75Q27 58 59 65L70 59L68 67ZM102 62Q73 -10 19 19L63 37L67 32L68 42Z"/>
+<path fill="#fff0ce" d="M100 61Q125 -2 186 35L142 42L137 38L135 46ZM103 61Q170 29 184 102L156 81L153 73L150 80ZM100 61Q36 83 93 143L86 118L91 111L85 108Z"/>
+<circle cx="104" cy="66" r="9"/><circle cx="116" cy="59" r="7"/>
+<circle fill="#ffcf19" cx="252" cy="93" r="43"/><path d="M184 111q21 -12 38 4q17 -20 45 -13q-24 -1 -42 28q-16 -20 -41 -19M256 52q20 -9 31 1q14 -16 33 -13q-20 2 -31 24Z"/>
+</svg>

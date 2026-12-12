@@ -177,6 +177,7 @@ func sameOrigin(r *http.Request) bool {
 // ---- rendering ----
 
 type pageData struct {
+	Compact                bool
 	Thread                 *engine.Thread
 	Pending                []engine.Thread
 	AppName, Version, Page string

@@ -55,6 +55,10 @@ from the repository root. Open the local URL it prints. Try one question,
 save the short read, return to it from Saved, or start a mixed round. The
 example pack runs in memory with no AI judge. Ctrl+C discards the visit.
 
+The illustrated home has a **List view** switch below the directory. Both
+layouts use the same offers, saved readings and rounds. Switching views
+does not start a round or record an attempt.
+
 For a persistent instance:
 
 ```sh
@@ -404,4 +408,4 @@ environment variables all follow it.
 ## License
 
 No license has been chosen yet. Third-party material keeps its own license:
-[htmx](https://htmx.org) in `core/server/static`, under the 0BSD license.
+[htmx](https://htmx.org) under 0BSD and [Outfit](https://github.com/Outfitio/Outfit-Fonts) under the SIL Open Font License 1.1. Both are served locally with licenses in `core/server/static`.

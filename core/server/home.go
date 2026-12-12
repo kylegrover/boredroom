@@ -75,6 +75,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) error {
 		return s.render(w, "layout", s.base("empty"))
 	}
 	d := s.base("home")
+	d.Compact = r.URL.Query().Get("view") == "list"
 	h := &HomeCtx{E: s.E}
 	names := config.Strings(s.E.DB, "home.panels")
 	panelsMu.RLock()
@@ -158,7 +159,10 @@ func panelTopics(s *Server, h *HomeCtx) (any, error) {
 	if len(out) == 0 {
 		return nil, nil
 	}
-	return out, nil
+	// Give the three largest topics a cover; all others stay available below.
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Cards > out[j].Cards })
+	n := min(len(out), 3)
+	return struct{ Covers, More []engine.Subject }{out[:n], out[n:]}, nil
 }
 
 // today: the day's numbers.
