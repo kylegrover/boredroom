@@ -228,7 +228,7 @@ func TestInspection(t *testing.T) {
 						if state != "exhausted" {
 							break
 						}
-						if _, err := e.Respond("me", st.ID, c.View.CardID, engine.Action{Kind: "skip"}); err != nil {
+						if _, err := e.Respond("me", st.ID, c.View.CardID, c.Session.AttemptID, engine.Action{Kind: "skip"}); err != nil {
 							t.Fatal(err)
 						}
 					}
@@ -308,11 +308,17 @@ func TestAPIAuth(t *testing.T) {
 		t.Fatalf("current: %d %v", code, cur)
 	}
 	card := cur["card"].(map[string]any)["card_id"].(string)
-	if code, out := api(t, ts, "POST", "/api/v1/sessions/"+sid+"/respond", learnTok, `{"card":"`+card+`","action":"skip"}`); code != 200 {
-		t.Errorf("respond: %d %v", code, out)
-	}
-	if code, _ := api(t, ts, "POST", "/api/v1/sessions/"+sid+"/respond", learnTok, `{"card":"`+card+`","action":"skip"}`); code != 409 {
-		t.Errorf("stale card: %d, want 409", code)
+	attempt := cur["attempt_id"].(string)
+	path := "/api/v1/sessions/" + sid + "/respond"
+	for i, id := range []string{"", "other", attempt, attempt} {
+		code, out := api(t, ts, "POST", path, learnTok, `{"card":"`+card+`","action":"skip","attempt_id":"`+id+`"}`)
+		want := 409
+		if i == 2 {
+			want = 200
+		}
+		if code != want {
+			t.Fatalf("respond: %d %v want %d", code, out, want)
+		}
 	}
 
 	if err := e.RevokeToken(tok.ID); err != nil {

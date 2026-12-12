@@ -39,6 +39,7 @@
 {{with .Flash}}<p class="flash {{if .OK}}ok{{else}}info{{end}}" role="status">{{.Text}}</p>{{end}}
 {{$v := .Card}}
 <form class="card ex-{{$v.Exercise}}" hx-post="/s/{{.SessionID}}/answer" hx-target="#stage" hx-swap="outerHTML" autocomplete="off">
+<input type="hidden" name="attempt_id" value="{{.AttemptID}}">
 <input type="hidden" name="card" value="{{$v.CardID}}">
 <input type="hidden" name="action" value="answer">
 {{if $v.Title}}<h1 class="title">{{$v.Title}}</h1>{{end}}

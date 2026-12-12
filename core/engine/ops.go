@@ -272,17 +272,6 @@ func (e *Engine) QuickAdd(actor, kind string, fields map[string]any) (string, er
 
 // ---- saved ----
 
-// Save bookmarks the current card for later.
-func (e *Engine) Save(actor, sessionID, cardID string) error {
-	return e.Runner.Write(func(tx *model.Tx) error {
-		c, err := e.Cat.Card(tx, cardID)
-		if err != nil {
-			return err
-		}
-		return tx.Emit(&ledger.Event{Actor: actor, Verb: ledger.Saved, CardID: cardID, NoteID: c.NoteID, SessionID: sessionID})
-	})
-}
-
 // SavedItem is a bookmarked card.
 type SavedItem struct {
 	CardID string    `json:"card_id"`

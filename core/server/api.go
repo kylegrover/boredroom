@@ -146,12 +146,13 @@ func (s *Server) apiRoutes() {
 		if shown == nil {
 			return map[string]any{"done": done}, nil
 		}
-		return map[string]any{"done": false, "position": shown.Position, "pool": shown.Pool, "card": shown.View}, nil
+		return map[string]any{"done": false, "attempt_id": shown.Session.AttemptID, "position": shown.Position, "pool": shown.Pool, "card": shown.View}, nil
 	}
 	m.HandleFunc("GET /api/v1/sessions/{sid}/current", s.api("learn", current))
 	m.HandleFunc("POST /api/v1/sessions/{sid}/advance", s.api("learn", current))
 	m.HandleFunc("POST /api/v1/sessions/{sid}/respond", s.api("learn", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
+			AttemptID string   `json:"attempt_id"`
 			Card      string   `json:"card"`
 			Action    string   `json:"action"`
 			Value     string   `json:"value"`
@@ -166,7 +167,7 @@ func (s *Server) apiRoutes() {
 		if in.Action == "" {
 			in.Action = "answer"
 		}
-		out, err := s.E.Respond(tokenFrom(r).Actor, r.PathValue("sid"), in.Card, engine.Action{
+		out, err := s.E.Respond(tokenFrom(r).Actor, r.PathValue("sid"), in.Card, in.AttemptID, engine.Action{
 			Kind: in.Action, Rating: in.Rating, Direction: in.Direction,
 			Response: exercise.Response{Value: in.Value, Values: in.Values, Self: in.Self},
 		})

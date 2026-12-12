@@ -62,6 +62,7 @@
         var form = a.closest("form");
         var body = new URLSearchParams();
         body.set("card", form.querySelector('[name="card"]').value);
+        body.set("attempt_id", form.querySelector('[name="attempt_id"]').value);
         body.set("action", "open");
         fetch(form.getAttribute("hx-post"), {
           method: "POST", body: body,

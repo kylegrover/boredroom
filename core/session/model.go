@@ -13,7 +13,7 @@ import (
 type Model struct{}
 
 func (Model) ID() string   { return "session" }
-func (Model) Version() int { return 2 }
+func (Model) Version() int { return 3 }
 
 func (Model) Reset(tx *sql.Tx) error {
 	_, err := tx.Exec(`DROP TABLE IF EXISTS d_session;
@@ -23,7 +23,7 @@ func (Model) Reset(tx *sql.Tx) error {
 		size INTEGER NOT NULL, extra INTEGER NOT NULL DEFAULT 0,
 		shown INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0,
 		correct INTEGER NOT NULL DEFAULT 0, skipped INTEGER NOT NULL DEFAULT 0,
-		last_at INTEGER NOT NULL, current_card TEXT, reason TEXT,
+		last_at INTEGER NOT NULL, current_card TEXT, current_attempt TEXT, reason TEXT,
 		topic TEXT
 	);
 	CREATE INDEX d_session_started ON d_session(started);`)
@@ -59,27 +59,25 @@ func (Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 		_, err = tx.Exec(`INSERT INTO d_session(session_id, started, size, extra, last_at, topic) VALUES (?,?,?,?,?,?)
 			ON CONFLICT(session_id) DO NOTHING`, ev.SessionID, ev.TS, d.Size, extra, ev.TS, nullIfEmpty(d.Topic))
 	case ledger.Presented:
-		_, err = tx.Exec(`UPDATE d_session SET shown=shown+1, current_card=?, last_at=? WHERE session_id=?`, ev.CardID, ev.TS, ev.SessionID)
-	case ledger.Invalidated:
-		_, err = tx.Exec(`UPDATE d_session SET current_card=NULL, last_at=? WHERE session_id=? AND current_card=?`,
-			ev.TS, ev.SessionID, ev.CardID)
-	case ledger.Answered, ledger.Finished:
-		hit := 0
-		if ev.Correct != nil && *ev.Correct {
-			hit = 1
+		_, err = tx.Exec(`UPDATE d_session SET shown=shown+1, current_card=?, current_attempt=?, last_at=? WHERE session_id=?`, ev.CardID, ev.ID, ev.TS, ev.SessionID)
+	case ledger.Invalidated, ledger.Asserted, ledger.Answered, ledger.Finished, ledger.Revealed, ledger.Skipped:
+		answered, hit, skipped := 0, 0, 0
+		switch ev.Verb {
+		case ledger.Answered, ledger.Finished, ledger.Revealed:
+			answered = 1
+			if ev.Correct != nil && *ev.Correct {
+				hit = 1
+			}
+		case ledger.Skipped:
+			skipped = 1
 		}
-		_, err = tx.Exec(`UPDATE d_session SET answered=answered+1, correct=correct+?, last_at=?,
-			current_card=CASE WHEN current_card=? THEN NULL ELSE current_card END WHERE session_id=?`, hit, ev.TS, ev.CardID, ev.SessionID)
-	case ledger.Revealed:
-		_, err = tx.Exec(`UPDATE d_session SET answered=answered+1, last_at=?,
-			current_card=CASE WHEN current_card=? THEN NULL ELSE current_card END WHERE session_id=?`, ev.TS, ev.CardID, ev.SessionID)
-	case ledger.Skipped:
-		_, err = tx.Exec(`UPDATE d_session SET skipped=skipped+1, last_at=?,
-			current_card=CASE WHEN current_card=? THEN NULL ELSE current_card END WHERE session_id=?`, ev.TS, ev.CardID, ev.SessionID)
+		_, err = tx.Exec(`UPDATE d_session SET answered=answered+?, correct=correct+?, skipped=skipped+?,
+    current_card=NULL,current_attempt=NULL,last_at=? WHERE session_id=? AND ended IS NULL AND current_attempt=?`,
+			answered, hit, skipped, ev.TS, ev.SessionID, ev.RefID)
 	case ledger.SessionEnd:
 		var d EndData
 		ev.DataInto(&d)
-		_, err = tx.Exec(`UPDATE d_session SET ended=?, reason=?, current_card=NULL, last_at=? WHERE session_id=?`, ev.TS, d.Reason, ev.TS, ev.SessionID)
+		_, err = tx.Exec(`UPDATE d_session SET ended=?, reason=?, current_card=NULL,current_attempt=NULL, last_at=? WHERE session_id=?`, ev.TS, d.Reason, ev.TS, ev.SessionID)
 	default:
 		_, err = tx.Exec(`UPDATE d_session SET last_at=? WHERE session_id=? AND ended IS NULL`, ev.TS, ev.SessionID)
 	}
@@ -99,6 +97,7 @@ type State struct {
 	Skipped     int    `json:"skipped"`
 	LastAt      int64  `json:"last_at"`
 	CurrentCard string `json:"current_card"`
+	AttemptID   string `json:"attempt_id,omitempty"`
 	Reason      string `json:"reason"`
 	Topic       string `json:"topic,omitempty"`
 }
@@ -111,7 +110,7 @@ func nullIfEmpty(s string) any {
 }
 
 const stateCols = `session_id, started, coalesce(ended,0), size, extra, shown, answered, correct, skipped,
-		last_at, coalesce(current_card,''), coalesce(reason,''), coalesce(topic,'')`
+		last_at, coalesce(current_card,''), coalesce(current_attempt,''), coalesce(reason,''), coalesce(topic,'')`
 
 // Get loads a session.
 func Get(x ledger.Execer, id string) (*State, error) {
@@ -120,7 +119,7 @@ func Get(x ledger.Execer, id string) (*State, error) {
 
 // Latest returns the most recent session, or nil.
 func Latest(x ledger.Execer) (*State, error) {
-	s, err := scan(x.QueryRow(`SELECT ` + stateCols + ` FROM d_session ORDER BY started DESC LIMIT 1`))
+	s, err := scan(x.QueryRow(`SELECT ` + stateCols + ` FROM d_session ORDER BY started DESC, rowid DESC LIMIT 1`))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -149,7 +148,7 @@ func scan(r interface{ Scan(...any) error }) (*State, error) {
 	var s State
 	var extra int
 	if err := r.Scan(&s.ID, &s.Started, &s.Ended, &s.Size, &extra, &s.Shown, &s.Answered, &s.Correct, &s.Skipped,
-		&s.LastAt, &s.CurrentCard, &s.Reason, &s.Topic); err != nil {
+		&s.LastAt, &s.CurrentCard, &s.AttemptID, &s.Reason, &s.Topic); err != nil {
 		return nil, err
 	}
 	s.Extra = extra == 1

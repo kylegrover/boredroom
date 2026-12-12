@@ -187,6 +187,7 @@ type pageData struct {
 type defaultRow struct{ Key, Value, Help string }
 
 type stageData struct {
+	AttemptID string
 	SessionID string
 	Topic     string // concept id of a topic session
 	Position  int
@@ -273,7 +274,7 @@ func (s *Server) advanceStage(sid string, fl *flash) (*stageData, error) {
 }
 
 func (s *Server) cardStage(sid string, shown *engine.Shown, fl *flash) *stageData {
-	st := &stageData{SessionID: sid, Topic: shown.Session.Topic, Position: shown.Position, Size: shown.Session.Size,
+	st := &stageData{SessionID: sid, AttemptID: shown.Session.AttemptID, Topic: shown.Session.Topic, Position: shown.Position, Size: shown.Session.Size,
 		Dots: dots(shown.Session, shown.Position), Card: shown.View, Flash: fl}
 	if c, err := s.E.Cat.Card(s.E.DB, shown.View.CardID); err == nil && len(c.Concepts) > 0 {
 		sub := catalog.Subject(c.Concepts[0].ID)
@@ -399,24 +400,6 @@ func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	switch act.Kind {
-	case "end":
-		if err := s.E.EndSession("me", sid, "ended"); err != nil {
-			return err
-		}
-		stage, err := s.closingFor(sid)
-		if err != nil {
-			return err
-		}
-		return s.render(w, "stage", stage)
-	case "save":
-		if err := s.E.Save("me", sid, cardID); err != nil {
-			return err
-		}
-		stage, err := s.stageFor(sid, &flash{OK: true, Text: "Saved. It's on the Saved page."})
-		if err != nil {
-			return err
-		}
-		return s.render(w, "stage", stage)
 	case "answer", "reveal":
 		if act.Kind == "answer" && act.Response.Value == "" && len(act.Response.Values) == 0 && act.Response.Self == 0 {
 			if v, err := s.currentView(sid); err == nil && v != nil && (v.Exercise == "choice" || v.Exercise == "map" || v.Exercise == "order") {
@@ -430,7 +413,7 @@ func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	view, _ := s.currentView(sid)
-	out, err := s.E.Respond("me", sid, cardID, act)
+	out, err := s.E.Respond("me", sid, cardID, r.FormValue("attempt_id"), act)
 	if errors.Is(err, engine.ErrStaleCard) || errors.Is(err, engine.ErrSessionEnded) {
 		stage, err := s.stageFor(sid, nil)
 		if err != nil {

@@ -28,7 +28,7 @@ var ErrStaleCard = errors.New("that card is no longer current")
 type Shown struct {
 	Session   *session.State      `json:"session,omitempty"`
 	View      *exercise.View      `json:"view,omitempty"`
-	Presented *exercise.Presented `json:"presented,omitempty"`
+	Presented *exercise.Presented `json:"-"`
 	Position  int                 `json:"position"` // 1-based
 	Pool      string              `json:"pool"`
 }
@@ -111,7 +111,7 @@ func (e *Engine) Peek(id string) (card *Shown, done bool, err error) {
 	if s.Ended != 0 || s.CurrentCard == "" {
 		return nil, s.Ended != 0, nil
 	}
-	p, err := e.loadPresentation(tx, id, s.CurrentCard)
+	p, err := e.loadPresentation(tx, s)
 	if errors.Is(err, ErrStaleCard) {
 		return nil, false, nil
 	}
@@ -135,7 +135,7 @@ func (e *Engine) Advance(actor, sessionID string) (*Shown, error) {
 			return err
 		}
 		if s.CurrentCard != "" {
-			p, err := e.loadPresentation(tx, s.ID, s.CurrentCard)
+			p, err := e.loadPresentation(tx, s)
 			if err == nil {
 				shownCard = p.shown(s)
 				return nil
@@ -225,11 +225,11 @@ type Outcome struct {
 }
 
 // Respond records an action on the session's current card.
-func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, error) {
+func (e *Engine) Respond(actor, sessionID, cardID, attemptID string, a Action) (*Outcome, error) {
 	out := &Outcome{}
 	a.Response.Judged = false // only the engine sets it
 	if a.Kind == "answer" {
-		a.Response.Judged = e.askJudge(sessionID, cardID, a.Response.Value)
+		a.Response.Judged = e.askJudge(sessionID, cardID, attemptID, a.Response.Value)
 	}
 	var invalidated bool
 	err := e.Runner.Write(func(tx *model.Tx) error {
@@ -240,15 +240,18 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 		if s.Ended != 0 {
 			return ErrSessionEnded
 		}
-		if s.CurrentCard == "" || s.CurrentCard != cardID {
+		if attemptID == "" || s.AttemptID != attemptID || s.CurrentCard == "" || s.CurrentCard != cardID {
 			return ErrStaleCard
 		}
-		p, err := e.loadPresentation(tx, sessionID, cardID)
+		p, err := e.loadPresentation(tx, s)
 		if errors.Is(err, ErrStaleCard) {
 			invalidated = true
 			return e.invalidate(tx, p)
 		}
 		if err != nil {
+			return err
+		}
+		if err := p.validate(a); err != nil {
 			return err
 		}
 		l, pd := p.loaded, &p.data
@@ -292,6 +295,14 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 			out.Result, out.Resolved = &res, true
 		case "reveal":
 			return e.reveal(tx, base(ledger.Revealed), l, pd, out)
+		case "save":
+			out.Message = "Saved. It's on the Saved page."
+			return tx.Emit(base(ledger.Saved))
+		case "end":
+			ev := base(ledger.SessionEnd)
+			ev.SetData(session.EndData{Reason: "ended"})
+			out.Resolved = true
+			return tx.Emit(ev)
 		case "ack":
 			if err := outcome(base(ledger.Answered)); err != nil {
 				return err
@@ -316,9 +327,6 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 			ev := base(ledger.Asserted)
 			ev.SetData(map[string]any{"level": "know"})
 			if err := outcome(ev); err != nil {
-				return err
-			}
-			if err := tx.Emit(base(ledger.Skipped)); err != nil {
 				return err
 			}
 			out.Resolved = true
@@ -348,7 +356,8 @@ func (e *Engine) Respond(actor, sessionID, cardID string, a Action) (*Outcome, e
 			if a.Direction != "more" && a.Direction != "less" && a.Direction != "off" {
 				return fmt.Errorf("unknown direction %q", a.Direction)
 			}
-			ev := &ledger.Event{Actor: actor, Verb: ledger.Steered, ConceptID: subject, CardID: cardID, SessionID: sessionID, TS: now.UnixMilli()}
+			ev := base(ledger.Steered)
+			ev.ConceptID = subject
 			ev.SetData(interest.Steer{Direction: a.Direction})
 			if err := tx.Emit(ev); err != nil {
 				return err
@@ -436,26 +445,43 @@ func (e *Engine) Void(actor, eventID, reason string) error {
 		if actor != "me" && ev.Actor != actor {
 			return errors.New("you may only void your own events")
 		}
-		if ev.Verb == ledger.Voided {
-			return errors.New("cannot void a void")
+		switch ev.Verb {
+		case ledger.Voided, ledger.Presented, ledger.Invalidated, ledger.SessionStart, ledger.SessionEnd:
+			return errors.New("cannot void a structural event")
 		}
 		if done, _ := ledger.IsVoided(tx, eventID); done {
 			return errors.New("already voided")
 		}
 		v := &ledger.Event{Actor: actor, Verb: ledger.Voided, RefID: eventID}
 		v.SetData(map[string]string{"reason": reason})
-		return tx.Emit(v)
+		if err := tx.Emit(v); err != nil {
+			return err
+		}
+		// Removing evidence must not resurrect the old presentation on replay.
+		if ev.SessionID != "" && ev.RefID != "" {
+			switch ev.Verb {
+			case ledger.Answered, ledger.Finished, ledger.Revealed, ledger.Skipped, ledger.Asserted:
+				close := &ledger.Event{Actor: "system", Verb: ledger.Invalidated, SessionID: ev.SessionID, CardID: ev.CardID, NoteID: ev.NoteID, RefID: ev.RefID, TS: e.Now().UnixMilli()}
+				close.SetData(map[string]string{"reason": "outcome_voided"})
+				return tx.Emit(close)
+			}
+		}
+		return nil
 	})
 }
 
 // askJudge asks the AI judge about a typed answer, outside any transaction,
 // when the card allows it and fuzzy matching would reject the answer.
-func (e *Engine) askJudge(sessionID, cardID, given string) bool {
+func (e *Engine) askJudge(sessionID, cardID, attemptID, given string) bool {
 	given = strings.TrimSpace(given)
 	if e.Judge == nil || given == "" || len([]rune(given)) > judge.MaxGiven || !config.Bool(e.DB, "judge.enabled") {
 		return false
 	}
-	p, err := e.loadPresentation(e.DB, sessionID, cardID)
+	s, err := session.Get(e.DB, sessionID)
+	if err != nil || s.Ended != 0 || s.CurrentCard != cardID || attemptID == "" || s.AttemptID != attemptID {
+		return false
+	}
+	p, err := e.loadPresentation(e.DB, s)
 	if err != nil || !p.loaded.T.Judge {
 		return false
 	}

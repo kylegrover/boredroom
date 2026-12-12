@@ -11,6 +11,7 @@ import (
 	"github.com/kylegrover/boredroom/core/exercise"
 	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/core/model"
+	"github.com/kylegrover/boredroom/core/session"
 )
 
 type presentedData struct {
@@ -43,15 +44,16 @@ type presentation struct {
 
 // loadPresentation checks the same revision on resume, before asking a
 // judge, and again inside the write that commits the learner's response.
-func (e *Engine) loadPresentation(x ledger.Execer, sessionID, cardID string) (*presentation, error) {
-	evs, err := ledger.List(x, ledger.Filter{SessionID: sessionID, CardID: cardID, Verb: ledger.Presented, Desc: true, Limit: 1})
+func (e *Engine) loadPresentation(x ledger.Execer, s *session.State) (*presentation, error) {
+	ev, err := ledger.Get(x, s.AttemptID)
 	if err != nil {
 		return nil, err
 	}
-	if len(evs) == 0 {
-		return nil, sql.ErrNoRows
+	if ev.Verb != ledger.Presented || ev.SessionID != s.ID || ev.CardID != s.CurrentCard {
+		return nil, errors.New("inconsistent presentation")
 	}
-	p := &presentation{event: evs[0]}
+	cardID := s.CurrentCard
+	p := &presentation{event: ev}
 	if p.event.V != 2 {
 		return nil, fmt.Errorf("unsupported presentation version %d", p.event.V)
 	}
@@ -87,6 +89,66 @@ func (e *Engine) loadPresentation(x ledger.Execer, sessionID, cardID string) (*p
 		return p, ErrStaleCard
 	}
 	return p, nil
+}
+
+// Validate against what was actually rendered, not the template default.
+func (p *presentation) validate(a Action) error {
+	ex := p.view.Exercise
+	switch a.Kind {
+	case "answer":
+		r := a.Response
+		if ex != "order" && len(r.Values) > 0 || ex != "reveal" && r.Self != 0 || (ex == "order" || ex == "reveal") && r.Value != "" {
+			break
+		}
+		switch ex {
+		case "order":
+			if len(r.Values) != len(p.view.Items) {
+				break
+			}
+			counts := map[string]int{}
+			for _, o := range p.view.Items {
+				counts[o.Value]++
+			}
+			for _, v := range r.Values {
+				counts[v]--
+				if counts[v] < 0 {
+					return errors.New("invalid order item")
+				}
+			}
+			return nil
+		case "map":
+			if p.view.Map != nil && p.view.Map.Clickable {
+				for _, shape := range p.view.Map.Shapes {
+					if shape.Value != "" && shape.Value == r.Value {
+						return nil
+					}
+				}
+				break
+			}
+			return nil // Grade checks the offered options.
+		case "choice", "reveal", "typed", "cloze":
+			return nil
+		}
+	case "reveal":
+		if ex == "typed" || ex == "cloze" {
+			return nil
+		}
+	case "ack":
+		if ex == "fact" {
+			return nil
+		}
+	case "open", "finish":
+		if ex == "read" {
+			return nil
+		}
+	case "know":
+		if p.data.Pool == "new" && ex != "fact" && ex != "read" {
+			return nil
+		}
+	case "skip", "save", "end", "rate", "steer":
+		return nil
+	}
+	return fmt.Errorf("invalid %q action for %s", a.Kind, ex)
 }
 
 // An invalidation is neither an answer nor a learner's decision to skip.

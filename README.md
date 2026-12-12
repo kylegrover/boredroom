@@ -213,6 +213,12 @@ only inspects: `done: false` without a card means advance is needed (including
 a changed revision); `done: true` means the session has ended. Opening or
 refreshing `/play` likewise never starts, advances or ends a round.
 
+Each card comes with an `attempt_id` (the presentation event ID). Send both
+`card` (the card ID) and `attempt_id` to `POST /api/v1/sessions/{sid}/respond`.
+Missing, stale or already resolved attempts conflict (409). Use `answer` for a
+graded exercise, `ack` for a fact, `finish` for a reading, or `skip` to move on.
+Voiding an outcome removes its credit without reopening the attempt.
+
 ### Card history
 
 Card outcomes (event `v: 2`) record the concept weights, difficulty prior

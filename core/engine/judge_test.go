@@ -41,7 +41,7 @@ func termRound(t *testing.T, e *engine.Engine) *engine.Shown {
 
 func answer(t *testing.T, e *engine.Engine, c *engine.Shown, given string) *exercise.Result {
 	t.Helper()
-	out, err := e.Respond("me", c.Session.ID, c.View.CardID, engine.Action{Kind: "answer", Response: exercise.Response{Value: given}})
+	out, err := e.Respond("me", c.Session.ID, c.View.CardID, c.Session.AttemptID, engine.Action{Kind: "answer", Response: exercise.Response{Value: given}})
 	if err != nil {
 		t.Fatal(err)
 	}

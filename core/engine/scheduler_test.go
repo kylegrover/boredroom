@@ -215,7 +215,7 @@ func TestSchedulerPolicies(t *testing.T) {
 			if err != nil || c == nil {
 				t.Fatalf("missing %s exercise: %v", tmpl.Exercise, err)
 			}
-			if _, err := e.Respond("me", c.Session.ID, c.View.CardID, engine.Action{Kind: tc.action}); err != nil {
+			if _, err := e.Respond("me", c.Session.ID, c.View.CardID, c.Session.AttemptID, engine.Action{Kind: tc.action}); err != nil {
 				t.Fatal(err)
 			}
 			d := decision(t, onlyEvent(t, e, tc.verb))
