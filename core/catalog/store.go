@@ -54,12 +54,13 @@ type NoteBatch struct {
 
 // Note is a stored note.
 type Note struct {
-	ID         string         `json:"id"`
-	KindID     string         `json:"kind"`
-	SourceID   string         `json:"source"`
-	Fields     map[string]any `json:"fields"`
-	Difficulty float64        `json:"difficulty"`
-	Status     string         `json:"status"`
+	ID           string         `json:"id"`
+	KindID       string         `json:"kind"`
+	SourceID     string         `json:"source"`
+	PackRevision string         `json:"pack_revision,omitempty"`
+	Fields       map[string]any `json:"fields"`
+	Difficulty   float64        `json:"difficulty"`
+	Status       string         `json:"status"`
 }
 
 // Card is a stored card with its concept links.
@@ -495,13 +496,13 @@ func (c *Catalog) Kind(x ledger.Execer, id string) (*KindSpec, error) {
 
 // Note loads one note.
 func (c *Catalog) Note(x ledger.Execer, id string) (*Note, error) {
-	return scanNote(x.QueryRow(`SELECT id, kind_id, source_id, fields, coalesce(difficulty,0), status FROM note WHERE id=?`, id))
+	return scanNote(x.QueryRow(`SELECT id, kind_id, source_id, fields, coalesce(difficulty,0), status, pack_revision FROM note WHERE id=?`, id))
 }
 
 func scanNote(r interface{ Scan(...any) error }) (*Note, error) {
 	var n Note
 	var fields string
-	if err := r.Scan(&n.ID, &n.KindID, &n.SourceID, &fields, &n.Difficulty, &n.Status); err != nil {
+	if err := r.Scan(&n.ID, &n.KindID, &n.SourceID, &fields, &n.Difficulty, &n.Status, &n.PackRevision); err != nil {
 		return nil, err
 	}
 	if err := json.Unmarshal([]byte(fields), &n.Fields); err != nil {
@@ -519,7 +520,7 @@ func (c *Catalog) NotesOfKind(x ledger.Execer, kindID string) ([]*Note, error) {
 	if ok {
 		return ns, nil
 	}
-	rows, err := x.Query(`SELECT id, kind_id, source_id, fields, coalesce(difficulty,0), status FROM note
+	rows, err := x.Query(`SELECT id, kind_id, source_id, fields, coalesce(difficulty,0), status, pack_revision FROM note
 		WHERE kind_id=? AND status='active' ORDER BY id`, kindID)
 	if err != nil {
 		return nil, err
@@ -642,7 +643,7 @@ func (c *Catalog) Sources(x ledger.Execer) ([]Source, error) {
 
 // Reset empties the catalog tables, for a rebuild from packs and events.
 func (c *Catalog) Reset(x ledger.Execer) error {
-	for _, t := range []string{"card_concept", "card", "note", "kind", "concept_edge", "concept", "source"} {
+	for _, t := range []string{"pack_asset", "card_concept", "card", "note", "kind", "concept_edge", "concept", "source"} {
 		if _, err := x.Exec(`DELETE FROM ` + t); err != nil {
 			return err
 		}

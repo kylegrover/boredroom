@@ -7,10 +7,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/kylegrover/boredroom/core/engine"
+	"github.com/kylegrover/boredroom/core/exercise"
 	"github.com/kylegrover/boredroom/core/server"
 )
 
@@ -42,6 +45,63 @@ func get(t *testing.T, ts *httptest.Server, path string) (int, string, http.Head
 	defer res.Body.Close()
 	b, _ := io.ReadAll(res.Body)
 	return res.StatusCode, string(b), res.Header
+}
+
+func TestPackImagesSurviveReimport(t *testing.T) {
+	e, ts := setup(t)
+	image := func() string {
+		t.Helper()
+		n, err := e.Cat.Note(e.DB, "demo:circle")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return exercise.AssetURL(n, n.Fields["picture"].(string))
+	}
+	first := image()
+	code, old, _ := get(t, ts, first)
+	if code != 200 || old == "" {
+		t.Fatalf("original image %s: %d", first, code)
+	}
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS("../../examples/packs/demo")); err != nil {
+		t.Fatal(err)
+	}
+	const changed = "<svg><!-- updated --></svg>"
+	if err := os.WriteFile(filepath.Join(dir, "assets", "circle.svg"), []byte(changed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Force a failure at ledger append, after the catalog write.
+	if _, _, err := e.InstallPack(dir, ""); err == nil {
+		t.Fatal("accepted missing actor")
+	}
+	if _, body, _ := get(t, ts, first); body != old {
+		t.Error("failed import changed the published image")
+	}
+	if _, _, err := e.InstallPack(dir, "me"); err != nil {
+		t.Fatal(err)
+	}
+	second := image()
+	if second == first {
+		t.Error("image-only edit reused the old URL")
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.RemovePack("demo", "me"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.RebuildCatalog(); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{first: old, second: changed, "/packs/demo/assets/circle.svg": changed} {
+		code, body, h := get(t, ts, path)
+		if code != 200 || body != want || !strings.Contains(h.Get("Content-Security-Policy"), "sandbox") {
+			t.Errorf("%s: got %d or incorrect image/headers", path, code)
+		}
+	}
+	if code, _, _ := get(t, ts, "/packs/demo/assets/circle.svg?rev=missing"); code != 404 {
+		t.Errorf("unknown revision got %d", code)
+	}
 }
 
 func TestPages(t *testing.T) {

@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"math/rand/v2"
 	"os"
@@ -111,18 +110,19 @@ func (e *Engine) HasContent() bool {
 
 // ProposedData is the payload of a proposed event.
 type ProposedData struct {
-	Kind    string             `json:"kind"` // pack | batch
-	Pack    string             `json:"pack,omitempty"`
-	Version string             `json:"version,omitempty"`
-	Origin  string             `json:"origin,omitempty"`
-	Hash    string             `json:"hash,omitempty"`
-	Source  string             `json:"source,omitempty"`
-	Batch   *catalog.NoteBatch `json:"batch,omitempty"`
-	Stats   *catalog.Stats     `json:"stats,omitempty"`
+	Kind     string             `json:"kind"` // pack | batch
+	Pack     string             `json:"pack,omitempty"`
+	Version  string             `json:"version,omitempty"`
+	Origin   string             `json:"origin,omitempty"`
+	Hash     string             `json:"hash,omitempty"`
+	Source   string             `json:"source,omitempty"`
+	Batch    *catalog.NoteBatch `json:"batch,omitempty"`
+	Stats    *catalog.Stats     `json:"stats,omitempty"`
+	Manifest *catalog.Manifest  `json:"manifest,omitempty"`
+	Assets   map[string]string  `json:"assets,omitempty"` // relative image path -> SHA-256
 }
 
-// packHash fingerprints a pack's data files, so a changed built-in pack is
-// re-synced even when its author forgot to bump the version.
+// packHash is the exact file checksum used by metadata-only v1 proposals.
 func packHash(f fs.FS) (string, error) {
 	h := sha256.New()
 	var names []string
@@ -159,7 +159,12 @@ func (e *Engine) InstallPack(ref, actor string) (*catalog.Pack, catalog.Stats, e
 	var f fs.FS
 	if info, err := os.Stat(ref); err == nil && info.IsDir() {
 		origin = "path"
-		f = os.DirFS(ref)
+		root, err := os.OpenRoot(ref)
+		if err != nil {
+			return nil, st, err
+		}
+		defer root.Close()
+		f = root.FS()
 	} else {
 		var err error
 		if f, err = e.Cat.Packs.FS(ref, "builtin"); err != nil {
@@ -170,17 +175,8 @@ func (e *Engine) InstallPack(ref, actor string) (*catalog.Pack, catalog.Stats, e
 	if err != nil {
 		return nil, st, err
 	}
-	if origin == "path" {
-		if e.DataDir == "" {
-			e.Cat.Packs.Register(p.Manifest.ID, f)
-		} else {
-			dst := filepath.Join(e.DataDir, "packs", p.Manifest.ID)
-			if err := copyDir(ref, dst); err != nil {
-				return nil, st, fmt.Errorf("copy pack into data folder: %w", err)
-			}
-		}
-	}
 	st, err = e.syncPack(p, origin, actor)
+	p.FS = nil // imports don't retain an open folder
 	return p, st, err
 }
 
@@ -193,68 +189,6 @@ func (e *Engine) applyPack(x ledger.Execer, p *catalog.Pack, origin, hash string
 		return catalog.Stats{}, err
 	}
 	return e.Cat.Apply(x, src, src, p.Batch, true)
-}
-
-func (e *Engine) syncPack(p *catalog.Pack, origin, actor string) (catalog.Stats, error) {
-	var st catalog.Stats
-	hash, err := packHash(p.FS)
-	if err != nil {
-		return st, err
-	}
-	err = e.Runner.Write(func(tx *model.Tx) error {
-		var err error
-		st, err = e.applyPack(tx, p, origin, hash)
-		if err != nil {
-			return err
-		}
-		ev := &ledger.Event{Actor: actor, Verb: ledger.Proposed}
-		ev.SetData(ProposedData{Kind: "pack", Pack: p.Manifest.ID, Version: p.Manifest.Version, Origin: origin, Hash: hash, Stats: &st})
-		return tx.Emit(ev)
-	})
-	e.Cat.Invalidate()
-	return st, err
-}
-
-// UpgradePacks re-syncs every installed pack whose files changed (for
-// example after installing a new binary with newer built-in packs).
-func (e *Engine) UpgradePacks() ([]string, error) {
-	rows, err := e.DB.Query(`SELECT id, coalesce(origin,'builtin'), coalesce(cursor,'') FROM source WHERE type='pack'`)
-	if err != nil {
-		return nil, err
-	}
-	type row struct{ id, origin, hash string }
-	var rs []row
-	for rows.Next() {
-		var r row
-		rows.Scan(&r.id, &r.origin, &r.hash)
-		rs = append(rs, r)
-	}
-	rows.Close()
-	var out []string
-	for _, r := range rs {
-		id := strings.TrimPrefix(r.id, "pack:")
-		f, err := e.Cat.Packs.FS(id, r.origin)
-		if err != nil {
-			continue // pack folder gone; keep what the catalog has
-		}
-		hash, err := packHash(f)
-		if err != nil {
-			return out, err
-		}
-		if hash == r.hash {
-			continue
-		}
-		p, err := catalog.LoadPack(f, app.Version)
-		if err != nil {
-			return out, err
-		}
-		st, err := e.syncPack(p, r.origin, "system")
-		if err != nil {
-			return out, err
-		}
-		out = append(out, fmt.Sprintf("%s %s: %s", id, p.Manifest.Version, st))
-	}
-	return out, nil
 }
 
 // RemovePack retires all of a pack's notes. History stays.
@@ -352,7 +286,15 @@ func (e *Engine) replayCatalog(tx *sql.Tx) error {
 			}
 			switch d.Kind {
 			case "pack":
-				return e.replayPack(tx, d)
+				switch ev.V {
+				case 1:
+					return e.replayPack(tx, d)
+				case 2:
+					_, err := e.applyRevision(tx, d)
+					return err
+				default:
+					return fmt.Errorf("unsupported pack event version %d", ev.V)
+				}
 			case "batch":
 				if d.Batch == nil || d.Source == "" {
 					return errors.New("incomplete catalog batch")
@@ -427,35 +369,5 @@ func (e *Engine) RetireNote(actor, noteID string) error {
 			return fmt.Errorf("no active note %s", noteID)
 		}
 		return tx.Emit(&ledger.Event{Actor: actor, Verb: ledger.Retired, NoteID: noteID})
-	})
-}
-
-func copyDir(src, dst string) error {
-	if err := os.RemoveAll(dst); err != nil {
-		return err
-	}
-	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(src, p)
-		target := filepath.Join(dst, rel)
-		if d.IsDir() {
-			return os.MkdirAll(target, 0o750)
-		}
-		in, err := os.Open(p)
-		if err != nil {
-			return err
-		}
-		defer in.Close()
-		out, err := os.Create(target)
-		if err != nil {
-			return err
-		}
-		if _, err := io.Copy(out, in); err != nil {
-			out.Close()
-			return err
-		}
-		return out.Close()
 	})
 }

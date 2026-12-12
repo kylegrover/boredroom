@@ -265,14 +265,16 @@ func distractors(x ledger.Execer, cat *catalog.Catalog, l *Loaded, o *catalog.Op
 
 // AssetURL turns an image field into a URL the page can load.
 func AssetURL(n *catalog.Note, v string) string {
-	if v == "" {
-		return ""
-	}
-	if strings.HasPrefix(v, "https://") || strings.HasPrefix(v, "http://") || strings.HasPrefix(v, "/") {
+	name, relative := catalog.PackImagePath(v)
+	if !relative {
 		return v
 	}
 	if pack, ok := strings.CutPrefix(n.SourceID, "pack:"); ok {
-		return "/packs/" + url.PathEscape(pack) + "/" + strings.TrimPrefix(v, "./")
+		u := "/packs/" + url.PathEscape(pack) + "/" + name
+		if n.PackRevision != "" {
+			u += "?rev=" + n.PackRevision
+		}
+		return u
 	}
 	return ""
 }

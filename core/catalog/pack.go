@@ -11,7 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
 	"gopkg.in/yaml.v3"
 )
@@ -37,22 +36,16 @@ type Pack struct {
 	Origin   string
 }
 
-// Packs maps pack ids to the folders that hold them. A pack is only a bulk
-// import format: a folder of kinds, concepts and notes that is applied as
-// one batch. The engine needs none; packs installed from a path are copied
-// into the data folder so a rebuild can read them again. A registry may also
-// hold packs compiled into a binary, though this one ships none.
+// Packs locates built-ins and the folders required by legacy imports.
 type Packs struct {
-	mu      sync.RWMutex
-	builtin fs.FS // a folder whose subfolders are packs
+	builtin fs.FS
 	dataDir string
-	extra   map[string]fs.FS
 }
 
 // NewPacks returns a registry over the built-in packs and the data folder's
 // packs/ directory.
 func NewPacks(builtin fs.FS, dataDir string) *Packs {
-	return &Packs{builtin: builtin, dataDir: dataDir, extra: map[string]fs.FS{}}
+	return &Packs{builtin: builtin, dataDir: dataDir}
 }
 
 // Builtin lists the ids of the packs built into the binary.
@@ -75,11 +68,8 @@ func (p *Packs) Builtin() []string {
 
 // FS returns the folder of an installed or built-in pack.
 func (p *Packs) FS(id, origin string) (fs.FS, error) {
-	p.mu.RLock()
-	f, ok := p.extra[id]
-	p.mu.RUnlock()
-	if ok {
-		return f, nil
+	if id == "" || Slug(id) != id {
+		return nil, fmt.Errorf("invalid pack id %q", id)
 	}
 	if origin == "" || origin == "builtin" {
 		if p.builtin != nil {
@@ -99,12 +89,13 @@ func (p *Packs) FS(id, origin string) (fs.FS, error) {
 	return nil, fmt.Errorf("pack %q not found", id)
 }
 
-// Register makes a folder available under a pack id (used by tests and by
-// pack add before the copy is in place).
-func (p *Packs) Register(id string, f fs.FS) {
-	p.mu.Lock()
-	p.extra[id] = f
-	p.mu.Unlock()
+// PackImagePath distinguishes pack-relative images from links, which the
+// engine leaves alone. Import and rendering must resolve the same path.
+func PackImagePath(v string) (string, bool) {
+	if v == "" || strings.HasPrefix(v, "https://") || strings.HasPrefix(v, "http://") || strings.HasPrefix(v, "/") {
+		return "", false
+	}
+	return strings.TrimPrefix(v, "./"), true
 }
 
 // LoadPack reads a pack folder: manifest.yaml, kinds/*.yaml, concepts.jsonl,

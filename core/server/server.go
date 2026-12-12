@@ -660,22 +660,9 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) erro
 
 // ---- pack assets ----
 
-var safeAsset = regexp.MustCompile(`^assets/[A-Za-z0-9._/-]+$`)
-
 func (s *Server) handlePackAsset(w http.ResponseWriter, r *http.Request) {
 	id, file := r.PathValue("pack"), r.PathValue("file")
-	if catalog.Slug(id) != id || !safeAsset.MatchString(file) || strings.Contains(file, "..") {
-		http.NotFound(w, r)
-		return
-	}
-	var origin string
-	s.E.DB.QueryRow(`SELECT coalesce(origin,'') FROM source WHERE id=?`, "pack:"+id).Scan(&origin)
-	f, err := s.E.Cat.Packs.FS(id, origin)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	b, err := fs.ReadFile(f, path.Clean(file))
+	b, err := s.E.PackImage(id, r.URL.Query().Get("rev"), file)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -694,7 +681,11 @@ func (s *Server) handlePackAsset(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=604800")
+	if r.URL.Query().Get("rev") != "" {
+		w.Header().Set("Cache-Control", "public, max-age=604800, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
 	w.Write(b)
 }
 

@@ -201,11 +201,6 @@ func cmdServe(e *engine.Engine, addr string) error {
 		e.Judge = judge.NewAnthropic(key)
 		logger.Printf("AI judge available for typed answers (judge.enabled turns it off)")
 	}
-	if up, err := e.UpgradePacks(); err != nil {
-		logger.Printf("pack upgrade: %v", err)
-	} else if len(up) > 0 {
-		logger.Printf("upgraded packs: %s", strings.Join(up, ", "))
-	}
 	s, err := server.New(e, logger)
 	if err != nil {
 		return err

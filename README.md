@@ -207,17 +207,29 @@ that fuzzy matching missed (see Settings).
 
 A pack is the same batch as files: a folder with `manifest.yaml`,
 `kinds/*.yaml`, `concepts.jsonl`, optional `edges.jsonl` (prerequisites),
-`notes.jsonl` and any `assets/`. `boredroom pack add <folder>` imports it,
-copies it into the data folder, and on a later run updates changed notes and
-retires removed ones. [examples/packs/demo](examples/packs/demo) shows every
-exercise type in about twenty notes.
+`notes.jsonl` and optional images under `assets/`. Run `boredroom pack add
+<folder>` to import it. Run it again to update changed notes and retire
+removed ones. Starting the server does not import changes. See
+[examples/packs/demo](examples/packs/demo) for every exercise type.
 
-Keep the original pack revisions and assets. Pack events currently record a
-version and a checksum of the YAML and JSONL files, not their contents.
-`rebuild catalog` needs those files for each import. If a revision is missing
-or has changed, the rebuild stops and keeps the previous catalog and models.
-A newer folder with the same pack ID may not satisfy an older import.
-`rebuild` without `catalog` uses the existing catalog and needs no pack files.
+New imports (pack event `v: 2`) store the manifest, full batch and image
+checksums in the ledger. Local images (SVG, PNG, JPEG or WebP, up to 32 MiB
+each) are stored once per SHA-256 digest in the same database. Image URLs
+include the pack revision, so replacing a file does not change a previously
+issued URL. Importing, retiring or rebuilding a pack never deletes old images.
+External URLs are links, not archived copies.
+
+**Back up the database, not just the JSONL export.** Database snapshots
+include these images; ledger exports include their checksums but not the
+bytes. New imports no longer need the original folder after a successful
+import. A missing image or checksum mismatch stops a catalog rebuild without
+replacing the working catalog or models.
+
+**Older pack events (v1)** only recorded metadata. Keep the original pack
+folders and assets: `rebuild catalog` still needs the matching YAML and JSONL
+files for each legacy import, even after a later re-import. Old checksums
+don't cover images. `rebuild` without `catalog` uses the existing catalog and
+needs no pack files.
 
 ## Layout
 
