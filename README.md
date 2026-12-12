@@ -204,6 +204,15 @@ respond, end), `steer`,
 `events` (list, append, void), `export/ledger.jsonl`, `config` (get, patch)
 and `catalog/{source}` (add or change a source's kinds, concepts and notes).
 
+### Session actions
+
+Start with `POST /api/v1/sessions`, then use `POST /api/v1/sessions/{sid}/advance`
+for the first and each subsequent card. Advancing with a valid card already
+on screen returns that same presentation. `GET /api/v1/sessions/{sid}/current`
+only inspects: `done: false` without a card means advance is needed (including
+a changed revision); `done: true` means the session has ended. Opening or
+refreshing `/play` likewise never starts, advances or ends a round.
+
 ### Card history
 
 Card outcomes (event `v: 2`) record the concept weights, difficulty prior

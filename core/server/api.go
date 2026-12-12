@@ -130,16 +130,26 @@ func (s *Server) apiRoutes() {
 		}
 		return st, nil
 	}))
-	m.HandleFunc("GET /api/v1/sessions/{sid}/current", s.api("learn", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		shown, err := s.E.Current(tokenFrom(r).Actor, r.PathValue("sid"))
+	current := func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var shown *engine.Shown
+		var done bool
+		var err error
+		if r.Method == http.MethodPost {
+			shown, err = s.E.Advance(tokenFrom(r).Actor, r.PathValue("sid"))
+			done = shown == nil
+		} else {
+			shown, done, err = s.E.Peek(r.PathValue("sid"))
+		}
 		if err != nil {
 			return nil, err
 		}
 		if shown == nil {
-			return map[string]any{"done": true}, nil
+			return map[string]any{"done": done}, nil
 		}
 		return map[string]any{"done": false, "position": shown.Position, "pool": shown.Pool, "card": shown.View}, nil
-	}))
+	}
+	m.HandleFunc("GET /api/v1/sessions/{sid}/current", s.api("learn", current))
+	m.HandleFunc("POST /api/v1/sessions/{sid}/advance", s.api("learn", current))
 	m.HandleFunc("POST /api/v1/sessions/{sid}/respond", s.api("learn", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
 			Card      string   `json:"card"`

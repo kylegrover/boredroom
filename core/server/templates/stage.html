@@ -2,6 +2,8 @@
 {{if .Closing}}{{template "closing" .}}
 {{else if .Feedback}}{{template "feedback" .}}
 {{else if .Card}}{{template "card" .}}
+{{else if .SessionID}}<button class="primary" hx-post="/s/{{.SessionID}}/next" hx-target="#stage" hx-swap="outerHTML">Continue</button>
+{{else}}<form method="post" action="/session"><button class="primary">Start a round</button></form>
 {{end}}
 </div>{{end}}
 

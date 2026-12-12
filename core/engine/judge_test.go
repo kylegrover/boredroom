@@ -29,7 +29,7 @@ func termRound(t *testing.T, e *engine.Engine) *engine.Shown {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := e.Current("me", s.ID)
+	c, err := e.Advance("me", s.ID)
 	if err != nil || c == nil {
 		t.Fatalf("no card: %v", err)
 	}

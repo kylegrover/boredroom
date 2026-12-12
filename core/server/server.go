@@ -247,16 +247,32 @@ func dots(st *session.State, position int) []string {
 	return out
 }
 
-// stageFor builds the stage for a session: the current card, or the
-// closing screen if the session is over.
 func (s *Server) stageFor(sid string, fl *flash) (*stageData, error) {
-	shown, err := s.E.Current("me", sid)
+	shown, done, err := s.E.Peek(sid)
+	if err != nil {
+		return nil, err
+	}
+	if done {
+		return s.closingFor(sid)
+	}
+	if shown == nil {
+		return &stageData{SessionID: sid}, nil
+	}
+	return s.cardStage(sid, shown, fl), nil
+}
+
+func (s *Server) advanceStage(sid string, fl *flash) (*stageData, error) {
+	shown, err := s.E.Advance("me", sid)
 	if err != nil {
 		return nil, err
 	}
 	if shown == nil {
 		return s.closingFor(sid)
 	}
+	return s.cardStage(sid, shown, fl), nil
+}
+
+func (s *Server) cardStage(sid string, shown *engine.Shown, fl *flash) *stageData {
 	st := &stageData{SessionID: sid, Topic: shown.Session.Topic, Position: shown.Position, Size: shown.Session.Size,
 		Dots: dots(shown.Session, shown.Position), Card: shown.View, Flash: fl}
 	if c, err := s.E.Cat.Card(s.E.DB, shown.View.CardID); err == nil && len(c.Concepts) > 0 {
@@ -268,7 +284,7 @@ func (s *Server) stageFor(sid string, fl *flash) (*stageData, error) {
 		// "I know this" makes sense for cards you'd otherwise be taught.
 		st.CanKnow = shown.Pool == "new" && c.Exercise != "read" && c.Exercise != "fact"
 	}
-	return st, nil
+	return st
 }
 
 func (s *Server) closingFor(sid string) (*stageData, error) {
@@ -309,16 +325,18 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) error {
 	if !s.E.HasContent() {
 		return s.render(w, "layout", s.base("empty"))
 	}
-	st, err := s.E.ResumeOrStart("me")
-	if err != nil {
-		return err
-	}
-	stage, err := s.stageFor(st.ID, nil)
+	st, err := s.E.OpenSession()
 	if err != nil {
 		return err
 	}
 	d := s.base("learn")
-	d.Stage = stage
+	d.Stage = &stageData{}
+	if st != nil {
+		d.Stage, err = s.stageFor(st.ID, nil)
+		if err != nil {
+			return err
+		}
+	}
 	return s.render(w, "layout", d)
 }
 
@@ -336,19 +354,24 @@ func (s *Server) handleNewSession(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	if r.Header.Get("HX-Request") == "" {
+	stage, err := s.advanceStage(st.ID, nil)
+	if err != nil {
+		return err
+	}
+	if r.Header.Get("HX-Request") == "" && stage.Closing == nil {
 		http.Redirect(w, r, "/play", http.StatusSeeOther)
 		return nil
 	}
-	stage, err := s.stageFor(st.ID, nil)
-	if err != nil {
-		return err
+	if r.Header.Get("HX-Request") == "" {
+		d := s.base("learn")
+		d.Stage = stage
+		return s.render(w, "layout", d)
 	}
 	return s.render(w, "stage", stage)
 }
 
 func (s *Server) handleNext(w http.ResponseWriter, r *http.Request) error {
-	stage, err := s.stageFor(r.PathValue("sid"), nil)
+	stage, err := s.advanceStage(r.PathValue("sid"), nil)
 	if err != nil {
 		return err
 	}
@@ -463,7 +486,7 @@ func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
 	} else if out.Message != "" {
 		fl = &flash{OK: true, Text: out.Message}
 	}
-	stage, err := s.stageFor(sid, fl)
+	stage, err := s.advanceStage(sid, fl)
 	if err != nil {
 		return err
 	}
@@ -471,11 +494,7 @@ func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) currentView(sid string) (*exercise.View, error) {
-	st, err := session.Get(s.E.DB, sid)
-	if err != nil || st.CurrentCard == "" {
-		return nil, err
-	}
-	shown, err := s.E.Current("me", sid)
+	shown, _, err := s.E.Peek(sid)
 	if err != nil || shown == nil {
 		return nil, err
 	}

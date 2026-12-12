@@ -211,7 +211,7 @@ func TestSchedulerPolicies(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			c, err := e.Current("me", s.ID)
+			c, err := e.Advance("me", s.ID)
 			if err != nil || c == nil {
 				t.Fatalf("missing %s exercise: %v", tmpl.Exercise, err)
 			}

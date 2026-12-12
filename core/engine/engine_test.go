@@ -93,14 +93,14 @@ func TestSessionsAcrossAllPacks(t *testing.T) {
 		}
 		n := 0
 		for {
-			c, err := e.Current("me", s.ID)
+			c, err := e.Advance("me", s.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if c == nil {
 				break
 			}
-			again, err := e.Current("me", s.ID)
+			again, err := e.Advance("me", s.ID)
 			if err != nil || again == nil || again.Position != c.Position || again.View.CardID != c.View.CardID {
 				t.Fatalf("could not resume unchanged %s card: %v", c.View.Exercise, err)
 			}
@@ -145,7 +145,7 @@ func TestRebuildMatchesIncremental(t *testing.T) {
 	for i := 0; i < 4; i++ {
 		s, _ := e.StartSession("me", false, "test")
 		for {
-			c, err := e.Current("me", s.ID)
+			c, err := e.Advance("me", s.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -291,7 +291,7 @@ func TestEditDuringPresentation(t *testing.T) {
 					t.Errorf("expected stale card, got %v", err)
 				}
 			}
-			if next, err := e.Current("me", c.Session.ID); err != nil || next != nil {
+			if next, err := e.Advance("me", c.Session.ID); err != nil || next != nil {
 				t.Fatalf("changed presentation should be closed, got %v, %v", next, err)
 			}
 			if onlyEvent(t, e, ledger.Invalidated).RefID != onlyEvent(t, e, ledger.Presented).ID {
@@ -509,7 +509,7 @@ func TestNewCardsCappedPerDay(t *testing.T) {
 			t.Fatal(err)
 		}
 		for {
-			c, err := e.Current("me", s.ID)
+			c, err := e.Advance("me", s.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -531,7 +531,7 @@ func TestVoidRebuildsModel(t *testing.T) {
 	e := open(t)
 	installAll(t, e)
 	s, _ := e.StartSession("me", false, "test")
-	c, err := e.Current("me", s.ID)
+	c, err := e.Advance("me", s.ID)
 	if err != nil || c == nil {
 		t.Fatal("no card", err)
 	}
@@ -562,7 +562,7 @@ func TestNoPacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c, err := e.Current("me", s.ID); err != nil || c != nil {
+	if c, err := e.Advance("me", s.ID); err != nil || c != nil {
 		t.Fatalf("empty instance showed %v, %v", c, err)
 	}
 	if _, err := e.QuickAdd("me", "term", map[string]any{"prompt": "Largest planet?", "answer": "Jupiter", "aliases": []any{"Jove"}}); err != nil {
@@ -589,7 +589,7 @@ func TestNoPacks(t *testing.T) {
 			t.Fatal(err)
 		}
 		for {
-			c, err := e.Current("me", s.ID)
+			c, err := e.Advance("me", s.ID)
 			if err != nil {
 				t.Fatal(err)
 			}

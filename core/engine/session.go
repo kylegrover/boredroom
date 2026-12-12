@@ -80,25 +80,6 @@ func (e *Engine) OpenSession() (*session.State, error) {
 	return s, nil
 }
 
-// ResumeOrStart continues the latest session if it is open and recent,
-// otherwise starts a new one. This is what opening the page does.
-func (e *Engine) ResumeOrStart(actor string) (*session.State, error) {
-	s, err := session.Latest(e.DB)
-	if err != nil {
-		return nil, err
-	}
-	resume := time.Duration(config.Float(e.DB, "session.resume_minutes")) * time.Minute
-	if s != nil && s.Ended == 0 {
-		if e.Now().Sub(time.UnixMilli(s.LastAt)) <= resume {
-			return s, nil
-		}
-		if err := e.EndSession(actor, s.ID, "idle"); err != nil {
-			return nil, err
-		}
-	}
-	return e.StartSession(actor, false, "page")
-}
-
 // EndSession writes session_ended (once).
 func (e *Engine) EndSession(actor, id, reason string) error {
 	return e.Runner.Write(func(tx *model.Tx) error {
@@ -115,9 +96,38 @@ func (e *Engine) EndSession(actor, id, reason string) error {
 	})
 }
 
-// Current returns the card on screen for a session, presenting the next one
-// if none is. It returns nil when the session is over (and ends it).
-func (e *Engine) Current(actor, sessionID string) (*Shown, error) {
+// Peek reads one snapshot. A nil card in an open session means an explicit
+// advance is needed, including when a revision is no longer valid.
+func (e *Engine) Peek(id string) (card *Shown, done bool, err error) {
+	tx, err := e.DB.Begin()
+	if err != nil {
+		return nil, false, err
+	}
+	defer tx.Rollback()
+	s, err := session.Get(tx, id)
+	if err != nil {
+		return nil, false, err
+	}
+	if s.Ended != 0 || s.CurrentCard == "" {
+		return nil, s.Ended != 0, nil
+	}
+	p, err := e.loadPresentation(tx, id, s.CurrentCard)
+	if errors.Is(err, ErrStaleCard) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return p.shown(s), false, nil
+}
+
+func (p *presentation) shown(s *session.State) *Shown {
+	return &Shown{Session: s, View: p.view, Presented: &p.data.Presented, Position: s.Shown, Pool: p.data.Pool}
+}
+
+// Advance resumes an existing presentation or picks the next card. It
+// returns nil when the session is over (and ends it).
+func (e *Engine) Advance(actor, sessionID string) (*Shown, error) {
 	var shownCard *Shown
 	err := e.Runner.Write(func(tx *model.Tx) error {
 		s, err := session.Get(tx, sessionID)
@@ -127,7 +137,7 @@ func (e *Engine) Current(actor, sessionID string) (*Shown, error) {
 		if s.CurrentCard != "" {
 			p, err := e.loadPresentation(tx, s.ID, s.CurrentCard)
 			if err == nil {
-				shownCard = &Shown{Session: s, View: p.view, Presented: &p.data.Presented, Position: s.Shown, Pool: p.data.Pool}
+				shownCard = p.shown(s)
 				return nil
 			}
 			if !errors.Is(err, ErrStaleCard) {

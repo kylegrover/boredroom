@@ -9,12 +9,14 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/exercise"
 	"github.com/kylegrover/boredroom/core/server"
+	"github.com/kylegrover/boredroom/core/session"
 )
 
 func setup(t *testing.T) (*engine.Engine, *httptest.Server) {
@@ -193,6 +195,85 @@ func api(t *testing.T, ts *httptest.Server, method, path, token, body string) (i
 	return res.StatusCode, out
 }
 
+func TestInspection(t *testing.T) {
+	for _, state := range []string{"idle", "new", "presented", "ended", "empty", "stale", "exhausted"} {
+		t.Run(state, func(t *testing.T) {
+			e, ts := setup(t)
+			_, tok, err := e.CreateToken("script:test", []string{"learn"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			paths := []string{"/play"}
+			if state != "idle" {
+				topic := ""
+				if state == "empty" {
+					topic = "missing"
+				}
+				st, err := e.StartSessionWith("me", engine.StartOptions{Topic: topic})
+				if err != nil {
+					t.Fatal(err)
+				}
+				paths = append(paths, "/api/v1/sessions/"+st.ID+"/current")
+				switch state {
+				case "ended":
+					if err := e.EndSession("me", st.ID, "ended"); err != nil {
+						t.Fatal(err)
+					}
+				case "presented", "stale", "exhausted":
+					for i := 0; i < st.Size; i++ {
+						c, err := e.Advance("me", st.ID)
+						if err != nil || c == nil {
+							t.Fatalf("present: %v", err)
+						}
+						if state != "exhausted" {
+							break
+						}
+						if _, err := e.Respond("me", st.ID, c.View.CardID, engine.Action{Kind: "skip"}); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if state == "stale" {
+						if _, err := e.RemovePack("demo", "me"); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+			}
+			snapshot := func() []any {
+				var n int
+				var last string
+				if err := e.DB.QueryRow("SELECT count(*),coalesce(max(id),'') FROM event").Scan(&n, &last); err != nil {
+					t.Fatal(err)
+				}
+				st, err := session.Latest(e.DB)
+				if err != nil {
+					t.Fatal(err)
+				}
+				limits, err := session.ComputeLimits(e.DB, e.Now())
+				if err != nil {
+					t.Fatal(err)
+				}
+				return []any{n, last, st, limits}
+			}
+			for _, path := range paths {
+				before := snapshot()
+				for _, method := range []string{"GET", "HEAD", "GET"} {
+					code, out := api(t, ts, method, path, tok, "")
+					if code != 200 {
+						t.Fatalf("%s %s: %d %v", method, path, code, out)
+					}
+					if after := snapshot(); !reflect.DeepEqual(before, after) {
+						t.Fatalf("%s %s mutated state: %v -> %v", method, path, before, after)
+					}
+					if method == "GET" && path != "/play" && (out["done"] != (state == "ended") || (out["card"] != nil) != (state == "presented")) {
+						t.Fatalf("unexpected current: %v", out)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestAPIAuth(t *testing.T) {
 	e, ts := setup(t)
 	_, readTok, err := e.CreateToken("script:reader", []string{"read"})
@@ -222,7 +303,7 @@ func TestAPIAuth(t *testing.T) {
 		t.Fatalf("start session: %d %v", code, st)
 	}
 	sid, _ := st["id"].(string)
-	code, cur := api(t, ts, "GET", "/api/v1/sessions/"+sid+"/current", learnTok, "")
+	code, cur := api(t, ts, "POST", "/api/v1/sessions/"+sid+"/advance", learnTok, "")
 	if code != 200 || cur["done"] != false {
 		t.Fatalf("current: %d %v", code, cur)
 	}
@@ -266,7 +347,7 @@ func TestTopicRound(t *testing.T) {
 	if err != nil || st == nil || st.Topic != "demo.shapes" {
 		t.Fatalf("open session = %+v, %v", st, err)
 	}
-	shown, err := e.Current("me", st.ID)
+	shown, err := e.Advance("me", st.ID)
 	if err != nil || shown == nil {
 		t.Fatalf("current: %v", err)
 	}
