@@ -118,9 +118,10 @@ func (c *Catalog) EnsureSource(x ledger.Execer, id, typ, version, origin string,
 // stable ids, so re-applying the same batch changes nothing and editing a
 // note keeps its cards' history. If prune is set, the source's notes missing
 // from the batch are retired (a full pack sync).
-func (c *Catalog) Apply(x ledger.Execer, sourceID, owner string, b NoteBatch, prune bool, now int64) (Stats, error) {
+func (c *Catalog) Apply(x ledger.Execer, sourceID string, b NoteBatch, prune bool, now int64) (Stats, error) {
 	var st Stats
 	defer c.Invalidate()
+	owner := sourceID
 	kinds := map[string]*KindSpec{}
 	for i := range b.Kinds {
 		k := b.Kinds[i]
@@ -130,14 +131,10 @@ func (c *Catalog) Apply(x ledger.Execer, sourceID, owner string, b NoteBatch, pr
 		if !strings.HasPrefix(k.ID, sourceKey(sourceID)+"/") {
 			return st, fmt.Errorf("source %s may only define kinds named %s/...", sourceID, sourceKey(sourceID))
 		}
-		var holder string
-		if err := x.QueryRow(`SELECT source_id FROM kind WHERE id=?`, k.ID).Scan(&holder); err == nil && holder != sourceID {
-			return st, fmt.Errorf("kind %s belongs to %s", k.ID, holder)
-		}
 		spec, _ := json.Marshal(k)
-		if _, err := x.Exec(`INSERT INTO kind(id, version, source_id, spec) VALUES (?,?,?,?)
-			ON CONFLICT(id) DO UPDATE SET version=excluded.version, spec=excluded.spec, source_id=excluded.source_id`,
-			k.ID, k.Version, sourceID, string(spec)); err != nil {
+		res, err := x.Exec(`INSERT INTO kind(id, version, source_id, spec) VALUES (?,?,?,?)
+   ON CONFLICT(id) DO UPDATE SET version=excluded.version, spec=excluded.spec WHERE kind.source_id=excluded.source_id`, k.ID, k.Version, sourceID, string(spec))
+		if err := owned(res, err, k.ID); err != nil {
 			return st, err
 		}
 		kinds[k.ID] = &k
@@ -147,7 +144,7 @@ func (c *Catalog) Apply(x ledger.Execer, sourceID, owner string, b NoteBatch, pr
 		if !ValidConceptID(cn.ID) {
 			return st, fmt.Errorf("invalid concept id %q", cn.ID)
 		}
-		if err := c.upsertConcept(x, cn, owner, true); err != nil {
+		if err := c.upsertConcept(x, cn, owner); err != nil {
 			return st, err
 		}
 		st.Concepts++
@@ -162,8 +159,9 @@ func (c *Catalog) Apply(x ledger.Execer, sourceID, owner string, b NoteBatch, pr
 		if e.Weight == 0 {
 			e.Weight = 1
 		}
-		if _, err := x.Exec(`INSERT INTO concept_edge(src, dst, type, weight, owner) VALUES (?,?,?,?,?)
-			ON CONFLICT(src, dst, type) DO UPDATE SET weight=excluded.weight`, e.Src, e.Dst, e.Type, e.Weight, owner); err != nil {
+		res, err := x.Exec(`INSERT INTO concept_edge(src, dst, type, weight, owner) VALUES (?,?,?,?,?)
+   ON CONFLICT(src,dst,type) DO UPDATE SET weight=excluded.weight WHERE concept_edge.owner=excluded.owner`, e.Src, e.Dst, e.Type, e.Weight, owner)
+		if err := owned(res, err, e.Src+" -> "+e.Dst); err != nil {
 			return st, err
 		}
 		st.Edges++
@@ -233,6 +231,20 @@ func (c *Catalog) Apply(x ledger.Execer, sourceID, owner string, b NoteBatch, pr
 	return st, nil
 }
 
+func owned(res sql.Result, err error, id string) error {
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("%s belongs to another source", id)
+	}
+	return nil
+}
+
 func sourceKey(sourceID string) string {
 	if i := strings.IndexByte(sourceID, ':'); i >= 0 {
 		return sourceID[i+1:]
@@ -242,6 +254,9 @@ func sourceKey(sourceID string) string {
 
 func noteID(prefix string, k *KindSpec, n NoteIn) (string, error) {
 	if n.ID != "" {
+		if !strings.HasPrefix(n.ID, prefix+":") || len(n.ID) == len(prefix)+1 || strings.ContainsAny(n.ID, "# ") {
+			return "", fmt.Errorf("invalid note ID %q for %s", n.ID, prefix)
+		}
 		return n.ID, nil
 	}
 	key := n.Key
@@ -282,8 +297,8 @@ func (c *Catalog) upsertNote(x ledger.Execer, sourceID, owner string, k *KindSpe
 		}
 	}
 	hash := hashFields(n.Fields, n.Difficulty)
-	var oldHash, oldStatus string
-	err := x.QueryRow(`SELECT hash, status FROM note WHERE id=?`, id).Scan(&oldHash, &oldStatus)
+	var oldHash, oldStatus, holder, oldKind string
+	err := x.QueryRow(`SELECT hash,status,source_id,kind_id FROM note WHERE id=?`, id).Scan(&oldHash, &oldStatus, &holder, &oldKind)
 	fields, _ := json.Marshal(n.Fields)
 	var diff any
 	if n.Difficulty != nil {
@@ -299,6 +314,10 @@ func (c *Catalog) upsertNote(x ledger.Execer, sourceID, owner string, k *KindSpe
 		}
 	case err != nil:
 		return "", 0, err
+	case holder != sourceID:
+		return "", 0, fmt.Errorf("belongs to %s", holder)
+	case oldKind != k.ID:
+		return "", 0, errors.New("changing the kind requires a new note ID")
 	case oldHash != hash || oldStatus != "active":
 		res = "updated"
 		if _, err := x.Exec(`UPDATE note SET kind_id=?, fields=?, hash=?, difficulty=?, status='active', updated_at=? WHERE id=?`,
@@ -413,7 +432,7 @@ func (c *Catalog) ensureConcept(x ledger.Execer, id, title, owner string) error 
 	return nil
 }
 
-func (c *Catalog) upsertConcept(x ledger.Execer, cn Concept, owner string, overwrite bool) error {
+func (c *Catalog) upsertConcept(x ledger.Execer, cn Concept, owner string) error {
 	if cn.Title == "" {
 		cn.Title = Humanize(lastSegment(cn.ID))
 	}
@@ -434,11 +453,11 @@ func (c *Catalog) upsertConcept(x ledger.Execer, cn Concept, owner string, overw
 		b, _ := json.Marshal(cn.ExternalIDs)
 		ext = string(b)
 	}
-	_, err := x.Exec(`INSERT INTO concept(id, title, kind, parent_id, external_ids, owner) VALUES (?,?,?,?,?,?)
+	res, err := x.Exec(`INSERT INTO concept(id, title, kind, parent_id, external_ids, owner) VALUES (?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET title=excluded.title, kind=excluded.kind, parent_id=excluded.parent_id,
-		  external_ids=coalesce(excluded.external_ids, concept.external_ids), status='active'`,
+		  external_ids=coalesce(excluded.external_ids, concept.external_ids), status='active' WHERE concept.owner=excluded.owner`,
 		cn.ID, cn.Title, cn.Kind, nullable(parent), ext, owner)
-	return err
+	return owned(res, err, cn.ID)
 }
 
 func nullable(s string) any {
@@ -469,6 +488,13 @@ func (c *Catalog) RetireSource(x ledger.Execer, sourceID string, at int64) (int,
 func (c *Catalog) RetireNote(x ledger.Execer, id, sourceID string, at int64) (bool, error) {
 	q, args := `UPDATE note SET status='retired', updated_at=? WHERE id=? AND status<>'retired'`, []any{at, id}
 	if sourceID != "" {
+		var foreign bool
+		if err := x.QueryRow(`SELECT EXISTS(SELECT 1 FROM note WHERE id=? AND source_id<>?)`, id, sourceID).Scan(&foreign); err != nil {
+			return false, err
+		}
+		if foreign {
+			return false, fmt.Errorf("note %s belongs to another source", id)
+		}
 		q += ` AND source_id=?`
 		args = append(args, sourceID)
 	}

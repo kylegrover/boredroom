@@ -67,7 +67,7 @@ func (c *Catalog) EnsureCore(x ledger.Execer) error {
 		}
 	}
 	for _, cn := range []Concept{{ID: "me", Title: "Mine"}, {ID: "me.notes", Title: "My notes", ParentID: "me"}} {
-		if err := c.upsertConcept(x, cn, CoreSource, false); err != nil {
+		if err := c.upsertConcept(x, cn, CoreSource); err != nil {
 			return err
 		}
 	}

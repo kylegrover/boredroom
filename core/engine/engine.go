@@ -151,6 +151,9 @@ func (e *Engine) ApplyBatch(actor, sourceID string, b catalog.NoteBatch) (catalo
 	if sourceID == "" {
 		sourceID = actor
 	}
+	if sourceID == catalog.CoreSource || actor != "me" && actor != sourceID {
+		return st, errors.New("cannot edit another source")
+	}
 	if strings.HasPrefix(sourceID, "pack:") {
 		return st, errors.New("pack sources change only by installing the pack")
 	}
@@ -160,7 +163,7 @@ func (e *Engine) ApplyBatch(actor, sourceID string, b catalog.NoteBatch) (catalo
 			return err
 		}
 		var err error
-		st, err = e.Cat.Apply(tx, sourceID, actor, b, false, ev.TS)
+		st, err = e.Cat.Apply(tx, sourceID, b, false, ev.TS)
 		if err != nil {
 			return err
 		}
@@ -206,7 +209,7 @@ func (e *Engine) replayCatalog(tx *sql.Tx) error {
 				if err := e.Cat.EnsureSource(tx, d.Source, batchSourceType(d.Source), "", "", ev.TS); err != nil {
 					return err
 				}
-				_, err := e.Cat.Apply(tx, d.Source, ev.Actor, *d.Batch, false, ev.TS)
+				_, err := e.Cat.Apply(tx, d.Source, *d.Batch, false, ev.TS)
 				return err
 			default:
 				return fmt.Errorf("unknown catalog proposal %q", d.Kind)
@@ -237,7 +240,11 @@ func (e *Engine) replayCatalog(tx *sql.Tx) error {
 func (e *Engine) RetireNote(actor, noteID string) error {
 	return e.Runner.Write(func(tx *model.Tx) error {
 		ev := &ledger.Event{Actor: actor, Verb: ledger.Retired, NoteID: noteID, TS: e.Now().UnixMilli()}
-		ok, err := e.Cat.RetireNote(tx, noteID, "", ev.TS)
+		src := actor
+		if actor == "me" {
+			src = ""
+		}
+		ok, err := e.Cat.RetireNote(tx, noteID, src, ev.TS)
 		if err != nil {
 			return err
 		}

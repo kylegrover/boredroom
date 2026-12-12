@@ -147,7 +147,7 @@ func (e *Engine) applyRevision(x ledger.Execer, d ProposedData, at int64) (catal
 	if _, err := x.Exec(`UPDATE source SET cursor=? WHERE id=?`, hash, src); err != nil {
 		return st, err
 	}
-	st, err = e.Cat.Apply(x, src, src, *d.Batch, true, at)
+	st, err = e.Cat.Apply(x, src, *d.Batch, true, at)
 	if err != nil {
 		return st, err
 	}

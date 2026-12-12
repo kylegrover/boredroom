@@ -40,6 +40,7 @@ func TestFullRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := wordBatch()
+	b.Kinds[0].Templates["recall"].Concepts[0].ID = "words.colors"
 	c := presentWord(t, e, b)
 	answerRight(t, e, c)
 	first := onlyEvent(t, e, ledger.Answered)
@@ -48,11 +49,11 @@ func TestFullRecovery(t *testing.T) {
 	if err := e.Void("me", bad.ID, "correction"); err != nil {
 		t.Fatal(err)
 	}
-	b.Kinds[0].Templates["recall"].Concepts[0].ID = "demo.sky"
+	b.Kinds[0].Templates["recall"].Concepts[0].ID = "words.sky"
 	if _, err := e.ApplyBatch("agent:helper", "agent:helper", b); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Steer("me", "demo.colors", "more"); err != nil {
+	if err := e.Steer("me", "words.colors", "more"); err != nil {
 		t.Fatal(err)
 	}
 	installAll(t, e)
