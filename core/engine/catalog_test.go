@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kylegrover/boredroom/core/app"
 	"github.com/kylegrover/boredroom/core/backup"
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/ledger"
@@ -46,12 +45,12 @@ func TestPackRevisionsSurviveSnapshot(t *testing.T) {
 			}
 		}
 		before := dump(t, e)
-		dst := t.TempDir()
-		file, err := backup.Snapshot(e.DB, dst, e.Now())
+		dst := filepath.Join(t.TempDir(), "restored")
+		file, err := backup.Snapshot(e.DB, t.TempDir(), e.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Rename(file, filepath.Join(dst, app.DBFile)); err != nil {
+		if err := engine.Restore(file, dst); err != nil {
 			t.Fatal(err)
 		}
 		restored := openAt(t, dst)

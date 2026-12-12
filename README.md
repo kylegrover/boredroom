@@ -112,7 +112,8 @@ boredroom init                  create the data folder (it starts empty)
 boredroom pack list|add|remove  list content sources; import or retire a pack folder
 boredroom config show|export|import|set|edit
 boredroom token create|list|revoke
-boredroom backup                back up now
+boredroom backup                write a separate timestamped database snapshot
+boredroom restore <snapshot.db> --data <new-folder>  restore and verify a new instance
 boredroom export                write the ledger as JSONL
 boredroom rebuild [catalog]     recompute everything from the ledger
 boredroom unit                  print the systemd unit
@@ -120,6 +121,52 @@ boredroom version               print the version and instance label
 ```
 
 Every command takes `--data <folder>`.
+
+## Backup and recovery
+
+A **database snapshot** contains the ledger, imported images, settings,
+learning state and API token hashes (including revocations). A JSONL
+`export` is for inspecting events, not for restoring an instance. Keep the
+binary, environment file, secrets and external resources separately.
+
+- `boredroom backup --data ./data` prints the path of a new `manual-*.db`
+  under `backups/`. Copy it to private storage off the machine. Never copy a
+  running instance's `ledger.db` by itself: recent writes may be in its WAL.
+- The server keeps the first successful `ledger-YYYY-MM-DD.db` each day,
+  the latest 14 days by default and the first available day of each month.
+  Manual and `pre-migrate-*.db` copies are never pruned automatically.
+  Snapshots use a temporary file and a hard link to publish without
+  overwriting an earlier copy. Use a local filesystem supporting hard links.
+
+**Restore drill.** Use a trusted standalone snapshot and a new folder under
+an existing parent. Do not run `init` there first. For example, after copying
+one snapshot to `./saved.db`:
+
+```sh
+boredroom restore ./saved.db --data ./recovered
+boredroom pack list --data ./recovered
+boredroom config show --data ./recovered
+boredroom token list --data ./recovered
+```
+
+Restore checks a private copy for SQLite integrity, foreign keys, database
+format and schema history. It rebuilds the catalog and learning models,
+including checking referenced images, before renaming the staging directory.
+It never overwrites an existing destination or switches the running service.
+If interrupted, leave the original alone and retry with a new destination.
+Clean up abandoned `.restore-*` directories only after all restores stop.
+
+Check the restored state before switching. Stop writers, review token access
+(a token revoked **after** the snapshot may be valid again), and point
+`serve --data` at the verified folder. Keep the previous instance separately.
+
+**Upgrade and rollback.** Stop all writers, take a backup with the current
+binary and try the upgrade on a restored copy first. Opening an instance
+with pending schema changes takes a checked pre-migration snapshot, then
+commits all pending migrations together. A newer or inconsistent schema is
+refused. To undo a committed upgrade, use the previous binary to restore the
+pre-upgrade snapshot to a new folder. This returns to that snapshot's point
+in time; later writes are not merged. Do not downgrade the live database.
 
 ## Settings
 
@@ -247,7 +294,9 @@ core/session    the session composer
 core/exercise   the eight exercise types and answer grading
 core/judge      the optional AI answer judge
 core/server     the page (home panels, play, browse), the API and the PWA files
-core/backup     snapshots and JSONL export
+core/store      SQLite, migrations and snapshot checks
+core/engine     application operations, replay and staged restore
+core/backup     daily retention, manual backups and JSONL export
 plugins/        FSRS memory, Elo skill, interest weights
 examples/       a settings file and an example pack
 ```

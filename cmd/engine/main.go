@@ -54,7 +54,8 @@ func usage() string {
   config set <key> <value>   set one setting (value is YAML: 8, [0.7, 0.85], "text")
   token create <actor> <scope>...   make an API token (actor: me, agent:<name> or script:<name>)
   token list | token revoke <id>
-  backup                     write today's database backup now and prune old ones
+  backup                     write a separate, timestamped database snapshot
+  restore <snapshot.db> --data <new-folder>   verify and restore into a new instance
   export [folder]            write the whole ledger as JSONL
   rebuild [catalog]          rebuild projections (with catalog: the catalog too) from the ledger
   unit                       print a systemd unit for this install
@@ -82,7 +83,11 @@ func run(args []string) error {
 		return printUnit(rest)
 	}
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
-	dataDir := fs.String("data", app.DefaultDataDir(), "data folder")
+	defaultDir := app.DefaultDataDir()
+	if cmd == "restore" {
+		defaultDir = "" // never target the default instance implicitly
+	}
+	dataDir := fs.String("data", defaultDir, "data folder")
 	addr := fs.String("addr", envOr("ADDR", "127.0.0.1:8080"), "listen address (serve)")
 	all := fs.Bool("all", false, "include defaults (config show)")
 	// Flags may come before or after the subcommand words.
@@ -96,6 +101,16 @@ func run(args []string) error {
 			words = append(words, rest[0])
 			rest = rest[1:]
 		}
+	}
+	if cmd == "restore" {
+		if len(words) != 1 || strings.TrimSpace(*dataDir) == "" {
+			return errors.New("restore <snapshot.db> --data <new-folder> requires an explicit new destination")
+		}
+		if err := engine.Restore(words[0], *dataDir); err != nil {
+			return err
+		}
+		fmt.Printf("restored and rebuilt in %s; use --data to select this instance\n", *dataDir)
+		return nil
 	}
 	if cmd == "init" {
 		if err := os.MkdirAll(*dataDir, 0o750); err != nil {
@@ -122,14 +137,12 @@ func run(args []string) error {
 	case "token":
 		return cmdToken(e, words)
 	case "backup":
-		day := e.Now()
-		path, err := backup.Snapshot(e.DB, filepath.Join(e.DataDir, "backups"), day)
+		path, err := backup.Manual(e.DB, filepath.Join(e.DataDir, "backups"), e.Now())
 		if err != nil {
 			return err
 		}
-		removed, err := backup.Prune(filepath.Join(e.DataDir, "backups"), int(config.Float(e.DB, "backup.keep_daily")))
-		fmt.Printf("wrote %s, removed %d old backups\n", path, len(removed))
-		return err
+		fmt.Printf("wrote %s\n", path)
+		return nil
 	case "export":
 		dir := filepath.Join(e.DataDir, "exports")
 		if len(words) > 0 {

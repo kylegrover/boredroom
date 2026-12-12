@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/kylegrover/boredroom/core/ledger"
+	"github.com/kylegrover/boredroom/core/store"
 )
 
 // Prefix and Suffix frame daily backup file names: ledger-2026-01-31.db.
@@ -22,20 +23,19 @@ const (
 	Suffix = ".db"
 )
 
-// Snapshot writes dir/ledger-YYYY-MM-DD.db with VACUUM INTO, replacing a
-// same-day copy. It returns the path.
+// Snapshot keeps the first successful scheduled copy for the day.
 func Snapshot(db *sql.DB, dir string, day time.Time) (string, error) {
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return "", err
-	}
-	path := filepath.Join(dir, Prefix+day.Format("2006-01-02")+Suffix)
-	tmp := path + ".tmp"
-	os.Remove(tmp)
-	if _, err := db.Exec(`VACUUM INTO ?`, tmp); err != nil {
+	return snapshot(db, filepath.Join(dir, Prefix+day.Format("2006-01-02")+Suffix))
+}
+
+// Manual creates a separate recovery point outside scheduled retention.
+func Manual(db *sql.DB, dir string, now time.Time) (string, error) {
+	return snapshot(db, filepath.Join(dir, "manual-"+now.UTC().Format("20060102-150405.000000000")+Suffix))
+}
+
+func snapshot(db *sql.DB, path string) (string, error) {
+	if err := store.WriteSnapshot(db, path); err != nil {
 		return "", fmt.Errorf("backup: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		return "", err
 	}
 	return path, nil
 }
