@@ -474,6 +474,67 @@ func TestQuestionPrivacy(t *testing.T) {
 	}
 }
 
+func TestMapCorrection(t *testing.T) {
+	e, ts := setup(t)
+	_, page, _ := get(t, ts, "/me")
+	if strings.Contains(page, "predicted success 50%") || !strings.Contains(page, "Not tested yet") {
+		t.Error("unknown ability presented as a prediction")
+	}
+	for _, action := range []string{"answer", "reveal"} {
+		var c *engine.Shown
+		for range 3 {
+			st, err := e.StartSessionWith("me", engine.StartOptions{Topic: "demo.map"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range st.Size {
+				c, err = e.Advance("me", st.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if c == nil || c.View.Map.Clickable {
+					break
+				}
+				if _, err = e.Respond("me", st.ID, c.Session.AttemptID, engine.Action{Kind: "skip"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c != nil && c.View.Map.Clickable {
+				break
+			}
+		}
+		if c == nil || !c.View.Map.Clickable {
+			t.Fatal("no clickable map")
+		}
+		form := url.Values{"action": {action}, "attempt_id": {c.Session.AttemptID}}
+		if action == "answer" {
+			for i, shape := range c.View.Map.Shapes {
+				if shape.Value != "" && shape.Value != c.Presented.Expect {
+					form.Set("value", c.View.Question().Map.Shapes[i].Value)
+					break
+				}
+			}
+		}
+		req, _ := http.NewRequest("POST", ts.URL+"/s/"+c.Session.ID+"/answer", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		res, err := ts.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		body := string(raw)
+		if res.StatusCode != 200 || !strings.Contains(body, "land target") || strings.Contains(body, "data-pick") || strings.Contains(body, "demo:") || strings.Contains(body, "land missed") != (action == "answer") {
+			t.Fatalf("%s: missing or interactive correction: %.180s", action, body)
+		}
+	}
+	sum, err := e.LearnerSummary()
+	if err != nil || sum.AnsweredDay != 0 || sum.Limits.NewToday != 0 {
+		t.Fatal("practice or reveal received credit")
+	}
+}
+
 func TestCardComment(t *testing.T) {
 	e, ts := setup(t)
 	st, err := e.StartSessionWith("me", engine.StartOptions{Topic: "demo.map"})

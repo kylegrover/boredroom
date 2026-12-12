@@ -254,7 +254,10 @@ refreshing `/play` likewise never starts, advances or ends a round.
 Each card comes with an `attempt_id` (the presentation event ID). Send
 `attempt_id` to `POST /api/v1/sessions/{sid}/respond`. For choices and map
 locations, send the offered `value` unchanged. These values are local to
-that presentation, not catalog IDs.
+that presentation, not catalog IDs. Use `reveal` to see a map answer
+without a grade. After a miss or reveal, `result.map` shows the same area
+with the correct shape marked `land target` and a wrong tap marked
+`land missed`. The correction has no active selection handles.
 Missing, stale or already resolved attempts conflict (409). Use `answer` for a
 graded exercise, `ack` for a fact, `finish` for a reading, or `skip` to move on.
 Voiding an outcome removes its credit without reopening the attempt.

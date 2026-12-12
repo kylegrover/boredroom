@@ -147,13 +147,14 @@ type Response struct {
 
 // Result is a graded response.
 type Result struct {
-	Correct  *bool  `json:"correct,omitempty"`
-	Grade    int    `json:"grade"`    // FSRS rating 1..4; 0 means no rating
-	Expected string `json:"expected"` // the right answer, for feedback
-	Given    string `json:"given"`
-	Note     string `json:"note"` // e.g. "Close: watch the accents"
-	Extra    string `json:"extra"`
-	Judged   string `json:"judged,omitempty"` // "ai" when an AI judge accepted it
+	Map      *MapView `json:"map,omitempty"` // non-interactive correction for a miss or reveal
+	Correct  *bool    `json:"correct,omitempty"`
+	Grade    int      `json:"grade"`    // FSRS rating 1..4; 0 means no rating
+	Expected string   `json:"expected"` // the right answer, for feedback
+	Given    string   `json:"given"`
+	Note     string   `json:"note"` // e.g. "Close: watch the accents"
+	Extra    string   `json:"extra"`
+	Judged   string   `json:"judged,omitempty"` // "ai" when an AI judge accepted it
 }
 
 // Loaded bundles a card with its note and kind.

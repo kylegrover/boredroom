@@ -70,6 +70,8 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 .cover::before { background-image: url(burst.svg); background-position: center bottom 5%; top: 40%; }
 .covers form:nth-child(2) button { background-color: #dd3627; }
 .covers form:nth-child(3) button { background-color: #b9a4ff; color: var(--fg); }
+:where(.covers form:first-child) .cover::before { background-image: url(island.svg); }
+:where(.covers form:nth-child(3)) .cover::before { background-image: url(shapes.svg); }
 .cover[data-topic='demo.map']::before { background-image: url(island.svg); }
 .cover[data-topic='demo.planets']::before { background-image: url(orbit.svg); }
 .cover[data-topic='demo.shapes']::before { background-image: url(shapes.svg); }
@@ -134,6 +136,14 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 #card-note textarea { margin-top: .7rem; resize: vertical; }
 #card-note [role=alert] { color: var(--bad); }
 .note-status { color: var(--ok); text-align: center; }
+.map.clickable .land:not(.pick) { fill: #cfdbd9; stroke: #86968c; }
+.map.clickable .land.pick { stroke-width: 1; }
+.stage .ex-typed .prompt-img { max-height: min(36vh, 19rem); border-radius: 16px; }
+.correction .map { max-height: 36vh; }
+.correction .land.target { fill: var(--green); stroke-width: 2; }
+.correction .land.missed { fill: var(--red); stroke-width: 1.5; stroke-dasharray: 4 2; }
+.target-key::before, .correction:has(.missed) ~ .map-given::before { content: ''; display: inline-block; width: .8em; height: .8em; margin-right: .4em; background: var(--green); border-radius: 50%; }
+.correction:has(.missed) ~ .map-given::before { background: var(--red); border-radius: 2px; }
 .stage .title { font-weight: 800; color: var(--blue); }
 .stage .prompt-text { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
 .stage .opt { background: var(--bg); border: 2px solid transparent; }

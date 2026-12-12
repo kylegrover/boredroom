@@ -177,7 +177,7 @@ func (p *presentation) validate(a Action) error {
 
 		}
 	case "reveal":
-		if ex == "typed" || ex == "cloze" {
+		if ex == "typed" || ex == "cloze" || ex == "map" {
 			return nil
 		}
 	case "ack":

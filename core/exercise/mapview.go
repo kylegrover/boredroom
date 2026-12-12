@@ -32,6 +32,30 @@ func noteBBox(n *catalog.Note, field string) (bbox, bool) {
 	return bbox{v[0], v[1], v[2], v[3]}, true
 }
 
+// Correction uses the presentation's exact framing. Strip all answer handles
+// and labels; the client needs only the correct and selected shapes.
+func (m *MapView) Correction(expected, selected string) *MapView {
+	if m == nil {
+		return nil
+	}
+	result := *m
+	result.Clickable = false
+	result.Shapes = append([]MapShape(nil), m.Shapes...)
+	for i := range result.Shapes {
+		s := &result.Shapes[i]
+		if m.Clickable {
+			s.Class = "land"
+			if s.Value != "" && s.Value == expected {
+				s.Class = "land target"
+			} else if s.Value != "" && s.Value == selected {
+				s.Class = "land missed"
+			}
+		}
+		s.Title, s.Value = "", ""
+	}
+	return &result
+}
+
 // mapView frames the map: around the target for identify, around the
 // target's region for locate. Coordinates are longitude and minus latitude.
 func mapView(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented) (*MapView, error) {

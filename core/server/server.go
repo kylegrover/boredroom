@@ -223,6 +223,7 @@ type flash struct {
 }
 
 type feedback struct {
+	Map               *exercise.MapView
 	Correct, Revealed bool
 	Title, Image      string
 	Expected, Given   string
@@ -482,7 +483,7 @@ func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
-		fb := &feedback{Correct: *res.Correct, Revealed: act.Kind == "reveal", Expected: res.Expected,
+		fb := &feedback{Map: res.Map, Correct: *res.Correct, Revealed: act.Kind == "reveal", Expected: res.Expected,
 			Given: res.Given, Note: res.Note, Extra: res.Extra}
 		if view != nil {
 			fb.Title = view.Title

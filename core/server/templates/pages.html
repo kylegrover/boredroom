@@ -20,7 +20,9 @@
 {{range $s.Subjects}}
 <li id="s-{{.ID}}" class="{{if .Off}}off{{end}}">
   <div class="subj-head"><span class="subj-title">{{.Title}}</span><span class="subj-nums">{{.Seen}} of {{.Cards}} seen{{if .Due}}, {{.Due}} due{{end}}</span></div>
-  <div class="bar" title="predicted success {{pct1 .Ability}}%"><span data-pct="{{pct1 .Ability}}"></span></div>
+  {{if .Attempts}}<div class="bar" title="Estimated success on an average card, not mastery"><span data-pct="{{pct1 .Ability}}"></span></div>
+<p class="hint">{{if lt .Attempts 5}}Early estimate · {{end}}{{.Attempts}} skill updates</p>
+{{else}}<p class="hint">Not tested yet. Play when you like.</p>{{end}}
   <form class="steer" method="post" action="/steer">
     <input type="hidden" name="concept" value="{{.ID}}">
     {{if .Off}}<button name="direction" value="on">Turn on</button>

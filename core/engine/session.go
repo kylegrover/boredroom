@@ -364,6 +364,9 @@ func (e *Engine) resolve(tx *model.Tx, actor string, p *presentation, a Action, 
 		if err := outcome(ev); err != nil {
 			return err
 		}
+		if res.Correct != nil && !*res.Correct {
+			res.Map = p.view.Map.Correction(pd.Expect, a.Response.Value)
+		}
 		out.Result, out.Resolved = &res, true
 	case "reveal":
 		return e.reveal(tx, base(ledger.Revealed), p, out)
@@ -464,7 +467,7 @@ func (e *Engine) reveal(tx *model.Tx, ev *ledger.Event, p *presentation, out *Ou
 		return err
 	}
 	f := false
-	out.Result = &exercise.Result{Correct: &f, Grade: 1, Expected: exp, Extra: catalog.Expand(l.T.Extra, l.Note.Fields)}
+	out.Result = &exercise.Result{Map: p.view.Map.Correction(pd.Expect, ""), Correct: &f, Grade: 1, Expected: exp, Extra: catalog.Expand(l.T.Extra, l.Note.Fields)}
 	out.Resolved = true
 	return nil
 }
