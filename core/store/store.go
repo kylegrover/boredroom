@@ -6,6 +6,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -27,7 +28,7 @@ func Open(path string) (*sql.DB, error) {
 			return nil, err
 		}
 	}
-	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
+	dsn := fileURI(path) + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	if path == ":memory:" {
 		dsn = "file::memory:?_pragma=foreign_keys(1)"
 	}
@@ -45,10 +46,16 @@ func Open(path string) (*sql.DB, error) {
 	return db, nil
 }
 
+func fileURI(path string) string {
+	u := url.URL{Path: filepath.ToSlash(path)}
+	return "file:" + u.EscapedPath()
+}
+
 // SQLite's application ID identifies this file format; schema migrations
 // version it. Only stamp an empty database, never adopt an unknown ledger.
+const appID = 0x42524f4d // BROM
+
 func checkFormat(db *sql.DB) error {
-	const appID = 0x42524f4d // BROM
 	var id int
 	if err := db.QueryRow("PRAGMA application_id").Scan(&id); err != nil {
 		return err
@@ -106,66 +113,93 @@ func LoadMigrations(owner string, fsys fs.FS, dir string) ([]Migration, error) {
 	return out, nil
 }
 
-// Pending lists the migrations not yet applied.
+// Pending accepts only a known prefix of each owner's migration plan. It
+// doesn't create any tables: an older binary must refuse a newer database.
 func Pending(db *sql.DB, ms []Migration) ([]Migration, error) {
-	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-		owner TEXT NOT NULL, version INTEGER NOT NULL, name TEXT NOT NULL,
-		applied_at INTEGER NOT NULL, PRIMARY KEY (owner, version))`); err != nil {
+	var empty, history bool
+	if err := db.QueryRow(`SELECT NOT EXISTS(SELECT 1 FROM sqlite_schema),
+		EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='schema_migrations')`).Scan(&empty, &history); err != nil {
 		return nil, err
 	}
-	var out []Migration
+	if empty {
+		return ms, nil
+	}
+	if !history {
+		return nil, fmt.Errorf("missing schema migration history")
+	}
+	plan := make(map[string][]Migration)
 	for _, m := range ms {
-		var n int
-		if err := db.QueryRow(`SELECT count(*) FROM schema_migrations WHERE owner=? AND version=?`, m.Owner, m.Version).Scan(&n); err != nil {
+		plan[m.Owner] = append(plan[m.Owner], m)
+	}
+	rows, err := db.Query(`SELECT owner, version, name FROM schema_migrations ORDER BY owner, version`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	applied := make(map[string]int)
+	for rows.Next() {
+		var owner, name string
+		var version int
+		if err := rows.Scan(&owner, &version, &name); err != nil {
 			return nil, err
 		}
-		if n == 0 {
-			out = append(out, m)
+		steps, i := plan[owner], applied[owner]
+		if i >= len(steps) || steps[i].Version != version || steps[i].Name != name {
+			return nil, fmt.Errorf("unsupported schema %s/%d (%s): newer or inconsistent migration history", owner, version, name)
 		}
+		applied[owner]++
 	}
-	return out, nil
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(applied) == 0 || (len(plan["core"]) > 0 && applied["core"] == 0) {
+		return nil, fmt.Errorf("incomplete schema migration history")
+	}
+	var pending []Migration
+	for _, m := range ms {
+		if applied[m.Owner] > 0 {
+			applied[m.Owner]--
+			continue
+		}
+		pending = append(pending, m)
+	}
+	return pending, nil
 }
 
-// Migrate applies pending migrations, each in its own transaction. When
-// backupDir is set and the database already holds data, it first writes a
-// VACUUM INTO copy so a bad migration can be rolled back by hand.
+// Migrate snapshots an existing instance before changing it. All pending
+// steps and markers commit together. Stop other writers during upgrades.
 func Migrate(db *sql.DB, ms []Migration, backupDir string) (int, error) {
 	pending, err := Pending(db, ms)
 	if err != nil || len(pending) == 0 {
 		return 0, err
 	}
-	if backupDir != "" && hasTable(db, "event") {
-		if err := os.MkdirAll(backupDir, 0o750); err != nil {
-			return 0, err
-		}
-		name := filepath.Join(backupDir, fmt.Sprintf("pre-migrate-%s.db", time.Now().UTC().Format("20060102-150405")))
-		if _, err := db.Exec(`VACUUM INTO ?`, name); err != nil {
+	if backupDir != "" && len(pending) < len(ms) {
+		path := filepath.Join(backupDir, "pre-migrate-"+time.Now().UTC().Format("20060102-150405.000000000")+".db")
+		if err := WriteSnapshot(db, path); err != nil {
 			return 0, fmt.Errorf("backup before migrate: %w", err)
 		}
 	}
+	tx, err := db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+		owner TEXT NOT NULL, version INTEGER NOT NULL, name TEXT NOT NULL,
+		applied_at INTEGER NOT NULL, PRIMARY KEY (owner, version))`); err != nil {
+		return 0, err
+	}
 	for _, m := range pending {
-		tx, err := db.Begin()
-		if err != nil {
-			return 0, err
-		}
 		if _, err := tx.Exec(m.SQL); err != nil {
-			tx.Rollback()
 			return 0, fmt.Errorf("migration %s/%s: %w", m.Owner, m.Name, err)
 		}
 		if _, err := tx.Exec(`INSERT INTO schema_migrations(owner, version, name, applied_at) VALUES (?,?,?,?)`,
 			m.Owner, m.Version, m.Name, time.Now().UnixMilli()); err != nil {
-			tx.Rollback()
-			return 0, err
-		}
-		if err := tx.Commit(); err != nil {
 			return 0, err
 		}
 	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
 	return len(pending), nil
-}
-
-func hasTable(db *sql.DB, name string) bool {
-	var n int
-	db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?`, name).Scan(&n)
-	return n > 0
 }
