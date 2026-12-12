@@ -501,6 +501,9 @@ func TestTopicRound(t *testing.T) {
 	if res := post(t, ts, "/session", url.Values{"topic": {"no..pe"}}); res.StatusCode != 400 {
 		t.Errorf("bad topic: %d", res.StatusCode)
 	}
+	if latest, err := e.OpenSession(); err != nil || latest == nil || latest.AttemptID != shown.Session.AttemptID {
+		t.Fatal("invalid topic closed the active attempt")
+	}
 }
 
 func TestHomePanels(t *testing.T) {

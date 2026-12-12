@@ -348,16 +348,11 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) handleNewSession(w http.ResponseWriter, r *http.Request) error {
-	if latest, _ := session.Latest(s.E.DB); latest != nil && latest.Ended == 0 {
-		if err := s.E.EndSession("me", latest.ID, "replaced"); err != nil {
-			return err
-		}
-	}
 	topic := r.FormValue("topic")
 	if topic != "" && !catalog.ValidConceptID(topic) {
 		return userError{fmt.Errorf("unknown topic %q", topic)}
 	}
-	st, err := s.E.StartSessionWith("me", engine.StartOptions{Extra: r.FormValue("extra") == "1", Via: "page", Topic: topic})
+	st, err := s.E.StartSessionWith("me", engine.StartOptions{ReplaceOpen: true, Extra: r.FormValue("extra") == "1", Via: "page", Topic: topic})
 	if err != nil {
 		return err
 	}

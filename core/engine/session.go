@@ -36,9 +36,10 @@ type Shown struct {
 
 // StartOptions shape a new session.
 type StartOptions struct {
-	Extra bool   // past the daily new-card limit
-	Via   string // page | api
-	Topic string // only cards under this concept, e.g. music.chords
+	ReplaceOpen bool   // explicitly replace the latest round on the page
+	Extra       bool   // past the daily new-card limit
+	Via         string // page | api
+	Topic       string // only cards under this concept, e.g. music.chords
 }
 
 // StartSession writes session_started.
@@ -52,11 +53,24 @@ func (e *Engine) StartSessionWith(actor string, o StartOptions) (*session.State,
 		return nil, fmt.Errorf("invalid topic %q", o.Topic)
 	}
 	id := ledger.NewID()
-	size := int(config.Float(e.DB, "session.size"))
-	if size < 1 {
-		size = 5
-	}
 	err := e.Runner.Write(func(tx *model.Tx) error {
+		size := int(config.Float(tx, "session.size"))
+		if size < 1 {
+			size = 5
+		}
+		if o.ReplaceOpen {
+			latest, err := session.Latest(tx)
+			if err != nil {
+				return err
+			}
+			if latest != nil && latest.Ended == 0 {
+				end := &ledger.Event{Actor: actor, Verb: ledger.SessionEnd, SessionID: latest.ID, TS: e.Now().UnixMilli()}
+				end.SetData(session.EndData{Reason: "replaced"})
+				if err := tx.Emit(end); err != nil {
+					return err
+				}
+			}
+		}
 		ev := &ledger.Event{Actor: actor, Verb: ledger.SessionStart, SessionID: id, TS: e.Now().UnixMilli()}
 		ev.SetData(session.StartData{Size: size, Extra: o.Extra, Via: o.Via, Topic: o.Topic})
 		return tx.Emit(ev)
