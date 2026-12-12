@@ -105,7 +105,7 @@ func (r *Runner) Write(fn func(tx *Tx) error) error {
 		return err
 	}
 	if tx.voided {
-		if err := r.rebuildLocked(nil); err != nil {
+		if err := r.rebuildLocked(nil, nil); err != nil {
 			return fmt.Errorf("rebuild after void: %w", err)
 		}
 	}
@@ -138,18 +138,24 @@ func (r *Runner) Ensure() ([]string, error) {
 	if len(stale) == 0 {
 		return nil, nil
 	}
-	return stale, r.rebuildLocked(stale)
+	return stale, r.rebuildLocked(stale, nil)
 }
 
 // Rebuild drops the named models' tables (all models if ids is empty) and
 // replays the whole ledger into them.
 func (r *Runner) Rebuild(ids ...string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.rebuildLocked(ids)
+	return r.RebuildWith(nil, ids...)
 }
 
-func (r *Runner) rebuildLocked(ids []string) error {
+// RebuildWith runs prepare (for example, catalog replay) and the model
+// rebuild in one transaction, serialized with all other ledger writes.
+func (r *Runner) RebuildWith(prepare func(*sql.Tx) error, ids ...string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.rebuildLocked(ids, prepare)
+}
+
+func (r *Runner) rebuildLocked(ids []string, prepare func(*sql.Tx) error) error {
 	want := map[string]bool{}
 	for _, id := range ids {
 		want[id] = true
@@ -171,6 +177,11 @@ func (r *Runner) rebuildLocked(ids []string) error {
 		return err
 	}
 	defer tx.Rollback()
+	if prepare != nil {
+		if err := prepare(tx); err != nil {
+			return err
+		}
+	}
 	for _, m := range targets {
 		if err := m.Reset(tx); err != nil {
 			return fmt.Errorf("reset %s: %w", m.ID(), err)

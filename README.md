@@ -212,6 +212,13 @@ copies it into the data folder, and on a later run updates changed notes and
 retires removed ones. [examples/packs/demo](examples/packs/demo) shows every
 exercise type in about twenty notes.
 
+Keep the original pack revisions and assets. Pack events currently record a
+version and a checksum of the YAML and JSONL files, not their contents.
+`rebuild catalog` needs those files for each import. If a revision is missing
+or has changed, the rebuild stops and keeps the previous catalog and models.
+A newer folder with the same pack ID may not satisfy an older import.
+`rebuild` without `catalog` uses the existing catalog and needs no pack files.
+
 ## Layout
 
 ```

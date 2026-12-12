@@ -123,22 +123,31 @@ type ProposedData struct {
 
 // packHash fingerprints a pack's data files, so a changed built-in pack is
 // re-synced even when its author forgot to bump the version.
-func packHash(f fs.FS) string {
+func packHash(f fs.FS) (string, error) {
 	h := sha256.New()
 	var names []string
-	fs.WalkDir(f, ".", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && (strings.HasSuffix(p, ".yaml") || strings.HasSuffix(p, ".jsonl")) {
+	err := fs.WalkDir(f, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && (strings.HasSuffix(p, ".yaml") || strings.HasSuffix(p, ".jsonl")) {
 			names = append(names, p)
 		}
 		return nil
 	})
+	if err != nil {
+		return "", err
+	}
 	sort.Strings(names)
 	for _, n := range names {
-		b, _ := fs.ReadFile(f, n)
+		b, err := fs.ReadFile(f, n)
+		if err != nil {
+			return "", err
+		}
 		h.Write([]byte(n))
 		h.Write(b)
 	}
-	return hex.EncodeToString(h.Sum(nil))[:16]
+	return hex.EncodeToString(h.Sum(nil))[:16], nil
 }
 
 // InstallPack installs or upgrades a pack by built-in id or folder path.
@@ -171,24 +180,31 @@ func (e *Engine) InstallPack(ref, actor string) (*catalog.Pack, catalog.Stats, e
 			}
 		}
 	}
-	st, err = e.syncPack(p, origin, actor, true)
+	st, err = e.syncPack(p, origin, actor)
 	return p, st, err
 }
 
-func (e *Engine) syncPack(p *catalog.Pack, origin, actor string, emit bool) (catalog.Stats, error) {
-	var st catalog.Stats
+func (e *Engine) applyPack(x ledger.Execer, p *catalog.Pack, origin, hash string) (catalog.Stats, error) {
 	src := "pack:" + p.Manifest.ID
-	hash := packHash(p.FS)
-	err := e.Runner.Write(func(tx *model.Tx) error {
-		if err := e.Cat.EnsureSource(tx, src, "pack", p.Manifest.Version, origin); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE source SET cursor=? WHERE id=?`, hash, src); err != nil {
-			return err
-		}
+	if err := e.Cat.EnsureSource(x, src, "pack", p.Manifest.Version, origin); err != nil {
+		return catalog.Stats{}, err
+	}
+	if _, err := x.Exec(`UPDATE source SET cursor=? WHERE id=?`, hash, src); err != nil {
+		return catalog.Stats{}, err
+	}
+	return e.Cat.Apply(x, src, src, p.Batch, true)
+}
+
+func (e *Engine) syncPack(p *catalog.Pack, origin, actor string) (catalog.Stats, error) {
+	var st catalog.Stats
+	hash, err := packHash(p.FS)
+	if err != nil {
+		return st, err
+	}
+	err = e.Runner.Write(func(tx *model.Tx) error {
 		var err error
-		st, err = e.Cat.Apply(tx, src, src, p.Batch, true)
-		if err != nil || !emit {
+		st, err = e.applyPack(tx, p, origin, hash)
+		if err != nil {
 			return err
 		}
 		ev := &ledger.Event{Actor: actor, Verb: ledger.Proposed}
@@ -221,14 +237,18 @@ func (e *Engine) UpgradePacks() ([]string, error) {
 		if err != nil {
 			continue // pack folder gone; keep what the catalog has
 		}
-		if packHash(f) == r.hash {
+		hash, err := packHash(f)
+		if err != nil {
+			return out, err
+		}
+		if hash == r.hash {
 			continue
 		}
 		p, err := catalog.LoadPack(f, app.Version)
 		if err != nil {
 			return out, err
 		}
-		st, err := e.syncPack(p, r.origin, "system", true)
+		st, err := e.syncPack(p, r.origin, "system")
 		if err != nil {
 			return out, err
 		}
@@ -269,6 +289,19 @@ func (e *Engine) RemovePack(id, actor string) (int, error) {
 	return n, err
 }
 
+func batchSourceType(sourceID string) string {
+	switch {
+	case strings.HasPrefix(sourceID, "agent:"):
+		return "agent"
+	case strings.HasPrefix(sourceID, "connector:"):
+		return "connector"
+	case strings.HasPrefix(sourceID, "script:"):
+		return "generator"
+	default:
+		return "me"
+	}
+}
+
 // ApplyBatch upserts notes from a non-pack source (you, an agent, a script)
 // and logs the full batch, so the catalog can be rebuilt from the ledger.
 func (e *Engine) ApplyBatch(actor, sourceID string, b catalog.NoteBatch) (catalog.Stats, error) {
@@ -279,17 +312,8 @@ func (e *Engine) ApplyBatch(actor, sourceID string, b catalog.NoteBatch) (catalo
 	if strings.HasPrefix(sourceID, "pack:") {
 		return st, errors.New("pack sources change only by installing the pack")
 	}
-	typ := "me"
-	switch {
-	case strings.HasPrefix(sourceID, "agent:"):
-		typ = "agent"
-	case strings.HasPrefix(sourceID, "connector:"):
-		typ = "connector"
-	case strings.HasPrefix(sourceID, "script:"):
-		typ = "generator"
-	}
 	err := e.Runner.Write(func(tx *model.Tx) error {
-		if err := e.Cat.EnsureSource(tx, sourceID, typ, "", ""); err != nil {
+		if err := e.Cat.EnsureSource(tx, sourceID, batchSourceType(sourceID), "", ""); err != nil {
 			return err
 		}
 		var err error
@@ -305,36 +329,21 @@ func (e *Engine) ApplyBatch(actor, sourceID string, b catalog.NoteBatch) (catalo
 	return st, err
 }
 
-// RebuildCatalog empties the catalog and rebuilds it from the ledger:
-// pack installs are re-read from their folders, batches are re-applied
-// from their logged payloads, and retirements are replayed. Then every
-// model is rebuilt.
+// RebuildCatalog replaces the catalog and projections only if both replays
+// succeed. A missing historical pack revision is not an empty pack.
 func (e *Engine) RebuildCatalog() error {
-	evs, err := ledger.List(e.DB, ledger.Filter{})
-	if err != nil {
-		return err
-	}
-	voided := map[string]bool{}
-	for _, ev := range evs {
-		if ev.Verb == ledger.Voided {
-			voided[ev.RefID] = true
-		}
-	}
-	tx, err := e.DB.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
+	defer e.Cat.Invalidate()
+	return e.Runner.RebuildWith(e.replayCatalog)
+}
+
+func (e *Engine) replayCatalog(tx *sql.Tx) error {
 	if err := e.Cat.Reset(tx); err != nil {
 		return err
 	}
 	if err := e.Cat.EnsureCore(tx); err != nil {
 		return err
 	}
-	for _, ev := range evs {
-		if voided[ev.ID] {
-			continue
-		}
+	return ledger.Replay(tx, func(ev *ledger.Event) error {
 		switch ev.Verb {
 		case ledger.Proposed:
 			var d ProposedData
@@ -343,61 +352,68 @@ func (e *Engine) RebuildCatalog() error {
 			}
 			switch d.Kind {
 			case "pack":
-				f, err := e.Cat.Packs.FS(d.Pack, d.Origin)
-				if err != nil {
-					// The pack's folder is gone (for example a pack that used
-					// to ship inside the binary). Its notes stay out of the
-					// rebuilt catalog until it is added again; history stays.
-					continue
-				}
-				p, err := catalog.LoadPack(f, app.Version)
-				if err != nil {
-					return err
-				}
-				src := "pack:" + p.Manifest.ID
-				if err := e.Cat.EnsureSource(tx, src, "pack", p.Manifest.Version, d.Origin); err != nil {
-					return err
-				}
-				tx.Exec(`UPDATE source SET cursor=? WHERE id=?`, packHash(f), src)
-				if _, err := e.Cat.Apply(tx, src, src, p.Batch, true); err != nil {
-					return err
-				}
+				return e.replayPack(tx, d)
 			case "batch":
-				if d.Batch == nil {
-					continue
+				if d.Batch == nil || d.Source == "" {
+					return errors.New("incomplete catalog batch")
 				}
-				typ := "me"
-				if i := strings.IndexByte(d.Source, ':'); i > 0 {
-					typ = d.Source[:i]
-				}
-				if err := e.Cat.EnsureSource(tx, d.Source, typ, "", ""); err != nil {
+				if err := e.Cat.EnsureSource(tx, d.Source, batchSourceType(d.Source), "", ""); err != nil {
 					return err
 				}
-				if _, err := e.Cat.Apply(tx, d.Source, ev.Actor, *d.Batch, false); err != nil {
-					return err
-				}
+				_, err := e.Cat.Apply(tx, d.Source, ev.Actor, *d.Batch, false)
+				return err
+			default:
+				return fmt.Errorf("unknown catalog proposal %q", d.Kind)
 			}
 		case ledger.Retired:
+			if ev.NoteID != "" {
+				_, err := e.Cat.RetireNote(tx, ev.NoteID, "")
+				return err
+			}
 			var d struct {
 				Kind string `json:"kind"`
 				Pack string `json:"pack"`
 			}
-			ev.DataInto(&d)
-			if ev.NoteID != "" {
-				if _, err := e.Cat.RetireNote(tx, ev.NoteID, ""); err != nil {
-					return err
-				}
-			} else if d.Kind == "pack" {
-				tx.Exec(`UPDATE note SET status='retired' WHERE source_id=?`, "pack:"+d.Pack)
-				tx.Exec(`UPDATE card SET status='retired' WHERE note_id IN (SELECT id FROM note WHERE source_id=?)`, "pack:"+d.Pack)
+			if err := ev.DataInto(&d); err != nil {
+				return err
 			}
+			if d.Kind != "pack" || d.Pack == "" {
+				return errors.New("invalid catalog retirement")
+			}
+			src := "pack:" + d.Pack
+			if _, err := tx.Exec(`UPDATE note SET status='retired' WHERE source_id=?`, src); err != nil {
+				return err
+			}
+			_, err := tx.Exec(`UPDATE card SET status='retired' WHERE note_id IN (SELECT id FROM note WHERE source_id=?)`, src)
+			return err
 		}
+		return nil
+	})
+}
+
+// Metadata-only pack events need the exact imported data files. The folder
+// for this ID may now contain a later release, even under the same version.
+func (e *Engine) replayPack(tx *sql.Tx, d ProposedData) error {
+	if d.Hash == "" {
+		return fmt.Errorf("pack %q %s: no recorded checksum to verify the original files", d.Pack, d.Version)
 	}
-	if err := tx.Commit(); err != nil {
-		return err
+	f, err := e.Cat.Packs.FS(d.Pack, d.Origin)
+	if err != nil {
+		return fmt.Errorf("need pack %q %s (%s): %w", d.Pack, d.Version, d.Hash, err)
 	}
-	e.Cat.Invalidate()
-	return e.Runner.Rebuild()
+	p, err := catalog.LoadPack(f, app.Version)
+	if err != nil {
+		return fmt.Errorf("pack %q %s: %w", d.Pack, d.Version, err)
+	}
+	hash, err := packHash(f)
+	if err != nil {
+		return fmt.Errorf("pack %q %s: %w", d.Pack, d.Version, err)
+	}
+	if p.Manifest.ID != d.Pack || p.Manifest.Version != d.Version || hash != d.Hash {
+		return fmt.Errorf("need pack %q %s (%s), found %q %s (%s)", d.Pack, d.Version, d.Hash, p.Manifest.ID, p.Manifest.Version, hash)
+	}
+	_, err = e.applyPack(tx, p, d.Origin, hash)
+	return err
 }
 
 // RetireNote retires one note (and its cards) and logs it.
