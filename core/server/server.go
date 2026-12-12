@@ -5,6 +5,7 @@ package server
 import (
 	"bytes"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -24,6 +25,7 @@ import (
 	"github.com/kylegrover/boredroom/core/config"
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/exercise"
+	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/core/session"
 )
 
@@ -55,6 +57,7 @@ func NewAPIOnly(e *engine.Engine, logger *log.Logger) *Server {
 func New(e *engine.Engine, logger *log.Logger) (*Server, error) {
 	s := NewAPIOnly(e, logger)
 	t, err := template.New("").Funcs(template.FuncMap{
+		"demo":    func() bool { return app.EnvLabel() == "demo" },
 		"inc":     func(i int) int { return i + 1 },
 		"pct":     func(a, b int) int { return int(float64(a)/float64(max(b, 1))*100 + 0.5) },
 		"pct1":    func(f float64) int { return int(f*100 + 0.5) },
@@ -88,6 +91,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /browse/{topic}", s.page(s.handleBrowse))
 	m.HandleFunc("POST /session", s.page(s.handleNewSession))
 	m.HandleFunc("POST /s/{sid}/answer", s.page(s.handleAnswer))
+	m.HandleFunc("POST /s/{sid}/comment", s.page(s.handleComment))
+	m.HandleFunc("GET /comments.json", s.page(s.downloadComments))
 	m.HandleFunc("POST /s/{sid}/next", s.page(s.handleNext))
 	m.HandleFunc("GET /me", s.page(s.handleMe))
 	m.HandleFunc("POST /steer", s.page(s.handleSteer))
@@ -385,6 +390,30 @@ func (s *Server) handleNext(w http.ResponseWriter, r *http.Request) error {
 	return s.render(w, "stage", stage)
 }
 
+func (s *Server) handleComment(w http.ResponseWriter, r *http.Request) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 16384)
+	if err := r.ParseForm(); err != nil {
+		return userError{err}
+	}
+	if err := s.E.Comment("me", r.PathValue("sid"), r.PostForm.Get("attempt_id"), r.PostForm.Get("comment")); err != nil {
+		return userError{err}
+	}
+	return nil
+}
+
+func (s *Server) downloadComments(w http.ResponseWriter, r *http.Request) error {
+	notes, err := ledger.List(s.E.DB, ledger.Filter{Verb: ledger.Commented})
+	if err != nil {
+		return err
+	}
+	if notes == nil {
+		notes = []*ledger.Event{}
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="card-notes.json"`)
+	w.Header().Set("Content-Type", "application/json")
+	return json.NewEncoder(w).Encode(notes)
+}
+
 func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
 	if err := r.ParseForm(); err != nil {
 		return userError{err}
@@ -469,7 +498,7 @@ func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
 				fb.Expected = view.ClozeBefore + res.Expected + view.ClozeAfter
 			}
 		}
-		return s.render(w, "stage", &stageData{SessionID: sid, Position: st.Shown, Size: st.Size,
+		return s.render(w, "stage", &stageData{SessionID: sid, AttemptID: r.FormValue("attempt_id"), Position: st.Shown, Size: st.Size,
 			Dots: dots(st, st.Shown+1), Feedback: fb})
 	}
 	var fl *flash

@@ -82,7 +82,9 @@ type MapSpec struct {
 
 // TemplateSpec turns a note into one exercise.
 type TemplateSpec struct {
-	Exercise string `yaml:"exercise" json:"exercise"`
+	// PracticeOnly keeps a format example out of mixed rounds and tested history.
+	PracticeOnly bool   `yaml:"practice_only,omitempty" json:"practice_only,omitempty"`
+	Exercise     string `yaml:"exercise" json:"exercise"`
 	// Formats lists every way the card may be asked, such as [typed, choice].
 	// Exercise is the default; empty means Exercise is the only format.
 	Formats []string `yaml:"formats,omitempty" json:"formats,omitempty"`

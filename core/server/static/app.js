@@ -90,9 +90,51 @@
   document.addEventListener("DOMContentLoaded", function () { wire(document); });
   document.addEventListener("htmx:afterSwap", function (ev) { wire(ev.detail.elt.parentNode || document); });
 
+  // The note form is a sibling of the answer form. Don't submit the answer
+  // or swap the stage: a half-typed response or ordering must survive.
+  document.addEventListener("click", function (ev) {
+    if (ev.target.closest("[data-comment]")) {
+      var menu = ev.target.closest("details");
+      if (menu) menu.open = false;
+      var dialog = document.getElementById("card-note");
+      dialog.showModal();
+      dialog.querySelector("textarea").focus();
+    } else if (ev.target.closest("#card-note [data-cancel]")) {
+      ev.target.closest("dialog").close();
+    }
+  });
+  document.addEventListener("submit", async function (ev) {
+    var form = ev.target;
+    if (!form.matches("#card-note form")) return;
+    ev.preventDefault();
+    var dialog = form.closest("dialog");
+    var status = dialog.querySelector('[role="alert"]');
+    var text = form.elements.comment;
+    if (!text.value.trim()) { status.textContent = "Write something first."; return; }
+    var save = form.querySelector(".primary");
+    if (save.disabled) return;
+    status.textContent = "";
+    save.disabled = text.readOnly = true;
+    try {
+      var res = await fetch(form.action, {
+        method: "POST", body: new URLSearchParams(new FormData(form)),
+        headers: { "X-Requested-By": "page" }
+      });
+      if (!res.ok) throw new Error();
+      form.reset();
+      dialog.close();
+      dialog.nextElementSibling.textContent = "Note saved for review.";
+    } catch (_) {
+      status.textContent = "Could not confirm the save. Your note is still here.";
+    } finally {
+      save.disabled = text.readOnly = false;
+    }
+  });
+
   // Keyboard: 1-4 pick an option or grade, space or enter goes on.
   document.addEventListener("keydown", function (ev) {
     var t = ev.target;
+    if (t.closest("dialog, details") || t.hasAttribute("data-comment")) return;
     if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     var s = stage();
     if (!s) return;

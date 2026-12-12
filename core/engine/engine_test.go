@@ -99,7 +99,21 @@ func TestSessionsAcrossAllPacks(t *testing.T) {
 	}
 	seen := map[string]int{}
 	for i := 0; i < 60; i++ {
-		s, err := e.StartSession("me", false, "test")
+		topic := ""
+		if i < 2 {
+			topic = "demo.map"
+		} else if i == 2 {
+			topic = "demo.shapes"
+		} else if i == 3 {
+			// Let the practice cooldown expire before testing mixed eligibility.
+			now := e.Now
+			e.Now = func() time.Time { return now().Add(3 * time.Hour) }
+			sum, err := e.LearnerSummary()
+			if err != nil || sum.AnsweredDay != 0 || sum.Limits.NewToday != 0 || dump(t, e)["d_card_memory"] != "" {
+				t.Fatalf("practice affected tested history: %+v %v", sum, err)
+			}
+		}
+		s, err := e.StartSessionWith("me", engine.StartOptions{Topic: topic, Via: "test"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,6 +131,9 @@ func TestSessionsAcrossAllPacks(t *testing.T) {
 				t.Fatalf("could not resume unchanged %s card: %v", c.View.Exercise, err)
 			}
 			n++
+			if topic == "" && (c.View.Map != nil || c.View.Prompt.Image != "") {
+				t.Fatalf("mixed round got a format example: %s", c.View.CardID)
+			}
 			seen[c.View.Exercise]++
 			out := answerRight(t, e, c)
 			if !out.Resolved {
@@ -126,7 +143,7 @@ func TestSessionsAcrossAllPacks(t *testing.T) {
 				t.Errorf("%s (%s): right answer graded wrong: %+v", c.View.CardID, c.View.Exercise, out.Result)
 			}
 		}
-		if n == 0 {
+		if n == 0 && topic == "" {
 			break // the demo is small; everything has been seen
 		}
 		if n > 5 {
@@ -513,7 +530,6 @@ func TestNewCardsCappedPerDay(t *testing.T) {
 	if _, err := e.SetConfig("me", map[string]any{"session.new_per_day": 3.0}, false); err != nil {
 		t.Fatal(err)
 	}
-	newCards := map[string]bool{}
 	for i := 0; i < 6; i++ {
 		s, err := e.StartSession("me", false, "test")
 		if err != nil {
@@ -527,14 +543,17 @@ func TestNewCardsCappedPerDay(t *testing.T) {
 			if c == nil {
 				break
 			}
-			if c.Pool == "new" {
-				newCards[c.View.CardID] = true
-			}
 			answerRight(t, e, c)
 		}
 	}
-	if len(newCards) == 0 || len(newCards) > 3 {
-		t.Errorf("introduced %d new cards in one day, want 1 to 3", len(newCards))
+	// A hinted cloze can be presented as new without scheduling a review.
+	var scheduled int
+	if err := e.DB.QueryRow("SELECT count(*) FROM d_card_memory WHERE due IS NOT NULL").Scan(&scheduled); err != nil {
+		t.Fatal(err)
+	}
+	sum, err := e.LearnerSummary()
+	if err != nil || scheduled != 3 || sum.Limits.NewToday != scheduled || sum.Limits.AllowedNew != 0 {
+		t.Fatalf("scheduled=%d, summary=%+v, err=%v", scheduled, sum, err)
 	}
 }
 

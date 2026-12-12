@@ -7,9 +7,10 @@ fields:
   picture: {type: image}
 templates:
   name-it:
+    practice_only: true
     exercise: choice
     formats: [choice, typed]
-    title: What is this shape called?
+    title: Practice only · What is this shape called?
     prompt: "{{picture}}"
     answer: "{{name}}"
     options: {from: name, n: 3}

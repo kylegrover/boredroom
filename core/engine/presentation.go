@@ -14,7 +14,14 @@ import (
 	"github.com/kylegrover/boredroom/core/session"
 )
 
+type questionContext struct {
+	Format string `json:"format"`
+	Title  string `json:"title,omitempty"`
+	Prompt string `json:"prompt,omitempty"`
+}
+
 type presentedData struct {
+	Question *questionContext `json:"question,omitempty"`
 	exercise.Presented
 	Pool       string           `json:"pool,omitempty"`
 	Predicted  float64          `json:"predicted,omitempty"`
@@ -120,7 +127,7 @@ func (p *presentation) evidence(verb string, j judgeResult) model.Evidence {
 		d.Kind = "engagement"
 	default:
 		d.Kind = "independent"
-		if d.Purpose == "early" || d.Purpose == "detour" || (d.Format == "map" || d.Format == "choice") && d.Options < 2 {
+		if d.Purpose == "practice" || d.Purpose == "early" || d.Purpose == "detour" || (d.Format == "map" || d.Format == "choice") && d.Options < 2 {
 			d.Kind = "practice"
 		}
 		if d.Format == "typed" && p.view.Hint != "" || d.Format == "cloze" && p.view.ClozeHint != "" {

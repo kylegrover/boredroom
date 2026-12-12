@@ -127,6 +127,13 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 .story.reading::before, .story.finished::before, .story.stopped::before, .closing::before { content: ''; display: block; height: 155px; background: url(burst.svg) center / contain no-repeat; }
 .story.reading::before { background: var(--blue) url(rocket.svg) center / contain no-repeat; border-radius: 14px; margin-bottom: 1.4em; }
 .stage .mix { padding: var(--pad); min-height: 285px; }
+.menu { max-height: 65dvh; overflow-y: auto; }
+#card-note { width: min(28rem, 94vw); border: 0; border-radius: var(--radius); padding: var(--pad); background: var(--card); color: var(--fg); }
+#card-note::backdrop { background: #12102b88; }
+#card-note label { font-weight: 800; font-size: 1.4rem; }
+#card-note textarea { margin-top: .7rem; resize: vertical; }
+#card-note [role=alert] { color: var(--bad); }
+.note-status { color: var(--ok); text-align: center; }
 .stage .title { font-weight: 800; color: var(--blue); }
 .stage .prompt-text { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
 .stage .opt { background: var(--bg); border: 2px solid transparent; }

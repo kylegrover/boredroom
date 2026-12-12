@@ -210,7 +210,9 @@ func (e *Engine) Advance(actor, sessionID string) (*Shown, error) {
 			}
 			ev := &ledger.Event{Actor: actor, Verb: ledger.Presented, V: 2, CardID: pick.CardID, NoteID: l.Note.ID,
 				SessionID: s.ID, TS: e.Now().UnixMilli()}
-			ev.SetData(presentedData{Presented: *p, Pool: pick.Pool, Predicted: elo.Predict(tx, l.Card, v.OptionCount()),
+			ev.SetData(presentedData{Presented: *p, Pool: pick.Pool,
+				Question:   &questionContext{Format: v.Exercise, Title: v.Title, Prompt: v.Prompt.Text},
+				Predicted:  elo.Predict(tx, l.Card, v.OptionCount()),
 				Assessment: model.AssessmentFor(l.Card), Revision: revision, ViewHash: viewHash})
 			if err := tx.Emit(ev); err != nil {
 				return err
@@ -225,6 +227,28 @@ func (e *Engine) Advance(actor, sessionID string) (*Shown, error) {
 		return errors.New("no showable card after several tries")
 	})
 	return shownCard, err
+}
+
+// Comment attaches a note to exactly what was shown, even on the answer
+// screen after the attempt closed. Never resolve or regrade the card.
+func (e *Engine) Comment(actor, sid, attempt, text string) error {
+	text = strings.TrimSpace(text)
+	if sid == "" || attempt == "" || text == "" || len([]rune(text)) > 1000 {
+		return errors.New("a card and a note of 1–1000 characters are required")
+	}
+	return e.Runner.Write(func(tx *model.Tx) error {
+		shown, err := ledger.Get(tx, attempt)
+		if err != nil || shown.Verb != ledger.Presented || shown.SessionID != sid {
+			return ErrStaleCard
+		}
+		var p presentedData
+		if err := shown.DataInto(&p); err != nil {
+			return err
+		}
+		ev := &ledger.Event{Actor: actor, Verb: ledger.Commented, SessionID: sid, RefID: attempt, CardID: shown.CardID, NoteID: shown.NoteID, Response: text, TS: e.Now().UnixMilli()}
+		ev.SetData(p.Question)
+		return tx.Emit(ev)
+	})
 }
 
 // Action is something the learner did to the current card.

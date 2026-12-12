@@ -10,11 +10,11 @@
 {"kind":"demo/shape","fields":{"key":"square","name":"Square","picture":"assets/square.svg"}}
 {"kind":"demo/shape","fields":{"key":"triangle","name":"Triangle","picture":"assets/triangle.svg"}}
 {"kind":"demo/shape","fields":{"key":"hexagon","name":"Hexagon","picture":"assets/hexagon.svg"}}
-{"kind":"demo/place","fields":{"key":"highmoor","name":"Highmoor","area":"island","shape":"M0 -10L10 -10L10 -5L0 -5Z","bbox":[0,-10,10,-5]}}
-{"kind":"demo/place","fields":{"key":"eastvale","name":"Eastvale","area":"island","shape":"M10 -10L20 -10L20 -5L10 -5Z","bbox":[10,-10,20,-5]}}
-{"kind":"demo/place","fields":{"key":"lowfield","name":"Lowfield","area":"island","shape":"M0 -5L10 -5L10 0L0 0Z","bbox":[0,-5,10,0]}}
-{"kind":"demo/place","fields":{"key":"saltmarsh","name":"Saltmarsh","area":"island","shape":"M10 -5L20 -5L20 0L10 0Z","bbox":[10,-5,20,0]}}
-{"kind":"demo/place","fields":{"key":"gull-rock","name":"Gull Rock","area":"island","shape":"M22 -3L24 -3L24 -1L22 -1Z","bbox":[22,-3,24,-1]}}
-{"kind":"me/qa","fields":{"id":"demo-qa","question":"Why does a pack need no special kinds?","answer":"Notes in a pack can use the kinds every instance has, like this question and answer.","topic":"demo"}}
+{"kind":"demo/place","fields":{"key":"highmoor","name":"Northwest","area":"island","shape":"M0 -6L2 -8L3 -7L5 -10L8 -9L10 -10L9 -7L10 -5L6 -4L4 -5Z","bbox":[0,-10,10,-4]}}
+{"kind":"demo/place","fields":{"key":"eastvale","name":"Northeast","area":"island","shape":"M10 -10L14 -9L15 -7L18 -8L20 -6L16 -5L14 -6L10 -5L9 -7Z","bbox":[9,-10,20,-5]}}
+{"kind":"demo/place","fields":{"key":"lowfield","name":"Southwest","area":"island","shape":"M0 -6L4 -5L6 -4L10 -5L9 -2L10 0L7 -1L5 0L4 -2L2 -2Z","bbox":[0,-6,10,0]}}
+{"kind":"demo/place","fields":{"key":"saltmarsh","name":"Southeast","area":"island","shape":"M10 -5L14 -6L16 -5L20 -6L18 -4L19 -3L16 -1L14 -2L12 0L10 0L9 -2Z","bbox":[9,-6,20,0]}}
+{"kind":"demo/place","fields":{"key":"gull-rock","name":"Islet","area":"island","shape":"M21 -2L22 -4L24 -3L23 -1Z","bbox":[21,-4,24,-1]}}
+{"kind":"me/qa","fields":{"id":"demo-qa","question":"Why do we always see nearly the same side of the Moon?","answer":"The Moon rotates once in the time it takes to orbit Earth. This is called tidal locking.","topic":"demo"}}
 {"kind":"me/fact","fields":{"id":"demo-fact","text":"Light from the Sun takes about eight minutes to reach Earth. When you watch a sunset, you’re looking into the past.","topic":"demo.planets"}}
 {"kind":"me/link","fields":{"id":"demo-link","title":"The Solar System","url":"https://en.wikipedia.org/wiki/Solar_System","why":"A long read on everything that orbits the Sun.","topic":"demo.planets"}}

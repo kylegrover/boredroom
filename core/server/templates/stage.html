@@ -5,6 +5,18 @@
 {{else if .SessionID}}<button class="primary" hx-post="/s/{{.SessionID}}/next" hx-target="#stage" hx-swap="outerHTML">Continue</button>
 {{else}}<form class="panel mix ink" method="post" action="/session"><div class="eyebrow">Mixed round</div><h1 class="hub-title">A round of everything</h1><div class="row"><button class="primary">Start a round <span aria-hidden="true">↗</span></button></div></form>
 {{end}}
+{{if .AttemptID}}
+<dialog id="card-note" aria-labelledby="note-label">
+<form method="post" action="/s/{{.SessionID}}/comment">
+<input type="hidden" name="attempt_id" value="{{.AttemptID}}">
+<label id="note-label" for="comment">Leave a note about this card</label>
+<textarea id="comment" name="comment" rows="4" required maxlength="1000" placeholder="What stood out or felt off?"></textarea>
+<p class="hint">Saved with this question for later review. No change to your answer.{{if demo}} Download notes from Progress before closing the demo server.{{end}}</p>
+<div class="row"><button class="primary">Save note</button><button type="button" class="quiet" data-cancel>Cancel</button></div>
+<p role="alert"></p>
+</form></dialog>
+<p class="note-status" role="status"></p>
+{{end}}
 </div>{{end}}
 
 {{define "progress"}}<div class="progress" aria-label="card {{.Position}} of {{.Size}}">{{range .Dots}}<span class="dot {{.}}"></span>{{end}}</div>{{end}}
@@ -21,6 +33,7 @@
       <button type="submit" name="steer" value="less">Less of this</button>
       <button type="submit" name="steer" value="off">No more of this</button>{{end}}
       <p class="menu-label">This card</p>
+      <button type="button" data-comment>Leave a note</button>
       <button type="submit" name="action" value="save">Save for later</button>
       <button type="submit" name="rate" value="too_easy">Too easy</button>
       <button type="submit" name="rate" value="too_hard">Too hard</button>
@@ -57,7 +70,7 @@
 {{else if eq $v.Exercise "map"}}
 {{if $v.Options}}<div class="options">
 {{range $i, $o := $v.Options}}<button type="submit" name="value" value="{{$o.Value}}" class="opt" data-key="{{inc $i}}">{{$o.Text}}</button>
-{{end}}</div>{{else}}<input type="hidden" name="value" value="" class="pick-value"><p class="hint">Tap the country on the map.</p>{{end}}
+{{end}}</div>{{else}}<input type="hidden" name="value" value="" class="pick-value"><p class="hint">Tap a region on the map.</p>{{end}}
 
 {{else if eq $v.Exercise "typed"}}
 <div class="typed"><input name="value" class="answer-input" {{if $v.Numeric}}inputmode="decimal"{{end}} autofocus autocapitalize="off" spellcheck="false" placeholder="{{if $v.Hint}}{{$v.Hint}}{{else}}Your answer{{end}}" aria-label="Your answer"></div>
@@ -105,7 +118,7 @@
 {{if and $f.Given (not $f.Correct)}}<p class="given">You said: {{$f.Given}}</p>{{end}}
 {{if $f.Note}}<p class="note">{{$f.Note}}</p>{{end}}
 {{if $f.Extra}}<p class="extra">{{$f.Extra}}</p>{{end}}
-<div class="row"><button type="submit" class="primary" autofocus data-key=" ">Next</button></div>
+<div class="row"><button type="submit" class="primary" autofocus data-key=" ">Next</button><button type="button" class="quiet" data-comment>Leave a note</button></div>
 </form>
 {{end}}
 
@@ -119,6 +132,7 @@
 <button class="secondary" hx-post="/session" hx-vals='{"extra":"1","topic":"{{$c.Topic}}"}' hx-target="#stage" hx-swap="outerHTML">One more round</button>
 <a class="button quiet" href="/">Home</a>
 <a class="button quiet" href="/me">See your progress</a>
+<a class="button quiet" href="/comments.json" download>Download card notes</a>
 </div>
 </section>
 {{end}}

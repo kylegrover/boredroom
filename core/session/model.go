@@ -81,6 +81,8 @@ func (Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 		_, err = tx.Exec(`UPDATE d_session SET answered=answered+?, correct=correct+?, skipped=skipped+?,
     current_card=NULL,current_attempt=NULL,last_at=? WHERE session_id=? AND ended IS NULL AND current_attempt=?`,
 			answered, hit, skipped, ev.TS, ev.SessionID, ev.RefID)
+	case ledger.Commented:
+		return nil // a retrospective note does not extend or reopen the session
 	case ledger.SessionEnd:
 		var d EndData
 		ev.DataInto(&d)

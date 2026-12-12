@@ -24,6 +24,7 @@ const (
 	Skipped       = "skipped"   // moved on without answering
 	Opened        = "opened"    // a reading item was opened
 	Finished      = "finished"  // a reading item was finished
+	Commented     = "commented" // free text about a presentation, not a grade
 	Rated         = "rated"     // too easy, too hard, boring, bad card
 	Asserted      = "asserted"  // I know this / some / new to me
 	Steered       = "steered"   // more, less or off for a concept
@@ -49,7 +50,7 @@ const (
 // CoreVerbs is the set of verbs the core understands.
 var CoreVerbs = map[string]bool{
 	ThreadStarted: true, ThreadStep: true, Presented: true, Invalidated: true, Answered: true, Revealed: true, Skipped: true, Opened: true,
-	Finished: true, Rated: true, Asserted: true, Steered: true, Saved: true,
+	Finished: true, Commented: true, Rated: true, Asserted: true, Steered: true, Saved: true,
 	Drafted: true, Rejected: true, Withdrawn: true, Proposed: true, Retired: true, ConfigSet: true, Planned: true, Noted: true,
 	Ran: true, SessionStart: true, SessionEnd: true, ParamsSet: true, Voided: true,
 }

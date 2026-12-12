@@ -19,7 +19,7 @@ import (
 // Pick is the composer's choice for the next card, with the reason.
 type Pick struct {
 	CardID string
-	Pool   string // due | new | light | early | reminder
+	Pool   string // due | new | light | early | reminder | practice
 	Format string
 }
 
@@ -105,7 +105,7 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	rows.Close()
 	// Avoid immediate retries after a skip or seeing the answer.
 	recent := map[string]bool{}
-	rows, err = x.Query(`SELECT DISTINCT card_id FROM event WHERE (verb='revealed' OR (verb='skipped' AND `+ledger.Live+`) OR (verb='answered' AND json_extract(data,'$.evidence.purpose')='detour')) AND ts >= ? AND card_id IS NOT NULL`,
+	rows, err = x.Query(`SELECT DISTINCT card_id FROM event WHERE (verb='revealed' OR (verb='skipped' AND `+ledger.Live+`) OR (verb='answered' AND json_extract(data,'$.evidence.purpose') IN ('detour','practice'))) AND ts >= ? AND card_id IS NOT NULL`,
 		now.Add(-2*time.Hour).UnixMilli())
 	if err != nil {
 		return nil, err
@@ -169,7 +169,7 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	}
 	prefs := config.Formats(x)
 	counts := map[[2]string]int{}
-	var due, fresh, light, early, reminders []scored
+	var due, fresh, light, early, reminders, practice []scored
 	self, err := selfReminders(x, DayStart(x, now))
 	if err != nil {
 		return nil, err
@@ -183,7 +183,19 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 		if w <= 0 {
 			continue
 		}
+		k, err := cat.Kind(x, c.kind)
+		if err != nil {
+			return nil, err
+		}
+		tmpl := k.Templates[c.template]
 		sc := scored{c: c, subject: subjectOf(c)}
+		if tmpl.PracticeOnly {
+			if s.Topic != "" {
+				sc.score = rnd.Float64()
+				practice = append(practice, sc)
+			}
+			continue
+		}
 		switch {
 		case c.hasMem && c.due <= nowMS:
 			sc.score = float64(nowMS - c.due) // most overdue first
@@ -195,11 +207,6 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 			if !prereqsMet(c, prereqs, skill) {
 				continue
 			}
-			k, err := cat.Kind(x, c.kind)
-			if err != nil {
-				return nil, err
-			}
-			tmpl := k.Templates[c.template]
 			sc.format = exercise.ChooseFormat(prefs, &catalog.Card{Concepts: c.concepts}, tmpl, rnd)
 			if sc.format == "reveal" && tmpl.Exercise == "reveal" && c.schedule == "srs" {
 				if at, ok := self[c.id]; ok {
@@ -337,6 +344,10 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 		if p := pick(light, "light"); p != nil {
 			return p, nil
 		}
+	}
+	if len(practice) > 0 {
+		byScore(practice)
+		return pick(practice, "practice"), nil
 	}
 	if extra {
 		return pick(early, "early"), nil

@@ -3,6 +3,7 @@
 {{if .Notice}}<p class="flash ok">{{.Notice}}</p>{{end}}
 <section class="panel">
 <h1>Today</h1>
+<a href="/comments.json" download>Download all card notes</a>{{if demo}} <span class="hint">Before stopping the demo server.</span>{{end}}
 <div class="stat-row">
   <div class="stat"><b>{{$s.AnsweredDay}}</b><span>answered</span></div>
   <div class="stat"><b>{{if $s.AnsweredDay}}{{pct $s.CorrectDay $s.AnsweredDay}}%{{else}}–{{end}}</b><span>right</span></div>

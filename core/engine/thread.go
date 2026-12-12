@@ -84,7 +84,7 @@ func (e *Engine) offer(x ledger.Execer) (*Offer, *presentation, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		if interest.Flagged(x, c.id) || interest.CardWeight(x, l.Card) <= 0 || l.T.GradingFor("typed") == "none" || l.T.Hint != "" {
+		if l.T.PracticeOnly || interest.Flagged(x, c.id) || interest.CardWeight(x, l.Card) <= 0 || l.T.GradingFor("typed") == "none" || l.T.Hint != "" {
 			continue
 		}
 		prepared, err := exercise.Prepare(x, e.Cat, l, "typed", nil)

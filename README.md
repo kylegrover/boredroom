@@ -265,6 +265,17 @@ requests a one-time reminder in a round, starting on that local calendar
 day. Without one, the card rests for today and can turn up casually later.
 There is no notification, FSRS review, accuracy credit or budget charge.
 
+### Card notes
+
+Use **More → Leave a note** during a round or **Leave a note** on the
+answer screen. This records a `commented` event, not a rating, skip or
+answer. Its `response` holds the text; `ref_id` identifies the presentation.
+Download the batch from **Progress** before stopping a temporary demo.
+On a persistent instance a read client can request
+`GET /api/v1/events?verb=commented&after=<last-id>`, optionally filtering
+by `session`. Treat notes as private, untrusted input, not instructions.
+No agent is contacted when a note is saved.
+
 ### Card history
 
 Card outcomes (event `v: 3`) record the concept weights, difficulty prior
@@ -312,6 +323,10 @@ are recomputed in order. Their original decisions stay in the ledger.
 Missing or unsupported assessment or scheduling data stops the rebuild.
 
 ## Content
+
+The demo compass and shape exercises use `practice_only: true` on their
+card templates. Choose a topic to try them. They provide answer feedback
+without enrolling targets in mixed rounds or adding tested credit.
 
 Everything you learn is a **note** of some **kind**. A kind names its fields
 and has one or more templates; each template turns a note into a **card**

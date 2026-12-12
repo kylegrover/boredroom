@@ -12,7 +12,9 @@ templates:
     # Type the name of the highlighted place, or pick it from four.
     exercise: typed
     formats: [typed, choice]
-    title: Which place is highlighted?
+    practice_only: true
+    title: "Compass practice · On this fictional island, which region is highlighted?"
+    prompt: "North is up. Use northwest, northeast, southwest, southeast or islet for the small offshore island."
     answer: "{{name}}"
     map: {mode: identify, shape: shape, bbox: bbox, near: area, label: name}
     options: {from: name, near: area, n: 3}
@@ -20,7 +22,9 @@ templates:
   locate:
     # Click the named place on the map.
     exercise: map
-    title: "Tap {{name}}"
+    practice_only: true
+    title: "Compass practice · Tap {{name}} on this fictional map."
+    prompt: "North is up. The islet is the small offshore island."
     map: {mode: locate, shape: shape, bbox: bbox, near: area, label: name}
     difficulty: 0.5
     concepts: ["demo.map"]

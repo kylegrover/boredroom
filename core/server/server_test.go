@@ -464,13 +464,67 @@ func TestQuestionPrivacy(t *testing.T) {
 				t.Fatalf("form returned %d", res.StatusCode)
 			}
 			got, err := session.Get(e.DB, s.ID)
-			if err != nil || got.Answered != 1 || got.Correct != 1 {
-				t.Fatalf("choice not graded: %+v %v", got, err)
+			if err != nil || got.Answered != 0 || got.Correct != 0 || got.AttemptID == c.Session.AttemptID {
+				t.Fatalf("practice should advance without tested credit: %+v %v", got, err)
 			}
 		}
 		if c.View.Map != nil && (!strings.Contains(page, "<svg") || c.View.Exercise == "typed" && !strings.Contains(page, "land target")) {
 			t.Error("page omitted map stimulus")
 		}
+	}
+}
+
+func TestCardComment(t *testing.T) {
+	e, ts := setup(t)
+	st, err := e.StartSessionWith("me", engine.StartOptions{Topic: "demo.map"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.Advance("me", st.ID)
+	if err != nil || c == nil {
+		t.Fatalf("map: %v", err)
+	}
+	_, page, _ := get(t, ts, "/play")
+	if !strings.Contains(page, "Leave a note") || !strings.Contains(page, "fictional") {
+		t.Error("missing note action or map context")
+	}
+	id := c.Session.AttemptID
+	path := "/s/" + st.ID + "/comment"
+	send := func(attempt, msg string) int {
+		return post(t, ts, path, url.Values{"attempt_id": {attempt}, "comment": {msg}}).StatusCode
+	}
+	if send(id, "   ") != 400 || send(id, strings.Repeat("x", 1001)) != 400 || send(st.ID, "test") != 400 || send(id, "  Hard to read  ") != 200 {
+		t.Fatal("comment validation")
+	}
+	again, _, err := e.Peek(st.ID)
+	if err != nil || again == nil || again.Session.AttemptID != id || again.Session.Answered != 0 {
+		t.Fatal("comment disturbed question")
+	}
+	if _, err = e.Respond("me", st.ID, id, engine.Action{Kind: "skip"}); err != nil {
+		t.Fatal(err)
+	}
+	if send(id, "After the answer") != 200 {
+		t.Fatal("lost historical context")
+	}
+	if err := e.Runner.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	after, err := session.Get(e.DB, st.ID)
+	if err != nil || after.CurrentCard != "" || after.Skipped != 1 || after.Answered != 0 {
+		t.Fatalf("replay: %+v %v", after, err)
+	}
+	code, body, _ := get(t, ts, "/comments.json")
+	var notes []ledger.Event
+	if code != 200 || json.Unmarshal([]byte(body), &notes) != nil || len(notes) != 2 || notes[0].RefID != id || notes[0].CardID != c.View.CardID || notes[0].SessionID != st.ID || notes[0].Response != "Hard to read" || !strings.Contains(string(notes[0].Data), "fictional") {
+		t.Fatalf("bad batch: %.500s", body)
+	}
+	_, tok, err := e.CreateToken("script:review", []string{"read"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, b := api(t, ts, "GET", "/api/v1/events?verb=commented&after="+notes[0].ID, tok, "")
+	if code != 200 || len(b["events"].([]any)) != 1 {
+		t.Fatalf("cursor: %v", b)
 	}
 }
 
