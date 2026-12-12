@@ -681,11 +681,7 @@ func (s *Server) handlePackAsset(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if r.URL.Query().Get("rev") != "" {
-		w.Header().Set("Cache-Control", "public, max-age=604800, immutable")
-	} else {
-		w.Header().Set("Cache-Control", "no-cache")
-	}
+	w.Header().Set("Cache-Control", "public, max-age=604800, immutable")
 	w.Write(b)
 }
 

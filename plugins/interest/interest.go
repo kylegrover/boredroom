@@ -10,7 +10,6 @@ import (
 	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/config"
 	"github.com/kylegrover/boredroom/core/ledger"
-	"github.com/kylegrover/boredroom/core/model"
 )
 
 // Model implements model.Model.
@@ -48,7 +47,7 @@ type Rating struct {
 	Rating string `json:"rating"` // too_easy | too_hard | boring | bad
 }
 
-func (Model) Apply(tx *sql.Tx, ev *ledger.Event, _ *model.Env) error {
+func (Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 	switch ev.Verb {
 	case ledger.ConfigSet:
 		var c config.Change

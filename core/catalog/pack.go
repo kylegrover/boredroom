@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,61 +31,6 @@ type Manifest struct {
 type Pack struct {
 	Manifest Manifest
 	Batch    NoteBatch
-	FS       fs.FS // the pack folder, for assets
-	Origin   string
-}
-
-// Packs locates built-ins and the folders required by legacy imports.
-type Packs struct {
-	builtin fs.FS
-	dataDir string
-}
-
-// NewPacks returns a registry over the built-in packs and the data folder's
-// packs/ directory.
-func NewPacks(builtin fs.FS, dataDir string) *Packs {
-	return &Packs{builtin: builtin, dataDir: dataDir}
-}
-
-// Builtin lists the ids of the packs built into the binary.
-func (p *Packs) Builtin() []string {
-	if p.builtin == nil {
-		return nil
-	}
-	entries, _ := fs.ReadDir(p.builtin, ".")
-	var out []string
-	for _, e := range entries {
-		if e.IsDir() {
-			if _, err := fs.Stat(p.builtin, e.Name()+"/manifest.yaml"); err == nil {
-				out = append(out, e.Name())
-			}
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-// FS returns the folder of an installed or built-in pack.
-func (p *Packs) FS(id, origin string) (fs.FS, error) {
-	if id == "" || Slug(id) != id {
-		return nil, fmt.Errorf("invalid pack id %q", id)
-	}
-	if origin == "" || origin == "builtin" {
-		if p.builtin != nil {
-			if sub, err := fs.Sub(p.builtin, id); err == nil {
-				if _, err := fs.Stat(sub, "manifest.yaml"); err == nil {
-					return sub, nil
-				}
-			}
-		}
-	}
-	if p.dataDir != "" {
-		dir := filepath.Join(p.dataDir, "packs", id)
-		if _, err := os.Stat(filepath.Join(dir, "manifest.yaml")); err == nil {
-			return os.DirFS(dir), nil
-		}
-	}
-	return nil, fmt.Errorf("pack %q not found", id)
 }
 
 // PackImagePath distinguishes pack-relative images from links, which the
@@ -125,7 +69,7 @@ func LoadPack(f fs.FS, engineVersion string) (*Pack, error) {
 			return nil, fmt.Errorf("pack %s needs engine %s; this is %s", m.ID, m.Engine, engineVersion)
 		}
 	}
-	p := &Pack{Manifest: m, FS: f}
+	p := &Pack{Manifest: m}
 	kinds, _ := fs.Glob(f, "kinds/*.yaml")
 	sort.Strings(kinds)
 	for _, name := range kinds {

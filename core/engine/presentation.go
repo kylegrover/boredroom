@@ -52,15 +52,11 @@ func (e *Engine) loadPresentation(x ledger.Execer, sessionID, cardID string) (*p
 		return nil, sql.ErrNoRows
 	}
 	p := &presentation{event: evs[0]}
-	switch p.event.V {
-	case 1:
-		return p, ErrStaleCard // no way to verify the original grading inputs
-	case 2:
-		if err := p.event.DataInto(&p.data); err != nil {
-			return nil, err
-		}
-	default:
+	if p.event.V != 2 {
 		return nil, fmt.Errorf("unsupported presentation version %d", p.event.V)
+	}
+	if err := p.event.DataInto(&p.data); err != nil {
+		return nil, err
 	}
 	p.loaded, err = exercise.Load(x, e.Cat, cardID)
 	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, exercise.ErrMissingTemplate) {
@@ -97,10 +93,6 @@ func (e *Engine) loadPresentation(x ledger.Execer, sessionID, cardID string) (*p
 func (e *Engine) invalidate(tx *model.Tx, p *presentation) error {
 	ev := &ledger.Event{Actor: "system", Verb: ledger.Invalidated, TS: e.Now().UnixMilli(), RefID: p.event.ID,
 		SessionID: p.event.SessionID, CardID: p.event.CardID, NoteID: p.event.NoteID}
-	reason := "content_changed"
-	if p.event.V == 1 {
-		reason = "unverifiable_revision"
-	}
-	ev.SetData(map[string]string{"reason": reason})
+	ev.SetData(map[string]string{"reason": "content_changed"})
 	return tx.Emit(ev)
 }

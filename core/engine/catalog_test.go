@@ -20,25 +20,6 @@ func writePackFile(t *testing.T, dir, name, data string) {
 	}
 }
 
-func legacyPack(t *testing.T, e *engine.Engine) string {
-	t.Helper()
-	dir := filepath.Join(e.DataDir, "packs", "demo")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	writePackFile(t, dir, "manifest.yaml", "id: demo\nversion: 1\n")
-	writePackFile(t, dir, "notes.jsonl", `{"kind":"me/fact","fields":{"id":"one","text":"A fact","topic":"demo"}}`)
-	ev := &ledger.Event{Actor: "me", Verb: ledger.Proposed, V: 1}
-	ev.SetData(engine.ProposedData{Kind: "pack", Pack: "demo", Origin: "path", Version: "1", Hash: "e00d61a6c5a26b89"})
-	if err := ledger.Append(e.DB, ev); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.RebuildCatalog(); err != nil {
-		t.Fatal(err)
-	}
-	return dir
-}
-
 func TestPackRevisionsSurviveSnapshot(t *testing.T) {
 	e := openAt(t, t.TempDir())
 	dir := t.TempDir()
@@ -94,26 +75,22 @@ func TestPackRevisionsSurviveSnapshot(t *testing.T) {
 	}
 }
 
-func TestPackImportKeepsLegacyRevision(t *testing.T) {
-	e := openAt(t, t.TempDir())
-	dir := legacyPack(t, e)
-	// A text-only v2 import, from the old installed folder itself.
+func TestPackWithoutImages(t *testing.T) {
+	e := open(t)
+	dir := t.TempDir()
+	writePackFile(t, dir, "manifest.yaml", "id: demo\nversion: 1\n")
+	writePackFile(t, dir, "notes.jsonl", `{"kind":"me/fact","fields":{"id":"one","text":"A fact","topic":"demo"}}`)
 	if _, _, err := e.InstallPack(dir, "me"); err != nil {
 		t.Fatal(err)
 	}
-	installAll(t, e)
-	if err := e.RebuildCatalog(); err != nil {
-		t.Fatal(err)
-	}
-	before := dump(t, e)
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.RebuildCatalog(); err == nil || !strings.Contains(err.Error(), "e00d61a6c5a26b89") {
-		t.Fatalf("expected missing v1 revision, got %v", err)
+	if err := e.RebuildCatalog(); err != nil {
+		t.Fatal(err)
 	}
-	if !maps.Equal(before, dump(t, e)) {
-		t.Error("failed legacy replay changed the working catalog")
+	if !e.HasContent() {
+		t.Fatal("missing fact after rebuild")
 	}
 }
 
@@ -189,37 +166,6 @@ func TestPackImageIntegrity(t *testing.T) {
 	}
 	if !maps.Equal(before, dump(t, e)) {
 		t.Error("failed replay changed the working catalog")
-	}
-}
-
-func TestRebuildRejectsMissingOrChangedPack(t *testing.T) {
-	for _, problem := range []string{"missing", "changed"} {
-		t.Run(problem, func(t *testing.T) {
-			dir := t.TempDir()
-			e := openAt(t, dir)
-			installed := legacyPack(t, e)
-			before := dump(t, e)
-			if before["card"] == "" {
-				t.Fatal("demo pack has no cards")
-			}
-			switch problem {
-			case "missing":
-				if err := os.Rename(installed, installed+".away"); err != nil {
-					t.Fatal(err)
-				}
-			case "changed":
-				// A valid, empty batch under exactly the same manifest version.
-				if err := os.WriteFile(filepath.Join(installed, "notes.jsonl"), nil, 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := e.RebuildCatalog(); err == nil || !strings.Contains(err.Error(), "demo") {
-				t.Errorf("expected rebuild error identifying the pack, got %v", err)
-			}
-			if after := dump(t, e); !maps.Equal(before, after) {
-				t.Errorf("failed rebuild changed catalog or models: %d cards -> %d", strings.Count(before["card"], "\n"), strings.Count(after["card"], "\n"))
-			}
-		})
 	}
 }
 

@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
 	"regexp"
 	"strings"
 
+	"github.com/kylegrover/boredroom/core/app"
 	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/core/model"
@@ -25,12 +27,23 @@ func (d ProposedData) revision() (string, error) {
 	}{d.Manifest, d.Batch, d.Assets})
 }
 
-func (e *Engine) syncPack(p *catalog.Pack, origin, actor string) (catalog.Stats, error) {
+// InstallPack imports a folder as a complete revision. Changed notes keep
+// their IDs; notes missing from this revision are retired.
+func (e *Engine) InstallPack(dir, actor string) (*catalog.Pack, catalog.Stats, error) {
 	var st catalog.Stats
-	d := ProposedData{Kind: "pack", Pack: p.Manifest.ID, Version: p.Manifest.Version, Origin: origin,
-		Manifest: &p.Manifest, Batch: &p.Batch, Assets: make(map[string]string)}
-	err := e.Runner.Write(func(tx *model.Tx) error {
-		if err := importImages(tx, p.FS, d.Assets); err != nil {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, st, err
+	}
+	defer root.Close()
+	f := root.FS()
+	p, err := catalog.LoadPack(f, app.Version)
+	if err != nil {
+		return nil, st, err
+	}
+	d := ProposedData{Kind: "pack", Manifest: &p.Manifest, Batch: &p.Batch, Assets: make(map[string]string)}
+	err = e.Runner.Write(func(tx *model.Tx) error {
+		if err := importImages(tx, f, d.Assets); err != nil {
 			return err
 		}
 		var err error
@@ -48,7 +61,7 @@ func (e *Engine) syncPack(p *catalog.Pack, origin, actor string) (catalog.Stats,
 		return tx.Emit(ev)
 	})
 	e.Cat.Invalidate()
-	return st, err
+	return p, st, err
 }
 
 var imagePath = regexp.MustCompile(`^assets/[A-Za-z0-9._/-]+\.(svg|png|jpe?g|webp)$`)
@@ -103,12 +116,13 @@ func importImages(x ledger.Execer, f fs.FS, assets map[string]string) error {
 // Never consult a folder for a v2 event, even when a blob is missing.
 func (e *Engine) applyRevision(x ledger.Execer, d ProposedData) (catalog.Stats, error) {
 	var st catalog.Stats
-	if d.Manifest == nil || d.Batch == nil || d.Pack == "" || d.Manifest.ID != d.Pack || d.Manifest.Version != d.Version {
-		return st, fmt.Errorf("incomplete pack revision for %q", d.Pack)
+	if d.Manifest == nil || d.Batch == nil || d.Manifest.ID == "" || d.Manifest.Version == "" {
+		return st, errors.New("incomplete pack revision")
 	}
+	id := d.Manifest.ID
 	hash, err := d.revision()
 	if err != nil || hash != d.Hash {
-		return st, fmt.Errorf("pack %q %s: revision checksum mismatch", d.Pack, d.Version)
+		return st, fmt.Errorf("pack %q %s: revision checksum mismatch", id, d.Manifest.Version)
 	}
 	for name, sum := range d.Assets {
 		if !validImage(name) {
@@ -116,25 +130,31 @@ func (e *Engine) applyRevision(x ledger.Execer, d ProposedData) (catalog.Stats, 
 		}
 		var b []byte
 		if err := x.QueryRow(`SELECT data FROM pack_blob WHERE sha256=?`, sum).Scan(&b); err != nil {
-			return st, fmt.Errorf("pack %q image %q (%s): %w", d.Pack, name, sum, err)
+			return st, fmt.Errorf("pack %q image %q (%s): %w", id, name, sum, err)
 		}
 		if digest(b) != sum {
-			return st, fmt.Errorf("pack %q image %q: checksum mismatch", d.Pack, name)
+			return st, fmt.Errorf("pack %q image %q: checksum mismatch", id, name)
 		}
 		if _, err := x.Exec(`INSERT INTO pack_asset(pack, revision, path, sha256) VALUES (?,?,?,?)
-			ON CONFLICT(pack, revision, path) DO NOTHING`, d.Pack, hash, name, sum); err != nil {
+			ON CONFLICT(pack, revision, path) DO NOTHING`, id, hash, name, sum); err != nil {
 			return st, err
 		}
 	}
-	p := &catalog.Pack{Manifest: *d.Manifest, Batch: *d.Batch}
-	st, err = e.applyPack(x, p, d.Origin, hash)
+	src := "pack:" + id
+	if err := e.Cat.EnsureSource(x, src, "pack", d.Manifest.Version, "path"); err != nil {
+		return st, err
+	}
+	if _, err := x.Exec(`UPDATE source SET cursor=? WHERE id=?`, hash, src); err != nil {
+		return st, err
+	}
+	st, err = e.Cat.Apply(x, src, src, *d.Batch, true)
 	if err != nil {
 		return st, err
 	}
 	if err := e.validateImages(x, d); err != nil {
 		return st, err
 	}
-	_, err = x.Exec(`UPDATE note SET pack_revision=? WHERE source_id=? AND status='active'`, hash, "pack:"+d.Pack)
+	_, err = x.Exec(`UPDATE note SET pack_revision=? WHERE source_id=? AND status='active'`, hash, src)
 	return st, err
 }
 
@@ -150,31 +170,17 @@ func (e *Engine) validateImages(x ledger.Execer, d ProposedData) error {
 			}
 			name, relative := catalog.PackImagePath(catalog.FieldString(v))
 			if relative && d.Assets[name] == "" {
-				return fmt.Errorf("pack %q: missing or unsupported image %q", d.Pack, name)
+				return fmt.Errorf("pack %q: missing or unsupported image %q", d.Manifest.ID, name)
 			}
 		}
 	}
 	return nil
 }
 
-// PackImage resolves a pinned URL or the unversioned alias for today's image.
-// Only legacy imports use the original folder.
+// PackImage reads only the specified revision, never a mutable folder.
 func (e *Engine) PackImage(id, revision, name string) ([]byte, error) {
-	if id == "" || catalog.Slug(id) != id || !validImage(name) {
+	if id == "" || catalog.Slug(id) != id || revision == "" || !validImage(name) {
 		return nil, fs.ErrNotExist
-	}
-	if revision == "" {
-		var origin string
-		if err := e.DB.QueryRow(`SELECT coalesce(origin,''), coalesce(cursor,'') FROM source WHERE id=?`, "pack:"+id).Scan(&origin, &revision); err != nil {
-			return nil, err
-		}
-		if len(revision) != sha256.Size*2 { // v1: truncated file checksum or no checksum
-			f, err := e.Cat.Packs.FS(id, origin)
-			if err != nil {
-				return nil, err
-			}
-			return fs.ReadFile(f, name)
-		}
 	}
 	var b []byte
 	err := e.DB.QueryRow(`SELECT b.data FROM pack_asset a JOIN pack_blob b ON b.sha256=a.sha256

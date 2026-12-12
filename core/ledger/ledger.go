@@ -239,9 +239,9 @@ func List(x Execer, f Filter) ([]*Event, error) {
 	}
 	if f.ConceptID != "" {
 		// Use the same historical links as the projections, even when the
-		// card has since left the catalog. Older events have no snapshot.
+		// card has since left the catalog. Other actions have no assessment.
 		add(`(concept_id = ? OR CASE
-			WHEN v=2 AND verb IN ('presented','answered','revealed','asserted','finished')
+			WHEN verb IN ('presented','answered','revealed','asserted','finished')
 			THEN EXISTS (SELECT 1 FROM json_each(event.data, '$.assessment.concepts')
 			             WHERE json_extract(value, '$.id') = ?)
 			ELSE card_id IN (SELECT card_id FROM card_concept WHERE concept_id = ?)

@@ -104,7 +104,7 @@ func run(args []string) error {
 	} else if _, err := os.Stat(filepath.Join(*dataDir, app.DBFile)); err != nil {
 		return fmt.Errorf("no instance in %s; run `%s init` first, or pass --data", *dataDir, app.Name)
 	}
-	e, err := engine.Open(*dataDir, nil)
+	e, err := engine.Open(*dataDir)
 	if err != nil {
 		return err
 	}

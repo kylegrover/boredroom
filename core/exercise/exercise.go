@@ -269,12 +269,8 @@ func AssetURL(n *catalog.Note, v string) string {
 	if !relative {
 		return v
 	}
-	if pack, ok := strings.CutPrefix(n.SourceID, "pack:"); ok {
-		u := "/packs/" + url.PathEscape(pack) + "/" + name
-		if n.PackRevision != "" {
-			u += "?rev=" + n.PackRevision
-		}
-		return u
+	if pack, ok := strings.CutPrefix(n.SourceID, "pack:"); ok && n.PackRevision != "" {
+		return "/packs/" + url.PathEscape(pack) + "/" + name + "?rev=" + n.PackRevision
 	}
 	return ""
 }

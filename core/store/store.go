@@ -38,11 +38,33 @@ func Open(path string) (*sql.DB, error) {
 	// One learner, one writer: a single connection keeps writes serialised
 	// and makes an in-memory database behave like a file.
 	db.SetMaxOpenConns(1)
-	if err := db.Ping(); err != nil {
+	if err := checkFormat(db); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return db, nil
+}
+
+// SQLite's application ID identifies this file format; schema migrations
+// version it. Only stamp an empty database, never adopt an unknown ledger.
+func checkFormat(db *sql.DB) error {
+	const appID = 0x42524f4d // BROM
+	var id int
+	if err := db.QueryRow("PRAGMA application_id").Scan(&id); err != nil {
+		return err
+	}
+	if id == appID {
+		return nil
+	}
+	var empty bool
+	if err := db.QueryRow("SELECT NOT EXISTS (SELECT 1 FROM sqlite_schema)").Scan(&empty); err != nil {
+		return err
+	}
+	if id != 0 || !empty {
+		return fmt.Errorf("unsupported database format; use --data with a fresh folder and re-import your packs")
+	}
+	_, err := db.Exec(fmt.Sprintf("PRAGMA application_id = %d", appID))
+	return err
 }
 
 // Migration is one forward-only schema step.

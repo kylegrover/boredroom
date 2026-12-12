@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math/rand/v2"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func open(t *testing.T) *engine.Engine {
 
 func openAt(t *testing.T, dir string) *engine.Engine {
 	t.Helper()
-	e, err := engine.Open(dir, nil)
+	e, err := engine.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -386,29 +387,12 @@ func TestRebuildWithoutAssessedCard(t *testing.T) {
 	}
 }
 
-func TestLegacyAndIncompleteAssessment(t *testing.T) {
-	dir := t.TempDir()
-	e := openAt(t, dir)
+func TestIncompleteAssessment(t *testing.T) {
+	e := open(t)
 	c := presentWord(t, e, wordBatch())
-	// Simulate an old database whose projections are behind the ledger.
-	legacy := &ledger.Event{Actor: "me", Verb: ledger.Answered, V: 1, CardID: c.View.CardID,
-		SessionID: c.Session.ID, Correct: ledger.Bool(true), Data: json.RawMessage(`{"options":0}`)}
-	if err := ledger.Append(e.DB, legacy); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.Close(); err != nil {
-		t.Fatal(err)
-	}
-	e = openAt(t, dir)
-	stored, err := ledger.Get(e.DB, legacy.ID)
-	if err != nil || stored.V != 1 || string(stored.Data) != string(legacy.Data) {
-		t.Fatalf("legacy event changed: %+v, %v", stored, err)
-	}
+	answerRight(t, e, c)
 	before := dump(t, e)
-	if before["d_concept"] != "demo.colors|0.4|1|\n" || before["d_card_memory"] == "" {
-		t.Fatal("legacy answer not replayed")
-	}
-	// A v2 event without a prior must not silently use zero or today's card.
+	// Missing inputs must never be inferred from today's catalog.
 	bad := &ledger.Event{Actor: "me", Verb: ledger.Answered, V: 2, CardID: c.View.CardID, Correct: ledger.Bool(true),
 		Data: json.RawMessage(`{"assessment":{"concepts":[{"id":"demo.colors","weight":1}],"schedule":"srs"}}`)}
 	if err := ledger.Append(e.DB, bad); err != nil {
@@ -419,6 +403,36 @@ func TestLegacyAndIncompleteAssessment(t *testing.T) {
 	}
 	if after := dump(t, e); after["d_concept"] != before["d_concept"] || after["d_card_memory"] != before["d_card_memory"] {
 		t.Error("failed rebuild replaced the last good projections")
+	}
+}
+
+func TestUnsupportedOutcome(t *testing.T) {
+	e := open(t)
+	c := presentWord(t, e, wordBatch())
+	bad := &ledger.Event{Actor: "me", Verb: ledger.Answered, V: 1, CardID: c.View.CardID, Correct: ledger.Bool(true)}
+	if err := ledger.Append(e.DB, bad); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Runner.Rebuild(); err == nil {
+		t.Fatal("replayed unsupported outcome against today's card")
+	}
+}
+
+func TestUnrecognizedDatabase(t *testing.T) {
+	dir := t.TempDir()
+	e := openAt(t, dir)
+	installAll(t, e)
+	if _, err := e.DB.Exec("PRAGMA application_id = 0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if reopened, err := engine.Open(dir); err == nil {
+		reopened.Close()
+		t.Fatal("opened an unmarked database")
+	} else if !strings.Contains(err.Error(), "--data") {
+		t.Fatalf("expected fresh instance instructions, got %v", err)
 	}
 }
 

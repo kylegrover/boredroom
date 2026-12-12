@@ -19,7 +19,7 @@ import (
 
 func setup(t *testing.T) (*engine.Engine, *httptest.Server) {
 	t.Helper()
-	e, err := engine.Open("", nil)
+	e, err := engine.Open("")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,14 +93,16 @@ func TestPackImagesSurviveReimport(t *testing.T) {
 	if err := e.RebuildCatalog(); err != nil {
 		t.Fatal(err)
 	}
-	for path, want := range map[string]string{first: old, second: changed, "/packs/demo/assets/circle.svg": changed} {
+	for path, want := range map[string]string{first: old, second: changed} {
 		code, body, h := get(t, ts, path)
 		if code != 200 || body != want || !strings.Contains(h.Get("Content-Security-Policy"), "sandbox") {
 			t.Errorf("%s: got %d or incorrect image/headers", path, code)
 		}
 	}
-	if code, _, _ := get(t, ts, "/packs/demo/assets/circle.svg?rev=missing"); code != 404 {
-		t.Errorf("unknown revision got %d", code)
+	for _, suffix := range []string{"", "?rev=missing"} {
+		if code, _, _ := get(t, ts, "/packs/demo/assets/circle.svg"+suffix); code != 404 {
+			t.Errorf("missing or unknown revision %q got %d", suffix, code)
+		}
 	}
 }
 

@@ -50,7 +50,7 @@ func sigmoid(z float64) float64 { return 1 / (1 + math.Exp(-z)) }
 // Levels an assertion seeds a concept with, in logits.
 var assertLevels = map[string]float64{"know": 2.0, "some": 0.0, "new": -2.0}
 
-func (Model) Apply(tx *sql.Tx, ev *ledger.Event, env *model.Env) error {
+func (Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 	switch ev.Verb {
 	case ledger.Asserted:
 		var d struct {
@@ -70,7 +70,7 @@ func (Model) Apply(tx *sql.Tx, ev *ledger.Event, env *model.Env) error {
 			return err
 		}
 		if ev.CardID != "" && d.Level == "know" {
-			return update(tx, env, ev, true, 0)
+			return update(tx, ev, true, 0)
 		}
 		return nil
 	case ledger.Answered:
@@ -85,19 +85,19 @@ func (Model) Apply(tx *sql.Tx, ev *ledger.Event, env *model.Env) error {
 		if d.Options > 1 {
 			guess = 1 / float64(d.Options)
 		}
-		return update(tx, env, ev, *ev.Correct, guess)
+		return update(tx, ev, *ev.Correct, guess)
 	case ledger.Revealed:
 		if ev.CardID == "" {
 			return nil
 		}
-		return update(tx, env, ev, false, 0)
+		return update(tx, ev, false, 0)
 	}
 	return nil
 }
 
-func update(tx *sql.Tx, env *model.Env, ev *ledger.Event, correct bool, guess float64) error {
-	card, err := env.AssessedCard(tx, ev)
-	if err != nil || card == nil || len(card.Concepts) == 0 {
+func update(tx *sql.Tx, ev *ledger.Event, correct bool, guess float64) error {
+	card, err := model.AssessedCard(ev)
+	if err != nil {
 		return err
 	}
 	theta, total := 0.0, 0.0

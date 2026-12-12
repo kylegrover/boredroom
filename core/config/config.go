@@ -85,7 +85,7 @@ type Change struct {
 	New any    `json:"new"` // nil removes the key (back to the default)
 }
 
-func (Model) Apply(tx *sql.Tx, ev *ledger.Event, _ *model.Env) error {
+func (Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 	if ev.Verb != ledger.ConfigSet {
 		return nil
 	}

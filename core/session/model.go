@@ -7,7 +7,6 @@ import (
 	"database/sql"
 
 	"github.com/kylegrover/boredroom/core/ledger"
-	"github.com/kylegrover/boredroom/core/model"
 )
 
 // Model projects session events into d_session.
@@ -44,7 +43,7 @@ type EndData struct {
 	Reason string `json:"reason"` // done | enough | empty | idle
 }
 
-func (Model) Apply(tx *sql.Tx, ev *ledger.Event, _ *model.Env) error {
+func (Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 	if ev.SessionID == "" {
 		return nil
 	}

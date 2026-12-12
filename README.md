@@ -13,7 +13,9 @@ to an append-only ledger; what the page shows (memory strength, skill per
 topic, settings) is rebuilt from that ledger, so nothing is lost and any
 derived state can be recomputed.
 
-Status: first draft. It works end to end on one machine for one person.
+Status: pre-release. Development databases are disposable. If an older
+build's database is rejected, start with a fresh `--data` folder and re-import
+your packs and settings. There is no pre-release history conversion.
 
 ## What it does
 
@@ -157,7 +159,7 @@ and `catalog/{source}` (add or change a source's kinds, concepts and notes).
 
 ### Card history
 
-New card outcomes (event `v: 2`) record the concept weights, difficulty prior
+Card outcomes (event `v: 2`) record the concept weights, difficulty prior
 and schedule in `data.assessment`. A session outcome references the original
 presentation by `ref_id`. If the question or grading inputs change while it
 is open, the engine closes that presentation without grading it or counting
@@ -165,9 +167,8 @@ it as a skip. Direct card answers and assertions through `POST /api/v1/events`
 use the catalog at ingestion, not at a client-supplied timestamp. Their data
 must be a JSON object if supplied; `assessment` and `ref_id` are reserved.
 
-Older outcomes lack these inputs. Rebuilds warn when they need the legacy
-fallback: use the current card if available, otherwise skip its model update.
-This cannot recover original credit after an edit. The ledger is unchanged.
+Rebuilds reject missing or unsupported assessment data instead of assigning
+credit using today's catalog.
 
 ## Content
 
@@ -212,7 +213,7 @@ A pack is the same batch as files: a folder with `manifest.yaml`,
 removed ones. Starting the server does not import changes. See
 [examples/packs/demo](examples/packs/demo) for every exercise type.
 
-New imports (pack event `v: 2`) store the manifest, full batch and image
+Imports (pack event `v: 2`) store the manifest, full batch and image
 checksums in the ledger. Local images (SVG, PNG, JPEG or WebP, up to 32 MiB
 each) are stored once per SHA-256 digest in the same database. Image URLs
 include the pack revision, so replacing a file does not change a previously
@@ -221,15 +222,9 @@ External URLs are links, not archived copies.
 
 **Back up the database, not just the JSONL export.** Database snapshots
 include these images; ledger exports include their checksums but not the
-bytes. New imports no longer need the original folder after a successful
-import. A missing image or checksum mismatch stops a catalog rebuild without
-replacing the working catalog or models.
-
-**Older pack events (v1)** only recorded metadata. Keep the original pack
-folders and assets: `rebuild catalog` still needs the matching YAML and JSONL
-files for each legacy import, even after a later re-import. Old checksums
-don't cover images. `rebuild` without `catalog` uses the existing catalog and
-needs no pack files.
+bytes. You don't need the original folder after a successful import. A missing
+image or checksum mismatch stops a catalog rebuild without replacing the
+working catalog or models.
 
 ## Layout
 

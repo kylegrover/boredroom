@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/ledger"
 )
 
@@ -19,20 +18,13 @@ type Model interface {
 	Version() int
 	// Reset drops and recreates the model's own tables (prefix d_ or p_).
 	Reset(tx *sql.Tx) error
-	Apply(tx *sql.Tx, ev *ledger.Event, env *Env) error
-}
-
-// Env is what a model may read while applying an event.
-type Env struct {
-	Cat          *catalog.Catalog
-	warnedLegacy bool
+	Apply(tx *sql.Tx, ev *ledger.Event) error
 }
 
 // Runner appends events and keeps every model's tables in step with them,
 // in the same transaction.
 type Runner struct {
 	DB     *sql.DB
-	Env    *Env
 	mu     sync.Mutex
 	models []Model
 	// OnCommit, if set, is called with the events of each committed write.
@@ -41,8 +33,8 @@ type Runner struct {
 
 // NewRunner makes a runner over models, applied in the given order. Put the
 // config model first: others read config from its table.
-func NewRunner(db *sql.DB, env *Env, models ...Model) *Runner {
-	return &Runner{DB: db, Env: env, models: models}
+func NewRunner(db *sql.DB, models ...Model) *Runner {
+	return &Runner{DB: db, models: models}
 }
 
 // Models returns the registered models.
@@ -68,7 +60,7 @@ func (t *Tx) Emit(e *ledger.Event) error {
 		return nil // models are rebuilt after commit
 	}
 	for _, m := range t.r.models {
-		if err := m.Apply(t.Tx, e, t.r.Env); err != nil {
+		if err := m.Apply(t.Tx, e); err != nil {
 			return fmt.Errorf("model %s: %w", m.ID(), err)
 		}
 	}
@@ -187,11 +179,9 @@ func (r *Runner) rebuildLocked(ids []string, prepare func(*sql.Tx) error) error 
 			return fmt.Errorf("reset %s: %w", m.ID(), err)
 		}
 	}
-	env := *r.Env
-	env.warnedLegacy = false
 	err = ledger.Replay(tx, func(e *ledger.Event) error {
 		for _, m := range targets {
-			if err := m.Apply(tx, e, &env); err != nil {
+			if err := m.Apply(tx, e); err != nil {
 				return fmt.Errorf("model %s: %w", m.ID(), err)
 			}
 		}

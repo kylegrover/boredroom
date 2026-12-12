@@ -92,12 +92,11 @@ type Catalog struct {
 	mu     sync.RWMutex
 	kinds  map[string]*KindSpec
 	byKind map[string][]*Note
-	Packs  *Packs
 }
 
-// New returns an empty catalog with the given pack registry.
-func New(p *Packs) *Catalog {
-	return &Catalog{kinds: map[string]*KindSpec{}, byKind: map[string][]*Note{}, Packs: p}
+// New returns an empty catalog.
+func New() *Catalog {
+	return &Catalog{kinds: map[string]*KindSpec{}, byKind: map[string][]*Note{}}
 }
 
 // Invalidate drops the caches; call it after committing a catalog write.
