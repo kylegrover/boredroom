@@ -196,7 +196,7 @@ func (e *Engine) Advance(actor, sessionID string) (*Shown, error) {
 			}
 			ev := &ledger.Event{Actor: actor, Verb: ledger.Presented, V: 2, CardID: pick.CardID, NoteID: l.Note.ID,
 				SessionID: s.ID, TS: e.Now().UnixMilli()}
-			ev.SetData(presentedData{Presented: *p, Pool: pick.Pool, Predicted: elo.Predict(tx, l.Card, len(v.Options)),
+			ev.SetData(presentedData{Presented: *p, Pool: pick.Pool, Predicted: elo.Predict(tx, l.Card, v.OptionCount()),
 				Assessment: model.AssessmentFor(l.Card), Revision: revision, ViewHash: viewHash})
 			if err := tx.Emit(ev); err != nil {
 				return err
@@ -283,7 +283,7 @@ func (e *Engine) Respond(actor, sessionID, cardID, attemptID string, a Action) (
 			if err != nil {
 				return err
 			}
-			data := map[string]any{"options": len(pd.Options), "expected": res.Expected, "given": res.Given, "note": res.Note}
+			data := map[string]any{"options": p.view.OptionCount(), "expected": res.Expected, "given": res.Given, "note": res.Note}
 			if res.Judged != "" {
 				data["judged"] = res.Judged
 			}

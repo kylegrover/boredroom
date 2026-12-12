@@ -36,10 +36,11 @@ func fingerprint(v any) (string, error) {
 }
 
 type presentation struct {
-	event  *ledger.Event
-	data   presentedData
-	loaded *exercise.Loaded
-	view   *exercise.View
+	event       *ledger.Event
+	data        presentedData
+	loaded      *exercise.Loaded
+	view        *exercise.View
+	staleReason string
 }
 
 // loadPresentation checks the same revision on resume, before asking a
@@ -53,7 +54,19 @@ func (e *Engine) loadPresentation(x ledger.Execer, s *session.State) (*presentat
 		return nil, errors.New("inconsistent presentation")
 	}
 	cardID := s.CurrentCard
-	p := &presentation{event: ev}
+	p := &presentation{event: ev, staleReason: "content_changed"}
+	// A different session can show this same target before either answer
+	// arrives. Once feedback was available, the other check is not fresh.
+	// Even a later void cannot unshow an answer.
+	var intervening bool
+	if err := x.QueryRow(`SELECT EXISTS(SELECT 1 FROM event WHERE card_id=? AND id>?
+  AND verb IN ('answered','revealed','finished'))`, cardID, ev.ID).Scan(&intervening); err != nil {
+		return nil, err
+	}
+	if intervening {
+		p.staleReason = "target_resolved"
+		return p, ErrStaleCard
+	}
 	if p.event.V != 2 {
 		return nil, fmt.Errorf("unsupported presentation version %d", p.event.V)
 	}
@@ -92,7 +105,7 @@ func (e *Engine) loadPresentation(x ledger.Execer, s *session.State) (*presentat
 }
 
 func (p *presentation) evidence(verb string, j judgeResult) model.Evidence {
-	d := model.Evidence{Version: 1, Format: p.view.Exercise, Options: len(p.view.Options), Purpose: p.data.Pool, Assistance: "none", Method: "completion/v1"}
+	d := model.Evidence{Version: 1, Format: p.view.Exercise, Options: p.view.OptionCount(), Purpose: p.data.Pool, Assistance: "none", Method: "completion/v1"}
 	switch {
 	case verb == ledger.Asserted || d.Format == "reveal":
 		d.Kind = "self_report"
@@ -103,11 +116,11 @@ func (p *presentation) evidence(verb string, j judgeResult) model.Evidence {
 		d.Method = "reveal/v1"
 	case d.Format == "fact":
 		d.Kind = "exposure"
-	case d.Format == "read":
+	case d.Format == "read" || p.loaded.T.GradingFor(d.Format) == "none":
 		d.Kind = "engagement"
 	default:
 		d.Kind = "independent"
-		if d.Purpose == "early" {
+		if d.Purpose == "early" || (d.Format == "map" || d.Format == "choice") && d.Options < 2 {
 			d.Kind = "practice"
 		}
 		d.Method = d.Format + "/v1"
@@ -184,6 +197,6 @@ func (p *presentation) validate(a Action) error {
 func (e *Engine) invalidate(tx *model.Tx, p *presentation) error {
 	ev := &ledger.Event{Actor: "system", Verb: ledger.Invalidated, TS: e.Now().UnixMilli(), RefID: p.event.ID,
 		SessionID: p.event.SessionID, CardID: p.event.CardID, NoteID: p.event.NoteID}
-	ev.SetData(map[string]string{"reason": "content_changed"})
+	ev.SetData(map[string]string{"reason": p.staleReason})
 	return tx.Emit(ev)
 }

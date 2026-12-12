@@ -79,6 +79,20 @@ type View struct {
 	Numeric     bool     `json:"numeric"`
 }
 
+// OptionCount includes actual clickable shapes, not background geography.
+func (v *View) OptionCount() int {
+	if v.Map == nil || !v.Map.Clickable {
+		return len(v.Options)
+	}
+	n := 0
+	for _, s := range v.Map.Shapes {
+		if s.Value != "" {
+			n++
+		}
+	}
+	return n
+}
+
 // Response is what the learner sent back.
 type Response struct {
 	Value  string   // choice value, typed text, clicked shape
@@ -415,6 +429,9 @@ func Grade(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented, r Res
 	t := l.T
 	res := Result{Given: r.Value, Extra: catalog.Expand(t.Extra, l.Note.Fields)}
 	ex := p.exercise(t)
+	if t.GradingFor(ex) == "none" {
+		return res, nil
+	}
 	switch ex {
 	case "choice", "map":
 		valid := p.Mode == "locate"

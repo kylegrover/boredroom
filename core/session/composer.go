@@ -197,7 +197,7 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 			}
 			tmpl := k.Templates[c.template]
 			sc.format = exercise.ChooseFormat(prefs, &catalog.Card{Concepts: c.concepts}, tmpl, rnd)
-			if c.schedule == "srs" && (sc.format == "read" || sc.format == "fact" || sc.format == "reveal") {
+			if c.schedule == "srs" && (tmpl.GradingFor(sc.format) == "none" || sc.format == "reveal") {
 				sc.score = w
 				light = append(light, sc)
 				continue

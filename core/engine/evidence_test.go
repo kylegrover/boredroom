@@ -11,6 +11,64 @@ import (
 	"github.com/kylegrover/boredroom/core/session"
 )
 
+func TestOverlappingTargets(t *testing.T) {
+	for _, kind := range []string{"answer", "reveal"} {
+		t.Run(kind, func(t *testing.T) {
+			e := open(t)
+			a := presentWord(t, e, wordBatch())
+			b := termRound(t, e)
+			if _, err := e.Respond("me", a.Session.ID, a.View.CardID, a.Session.AttemptID, engine.Action{Kind: kind, Response: exercise.Response{Value: "blue"}}); err != nil {
+				t.Fatal(err)
+			}
+			before := dump(t, e)
+			if _, err := e.Respond("me", b.Session.ID, b.View.CardID, b.Session.AttemptID, engine.Action{Kind: "answer", Response: exercise.Response{Value: "blue"}}); err != engine.ErrStaleCard {
+				t.Errorf("accepted overlapping attempt: %v", err)
+			}
+			after := dump(t, e)
+			if after["d_concept"] != before["d_concept"] || after["d_card_memory"] != before["d_card_memory"] {
+				t.Fatal("second credit")
+			}
+		})
+	}
+}
+
+func TestUnscoredExercises(t *testing.T) {
+	for _, format := range []string{"choice", "order"} {
+		t.Run(format, func(t *testing.T) {
+			e := open(t)
+			b := wordBatch()
+			k := &b.Kinds[0]
+			tmpl := k.Templates["recall"]
+			tmpl.Exercise = format
+			if format == "order" {
+				tmpl.Grading = "none"
+				tmpl.Items = "items"
+				k.Fields["items"] = catalog.FieldSpec{Type: "list"}
+				b.Notes[0].Fields["items"] = []any{"one", "two"}
+			} else {
+				tmpl.Options = &catalog.OptionsSpec{From: "word", N: 3}
+			}
+			k.Templates["recall"] = tmpl
+			if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
+				t.Fatal(err)
+			}
+			s, err := e.StartSession("me", true, "test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err := e.Advance("me", s.ID)
+			if err != nil || c == nil {
+				t.Fatalf("advance: %v", err)
+			}
+			answerRight(t, e, c)
+			sum, err := e.LearnerSummary()
+			if err != nil || sum.AnsweredDay != 0 || sum.Limits.NewToday != 0 || dump(t, e)["d_card_memory"] != "" || dump(t, e)["d_concept"] != "" {
+				t.Fatalf("unearned credit: %+v %v", sum, err)
+			}
+		})
+	}
+}
+
 func TestSharedTargetPractice(t *testing.T) {
 	e := open(t)
 	c := presentWord(t, e, wordBatch())
