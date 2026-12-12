@@ -255,6 +255,12 @@ Missing, stale or already resolved attempts conflict (409). Use `answer` for a
 graded exercise, `ack` for a fact, `finish` for a reading, or `skip` to move on.
 Voiding an outcome removes its credit without reopening the attempt.
 
+Self-assessment is separate. For flip cards with `can_remind`, submit a
+`self` rating from 1 to 4 and optionally `remind_days` of 1, 3 or 7. This
+requests a one-time reminder in a round, starting on that local calendar
+day. Without one, the card rests for today and can turn up casually later.
+There is no notification, FSRS review, accuracy credit or budget charge.
+
 ### Card history
 
 Card outcomes (event `v: 3`) record the concept weights, difficulty prior

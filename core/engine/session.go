@@ -229,10 +229,11 @@ func (e *Engine) Advance(actor, sessionID string) (*Shown, error) {
 
 // Action is something the learner did to the current card.
 type Action struct {
-	Kind      string // answer | reveal | skip | open | finish | ack | rate | know | steer
-	Response  exercise.Response
-	Rating    string // rate: too_easy | too_hard | boring | bad
-	Direction string // steer: more | less | off
+	RemindDays int    // optional one-time reminder for a self-grade
+	Kind       string // answer | reveal | skip | open | finish | ack | rate | know | steer
+	Response   exercise.Response
+	Rating     string // rate: too_easy | too_hard | boring | bad
+	Direction  string // steer: more | less | off
 }
 
 // Outcome is what an action led to.
@@ -319,6 +320,10 @@ func (e *Engine) resolve(tx *model.Tx, actor string, p *presentation, a Action, 
 			return err
 		}
 		data := map[string]any{"options": p.view.OptionCount(), "expected": res.Expected, "given": res.Given, "note": res.Note}
+		if a.RemindDays != 0 {
+			data["remind_at"] = session.DayStart(tx, now).AddDate(0, 0, a.RemindDays).UnixMilli()
+			out.Message = "Self-assessment saved with a reminder."
+		}
 		if res.Judged != "" {
 			data["judged"] = res.Judged
 		}

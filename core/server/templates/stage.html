@@ -69,6 +69,8 @@
 
 {{else if eq $v.Exercise "reveal"}}
 <div class="back" hidden><p class="answer-text">{{$v.Answer}}</p>{{if $v.Extra}}<p class="extra">{{$v.Extra}}</p>{{end}}
+<p class="hint">Self-assessment only. This won’t count toward tested accuracy.</p>
+{{if $v.CanRemind}}<label>Show again in a round <select name="remind_days"><option value="0">No reminder</option><option value="1">Tomorrow</option><option value="3">In 3 days</option><option value="7">In a week</option></select></label>{{end}}
 <p class="hint">How well did you know it?</p>
 <div class="grades"><button type="submit" name="self" value="1" data-key="1">Didn't know</button><button type="submit" name="self" value="2" data-key="2">Hard</button><button type="submit" name="self" value="3" data-key="3" class="primary">Knew it</button><button type="submit" name="self" value="4" data-key="4">Easy</button></div></div>
 <div class="row front"><button type="button" class="primary show-back" data-key=" ">Show answer</button></div>

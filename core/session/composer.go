@@ -19,7 +19,7 @@ import (
 // Pick is the composer's choice for the next card, with the reason.
 type Pick struct {
 	CardID string
-	Pool   string // due | new | light | early
+	Pool   string // due | new | light | early | reminder
 	Format string
 }
 
@@ -169,7 +169,11 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	}
 	prefs := config.Formats(x)
 	counts := map[[2]string]int{}
-	var due, fresh, light, early []scored
+	var due, fresh, light, early, reminders []scored
+	self, err := selfReminders(x, DayStart(x, now))
+	if err != nil {
+		return nil, err
+	}
 	nowMS := now.UnixMilli()
 	for _, c := range cands {
 		if shown[c.id] || recent[c.id] || intr.Flagged(c.id) || c.done {
@@ -197,6 +201,15 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 			}
 			tmpl := k.Templates[c.template]
 			sc.format = exercise.ChooseFormat(prefs, &catalog.Card{Concepts: c.concepts}, tmpl, rnd)
+			if sc.format == "reveal" && tmpl.Exercise == "reveal" && c.schedule == "srs" {
+				if at, ok := self[c.id]; ok {
+					if at <= nowMS {
+						sc.score = float64(nowMS - at)
+						reminders = append(reminders, sc)
+					}
+					continue
+				}
+			}
 			if c.schedule == "srs" && (tmpl.GradingFor(sc.format) == "none" || sc.format == "reveal") {
 				sc.score = w
 				light = append(light, sc)
@@ -242,6 +255,7 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 			return l[i].c.id < l[j].c.id
 		})
 	}
+	byScore(reminders)
 	byScore(due)
 	byScore(fresh)
 	// New cards are chosen subject first, so one subject that is going well
@@ -306,6 +320,9 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 		}
 		return &Pick{CardID: chosen.c.id, Pool: pool, Format: chosen.format}
 	}
+	if p := pick(reminders, "reminder"); p != nil {
+		return p, nil
+	}
 	lastSlot := s.Shown == s.Size-1
 	if lastSlot && !lightShown && len(light) > 0 && rnd.Float64() < 0.5 {
 		return pick(light, "light"), nil
@@ -328,6 +345,31 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 }
 
 // under reports whether the card is linked to the topic or anything below it.
+// Self-assessment is not an FSRS review. Only the latest surviving
+// self-grade can request another showing. Without a request, rest for today.
+func selfReminders(x ledger.Execer, day time.Time) (map[string]int64, error) {
+	rows, err := x.Query(`WITH grades AS (
+ SELECT card_id,ts,json_extract(data,'$.remind_at') AS reminder,
+ row_number() OVER(PARTITION BY card_id ORDER BY id DESC) AS position
+ FROM event WHERE verb='answered' AND session_id IS NOT NULL
+ AND json_extract(data,'$.evidence.kind')='self_report' AND `+ledger.Live+`)
+ SELECT card_id,coalesce(reminder,?) FROM grades WHERE position=1 AND (reminder IS NOT NULL OR ts>=?)`, day.AddDate(0, 0, 1).UnixMilli(), day.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := map[string]int64{}
+	for rows.Next() {
+		var card string
+		var at int64
+		if err := rows.Scan(&card, &at); err != nil {
+			return nil, err
+		}
+		result[card] = at
+	}
+	return result, rows.Err()
+}
+
 func (c *cand) under(topic string) bool {
 	for _, r := range c.concepts {
 		if r.ID == topic || strings.HasPrefix(r.ID, topic+".") {

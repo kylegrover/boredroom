@@ -15,6 +15,7 @@ import (
 	"path"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -401,6 +402,13 @@ func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
 	act.Response = exercise.Response{Value: r.FormValue("value"), Values: r.Form["values"]}
 	if self := r.FormValue("self"); self != "" {
 		fmt.Sscan(self, &act.Response.Self)
+		if days := r.FormValue("remind_days"); days != "" {
+			d, err := strconv.Atoi(days)
+			if err != nil {
+				return userError{err}
+			}
+			act.RemindDays = d
+		}
 	}
 
 	switch act.Kind {

@@ -152,13 +152,14 @@ func (s *Server) apiRoutes() {
 	m.HandleFunc("POST /api/v1/sessions/{sid}/advance", s.api("learn", current))
 	m.HandleFunc("POST /api/v1/sessions/{sid}/respond", s.api("learn", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
-			AttemptID string   `json:"attempt_id"`
-			Action    string   `json:"action"`
-			Value     string   `json:"value"`
-			Values    []string `json:"values"`
-			Self      int      `json:"self"`
-			Rating    string   `json:"rating"`
-			Direction string   `json:"direction"`
+			AttemptID  string   `json:"attempt_id"`
+			Action     string   `json:"action"`
+			Value      string   `json:"value"`
+			Values     []string `json:"values"`
+			Self       int      `json:"self"`
+			RemindDays int      `json:"remind_days"`
+			Rating     string   `json:"rating"`
+			Direction  string   `json:"direction"`
 		}
 		if err := decode(r, &in); err != nil {
 			return nil, err
@@ -167,7 +168,7 @@ func (s *Server) apiRoutes() {
 			in.Action = "answer"
 		}
 		out, err := s.E.Respond(tokenFrom(r).Actor, r.PathValue("sid"), in.AttemptID, engine.Action{
-			Kind: in.Action, Rating: in.Rating, Direction: in.Direction,
+			Kind: in.Action, RemindDays: in.RemindDays, Rating: in.Rating, Direction: in.Direction,
 			Response: exercise.Response{Value: in.Value, Values: in.Values, Self: in.Self},
 		})
 		if errors.Is(err, engine.ErrStaleCard) || errors.Is(err, engine.ErrSessionEnded) {

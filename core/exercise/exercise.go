@@ -61,6 +61,7 @@ type MapView struct {
 
 // View is everything a page needs to draw a card.
 type View struct {
+	CanRemind   bool     `json:"can_remind,omitempty"`
 	CardID      string   `json:"card_id,omitempty"`
 	Exercise    string   `json:"exercise"`
 	Title       string   `json:"title"`
@@ -360,11 +361,12 @@ func Render(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented) (*Vi
 	t := l.T
 	ex := p.exercise(t)
 	v := &View{
-		CardID:   l.Card.ID,
-		Exercise: ex,
-		Title:    catalog.Expand(t.Title, l.Note.Fields),
-		Hint:     catalog.Expand(t.Hint, l.Note.Fields),
-		Extra:    catalog.Expand(t.Extra, l.Note.Fields),
+		CanRemind: ex == "reveal" && l.Card.Exercise == "reveal" && l.Card.Schedule == "srs",
+		CardID:    l.Card.ID,
+		Exercise:  ex,
+		Title:     catalog.Expand(t.Title, l.Note.Fields),
+		Hint:      catalog.Expand(t.Hint, l.Note.Fields),
+		Extra:     catalog.Expand(t.Extra, l.Note.Fields),
 	}
 	if t.Prompt != "" {
 		v.Prompt = content(l, l.Note, l.Kind, t.Prompt)

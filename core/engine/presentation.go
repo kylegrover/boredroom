@@ -140,6 +140,9 @@ func (p *presentation) evidence(verb string, j judgeResult) model.Evidence {
 // Validate against what was actually rendered, not the template default.
 func (p *presentation) validate(a Action) error {
 	ex := p.view.Exercise
+	if d := a.RemindDays; d != 0 && (a.Kind != "answer" || !p.view.CanRemind || (d != 1 && d != 3 && d != 7)) {
+		return errors.New("reminders are only available for self-assessment in 1, 3 or 7 days")
+	}
 	switch a.Kind {
 	case "answer":
 		r := a.Response
