@@ -272,6 +272,15 @@ Where subjects contain subtopics, **Progress → Choose a focus** starts a
 short topic round without previewing the answers. Self-reported starting
 points are separate from the observed check counts.
 
+### Clear the map
+
+**Maps** lists every region of any pack with a locate map grouped by region
+(`map.near`). Pick one and type every place in it; spelling may be a little
+off, and a kind's `aliases` field adds alternative names. Giving up shows the
+rest. A finished game is saved as an unscored `x.board.finished` event with
+the places found and missed and the time; it never touches answers, skill or
+the review schedule. Looking at a map writes nothing.
+
 ### Card notes
 
 Use **More → Leave a note** during a round or **Leave a note** on the

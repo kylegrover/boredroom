@@ -211,3 +211,22 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
   .story, .stage .card { animation: pull .24s ease-out; }
   @keyframes pull { from { transform: translateY(9px); opacity: .6; } }
 }
+
+/* Clear-the-map game */
+.board-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .6rem; }
+.board-list a { display: flex; flex-direction: column; gap: .15rem; padding: .8rem 1rem; border: 2px solid var(--fg); border-radius: 14px; background: var(--card); text-decoration: none; color: var(--fg); }
+.board-list a:hover { background: var(--sun, #ffcf1d); }
+.board-bar { display: flex; gap: .8rem; align-items: center; margin: .8rem 0; flex-wrap: wrap; }
+.board-bar input { flex: 1 1 14rem; font-size: 1.2rem; padding: .6rem .8rem; }
+.board-count { font-size: 1.3rem; }
+.board-clock { font-variant-numeric: tabular-nums; color: var(--muted); }
+.board-map { width: 100%; height: auto; max-height: 70vh; background: var(--sea, #dcecf2); border-radius: 14px; }
+.board-map .land { fill: #e8e2d0; stroke: #a99f86; }
+.board-map .land.place { fill: #fff7df; stroke: #6b6250; }
+.board-map .land.found { fill: var(--green, #2f9e5a); }
+.board-map .land.missed { fill: var(--red, #dd3627); }
+.board-map .dot.place { fill: #6b6250; }
+.board-labels text { text-anchor: middle; dominant-baseline: middle; font-weight: 750; paint-order: stroke; stroke: #fff; stroke-width: .25em; stroke-linejoin: round; pointer-events: none; }
+.board-labels .missed { fill: var(--red, #b52a1d); }
+.board-labels .found { fill: #123; }
+.board-missed { columns: 3 10rem; color: var(--red, #b52a1d); }

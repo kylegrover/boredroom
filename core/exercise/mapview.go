@@ -32,6 +32,24 @@ func noteBBox(n *catalog.Note, field string) (bbox, bool) {
 	return bbox{v[0], v[1], v[2], v[3]}, true
 }
 
+// frameView grows a frame to a 1.6:1 view and returns it with its x scale.
+func frameView(frame bbox, grow, minW, minH float64) (bbox, float64) {
+	cx, cy := (frame.minx+frame.maxx)/2, (frame.miny+frame.maxy)/2
+	k := math.Max(0.35, math.Cos(-cy*math.Pi/180))
+	w := math.Max(frame.w()*grow, minW)
+	h := math.Max(frame.h()*grow, minH)
+	const aspect = 1.6
+	if w*k/h < aspect {
+		w = h * aspect / k
+	} else {
+		h = w * k / aspect
+	}
+	if h > 150 {
+		h = 150
+	}
+	return bbox{cx - w/2, cy - h/2, cx + w/2, cy + h/2}, k
+}
+
 // Correction uses the presentation's exact framing. Strip all answer handles
 // and labels; the client needs only the correct and selected shapes.
 func (m *MapView) Correction(expected, selected string) *MapView {
@@ -86,20 +104,8 @@ func mapView(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented) (*M
 		}
 		grow, minW, minH = 1.3, 30, 18
 	}
-	cx, cy := (frame.minx+frame.maxx)/2, (frame.miny+frame.maxy)/2
-	k := math.Max(0.35, math.Cos(-cy*math.Pi/180))
-	w := math.Max(frame.w()*grow, minW)
-	h := math.Max(frame.h()*grow, minH)
-	const aspect = 1.6
-	if w*k/h < aspect {
-		w = h * aspect / k
-	} else {
-		h = w * k / aspect
-	}
-	if h > 150 {
-		h = 150
-	}
-	view := bbox{cx - w/2, cy - h/2, cx + w/2, cy + h/2}
+	view, k := frameView(frame, grow, minW, minH)
+	w, h := view.w(), view.h()
 	mv := &MapView{ScaleX: k, Clickable: p.Mode == "locate"}
 	mv.ViewBox = fmt.Sprintf("%.2f %.2f %.2f %.2f", view.minx*k, view.miny, w*k, h)
 	dotArea := w * h / 3000

@@ -61,6 +61,7 @@ func New(e *engine.Engine, logger *log.Logger) (*Server, error) {
 		"inc":     func(i int) int { return i + 1 },
 		"pct":     func(a, b int) int { return int(float64(a)/float64(max(b, 1))*100 + 0.5) },
 		"pct1":    func(f float64) int { return int(f*100 + 0.5) },
+		"clock":   clock,
 		"gapsize": func(h string) int { return max(8, len([]rune(h))+2) },
 		"when":    func(ms int64) string { return humanTime(e.Now(), time.UnixMilli(ms)) },
 		"linkify": linkify,
@@ -101,6 +102,9 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /assert", s.page(s.handleAssert))
 	m.HandleFunc("POST /add", s.page(s.handleAdd))
 	m.HandleFunc("GET /saved", s.page(s.handleSaved))
+	m.HandleFunc("GET /maps", s.page(s.handleBoards))
+	m.HandleFunc("GET /maps/{slug}", s.page(s.handleBoard))
+	m.HandleFunc("POST /maps/{slug}", s.page(s.handleBoardFinish))
 	m.HandleFunc("GET /settings", s.page(s.handleSettings))
 	m.HandleFunc("POST /settings", s.page(s.handleSettingsSave))
 	m.HandleFunc("GET /packs/{pack}/{file...}", s.handlePackAsset)
@@ -195,6 +199,7 @@ type pageData struct {
 	Stage                  *stageData
 	Summary                *engine.Summary
 	Focus                  map[string][]engine.Focus
+	Boards                 *boardsData
 	Topics                 []string
 	Saved                  []engine.SavedItem
 	ConfigYAML             string
