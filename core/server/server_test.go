@@ -171,6 +171,9 @@ func TestCrossSitePostRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 		res.Body.Close()
+		if p := res.Header.Get("Referrer-Policy"); p != "same-origin" {
+			t.Errorf("Referrer-Policy %q: browsers on plain HTTP would send Origin: null on our own forms", p)
+		}
 		if res.StatusCode != c.want {
 			t.Errorf("%s: status %d, want %d", c.name, res.StatusCode, c.want)
 		}
