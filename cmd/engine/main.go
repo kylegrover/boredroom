@@ -46,6 +46,7 @@ func usage() string {
   serve                      serve the page and API (--api-only omits the page)
                              --addr defaults to PREFIX_ADDR or 127.0.0.1:8080
   init                       create the data folder (it starts empty; content is added at runtime)
+  intake add <file.json>     install a private questionnaire
   pack list                  list content sources (you, agents, scripts, imported packs)
   pack add <folder>          import or re-import a pack: a folder of kinds, concepts and notes
   pack remove <id>           retire an imported pack's notes (history is kept)
@@ -138,6 +139,15 @@ func run(args []string) error {
 		return cmdInit(e)
 	case "serve":
 		return cmdServe(e, *addr, *apiOnly)
+	case "intake":
+		if len(words) != 2 || words[0] != "add" {
+			return errors.New("intake add <file.json>")
+		}
+		data, err := os.ReadFile(words[1])
+		if err != nil {
+			return err
+		}
+		return e.InstallIntake(data)
 	case "pack":
 		return cmdPack(e, words)
 	case "config":

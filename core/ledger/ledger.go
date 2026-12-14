@@ -38,6 +38,7 @@ const (
 	Planned       = "planned"    // agent notebook: a plan version
 	Noted         = "noted"      // agent notebook: a finding or experiment
 	Ran           = "ran"        // agent notebook: a run finished
+	IntakeSaved   = "intake.saved"
 	ThreadStarted = "thread_started"
 	ThreadStep    = "thread_step"
 	Invalidated   = "invalidated"
@@ -49,7 +50,7 @@ const (
 
 // CoreVerbs is the set of verbs the core understands.
 var CoreVerbs = map[string]bool{
-	ThreadStarted: true, ThreadStep: true, Presented: true, Invalidated: true, Answered: true, Revealed: true, Skipped: true, Opened: true,
+	IntakeSaved: true, ThreadStarted: true, ThreadStep: true, Presented: true, Invalidated: true, Answered: true, Revealed: true, Skipped: true, Opened: true,
 	Finished: true, Commented: true, Rated: true, Asserted: true, Steered: true, Saved: true,
 	Drafted: true, Rejected: true, Withdrawn: true, Proposed: true, Retired: true, ConfigSet: true, Planned: true, Noted: true,
 	Ran: true, SessionStart: true, SessionEnd: true, ParamsSet: true, Voided: true,

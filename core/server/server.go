@@ -89,6 +89,9 @@ func (s *Server) routes() {
 	m := s.mux
 	m.HandleFunc("GET /{$}", s.page(s.handleHome))
 	s.threadPages(m)
+	m.HandleFunc("GET /intake", s.page(s.handleIntake))
+	m.HandleFunc("GET /intake/{id}", s.page(s.handleIntake))
+	m.HandleFunc("POST /intake/{id}", s.page(s.saveIntake))
 	m.HandleFunc("GET /play", s.page(s.handlePlay))
 	m.HandleFunc("GET /browse", s.page(s.handleBrowse))
 	m.HandleFunc("GET /browse/{topic}", s.page(s.handleBrowse))
@@ -199,6 +202,8 @@ type pageData struct {
 	Stage                  *stageData
 	Summary                *engine.Summary
 	Focus                  map[string][]engine.Focus
+	Intakes                map[string]engine.Intake
+	Intake                 *engine.Intake
 	Boards                 *boardsData
 	Topics                 []string
 	Saved                  []engine.SavedItem

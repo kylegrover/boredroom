@@ -1,0 +1,39 @@
+{{define "intake"}}
+<link rel="stylesheet" href="/static/intake.css?v={{.Version}}">
+<article class="intake">
+{{with .Intake}}
+{{$i := .}}{{$n := len .Sections}}
+<a href="/intake">← Questionnaires</a>
+<header>
+  <svg viewBox="0 0 118 98" aria-hidden="true"><g stroke="#171513" stroke-width="4" stroke-linejoin="round"><path fill="#ffd125" d="M4 35Q4 6 48 6T92 35Q92 64 48 64H36L15 79L18 56Q4 50 4 35Z"/><path fill="#b4e5f5" d="M47 60Q47 39 80 39T113 60Q113 73 103 79L105 93L86 84Q47 84 47 60Z"/></g><path stroke="#171513" stroke-width="7" stroke-linecap="round" d="M25 32h1m13 0h1m13 0h1M68 62h1m13 0h1m13 0h1"/></svg>
+  <b>{{.Subject}} · {{if .Finished}}Saved{{else if eq .Step $n}}Review{{else}}Part {{inc .Step}} of {{$n}}{{end}}</b>
+  <h1>{{if .Finished}}Your starting point{{else if eq .Step $n}}Sound like you?{{else}}{{(index .Sections .Step).Title}}{{end}}</h1>
+</header>
+{{if $.Notice}}<p class="flash ok">{{$.Notice}}</p>{{end}}
+<form method="post" action="/intake/{{.ID}}">
+<input type="hidden" name="revision" value="{{.Revision}}">
+{{if eq .Step $n}}
+  {{if .Finished}}<p>Saved for our next conversation. We can use this to pick a few questions around your level, now or during play. Nothing has been assigned.</p><a class="button primary" href="/">Back home</a>
+  {{else}}<p>Skipped questions stay blank. Finish to mark this ready for review, or go back to change anything.</p>{{end}}
+  {{range .Sections}}<section class="panel"><h2>{{.Title}}</h2><dl>{{range .Questions}}<dt>{{.Prompt}}</dt><dd>{{with $i.Answer .ID}}{{.}}{{else}}<span class="hint">Skipped</span>{{end}}</dd>{{end}}</dl></section>{{end}}
+  <footer>{{if .Finished}}<button name="action" value="edit">Revise answers</button>{{else}}<button name="action" value="back">← Back</button><button class="primary" name="action" value="finish">Finish questionnaire</button>{{end}}</footer>
+{{else}}
+  {{with index .Sections .Step}}
+  <p>{{.Intro}}</p><p class="hint">All optional. Back and Next save this section. Saved drafts stay in your private history, never your score.</p>
+  {{range $q := .Questions}}
+  <fieldset class="panel"><legend>{{.Prompt}}</legend>
+  {{if .Choices}}
+    <div class="options">{{range .Choices}}<label><input type="{{if $q.Multiple}}checkbox{{else}}radio{{end}}" name="q.{{$q.ID}}" value="{{.}}" {{if $i.Selected $q.ID .}}checked{{end}}> {{.}}</label>{{end}}
+    {{if not .Multiple}}<label><input type="radio" name="q.{{.ID}}" value="" {{if not ($i.Answer .ID)}}checked{{end}}> Skip</label>{{end}}</div>
+  {{else}}<textarea name="q.{{.ID}}" rows="3" maxlength="3000" aria-label="{{.Prompt}}">{{$i.Answer .ID}}</textarea>{{end}}
+  </fieldset>
+  {{end}}{{end}}
+  <footer>{{if .Step}}<button name="action" value="back">← Back</button>{{end}}<button name="action" value="save">Save draft</button><button class="primary" name="action" value="next">{{if eq (inc .Step) $n}}Review{{else}}Next{{end}} →</button></footer>
+{{end}}
+</form>
+{{else}}
+<h1>Subject questionnaires</h1><p>Tell us what you already know and what sounds fun. No grades, no prerequisites.</p>
+{{range .Intakes}}<a class="panel" href="/intake/{{.ID}}"><strong>{{.Subject}}</strong> · {{if .Finished}}View answers{{else if eq .Step (len .Sections)}}Review draft{{else}}Part {{inc .Step}} of {{len .Sections}}{{end}} →</a>{{else}}<p>No questionnaires yet. You can still <a href="/">play</a>.</p>{{end}}
+{{end}}
+</article>
+{{end}}

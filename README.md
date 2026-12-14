@@ -272,6 +272,27 @@ Where subjects contain subtopics, **Progress → Choose a focus** starts a
 short topic round without previewing the answers. Self-reported starting
 points are separate from the observed check counts.
 
+### Subject questionnaires
+
+Install an optional questionnaire with `boredroom intake add form.json --data ./data`.
+Open **Progress → Subject questionnaires** (`/intake`) on the trusted page.
+A minimal form:
+
+```json
+{"id":"sample","subject":"Sample","sections":[{"title":"Starting out","intro":"Skip anything.","questions":[
+  {"id":"goal","prompt":"What would you like to do?"},
+  {"id":"format","prompt":"What sounds fun?","choices":["Reading","Games"],"multiple":true}
+]}]}
+```
+
+Omit choices for text, or omit multiple for a single choice. Use unique IDs
+(lowercase letters, digits, underscores or hyphens, starting with a letter,
+up to 64 characters). Install a new ID for a different edition. Each explicit
+save or section change appends an `intake.saved` snapshot including prompts,
+draft answers and completion state. Revisions retain earlier drafts. Backups,
+exports and read-scoped event access include these private, untrusted answers.
+Finishing does not grade, enroll or schedule anything.
+
 ### Clear the map
 
 **Maps** lists every region of any pack with a locate map grouped by region

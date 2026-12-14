@@ -1,0 +1,14 @@
+.intake header { margin-top: 1rem; background: var(--blue); color: white; padding: var(--pad); border-radius: var(--radius); overflow: auto; }
+.intake header b { color: var(--sun); letter-spacing: .06em; text-transform: uppercase; }
+.intake header h1 { margin: .35em 0 0; color: inherit; font-size: clamp(1.8rem,5vw,3rem); line-height: 1.03; }
+.intake svg { width: 19%; float: right; margin-left: .7rem; transform: rotate(8deg); }
+.intake .panel { display: block; min-width: 0; margin: 1.4rem 0; padding: 1.15rem; }
+.intake legend { font-size: 1.2rem; font-weight: 750; background: var(--sun); padding: .2em .55em; border-radius: .5em; max-width: 100%; }
+.intake .options, .intake footer { display: flex; gap: .5rem; flex-wrap: wrap; }
+.intake label { display: flex; gap: .3rem; align-items: center; border: 2px solid var(--line); border-radius: 1.4rem; padding: .55rem .8rem; cursor: pointer; }
+.intake label:has(:checked) { background: var(--sea); border-color: var(--blue); }
+.intake input { accent-color: var(--blue); margin: 0; }
+.intake textarea { width: 100%; resize: vertical; font: inherit; border-radius: .6rem; border: 2px solid var(--line); padding: .65rem; }
+.intake footer { justify-content: flex-end; padding-bottom: 1rem; }
+.intake dt { font-weight: 700; }
+.intake dd { margin: .2rem 0 1rem; white-space: pre-wrap; }
