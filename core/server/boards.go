@@ -16,6 +16,7 @@ import (
 
 type boardsData struct {
 	List []engine.BoardInfo
+	Wide []engine.BoardInfo
 	Game *engine.BoardGame
 	// Places is the game's answer list for the page script.
 	Places template.JS
@@ -27,7 +28,14 @@ func (s *Server) handleBoards(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	d := s.base("boards")
-	d.Boards = &boardsData{List: list}
+	d.Boards = &boardsData{}
+	for _, b := range list {
+		if len(b.Regions) > 0 {
+			d.Boards.Wide = append(d.Boards.Wide, b)
+		} else {
+			d.Boards.List = append(d.Boards.List, b)
+		}
+	}
 	d.Notice = r.URL.Query().Get("notice")
 	return s.render(w, "layout", d)
 }

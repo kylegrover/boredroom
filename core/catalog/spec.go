@@ -73,11 +73,13 @@ type OptionsSpec struct {
 
 // MapSpec configures a map exercise.
 type MapSpec struct {
-	Mode  string `yaml:"mode" json:"mode"`                       // identify | locate
-	Shape string `yaml:"shape" json:"shape"`                     // field holding the SVG path
-	BBox  string `yaml:"bbox,omitempty" json:"bbox,omitempty"`   // field holding [minx,miny,maxx,maxy]
-	Near  string `yaml:"near,omitempty" json:"near,omitempty"`   // field grouping notes into regions
-	Label string `yaml:"label,omitempty" json:"label,omitempty"` // field naming each shape
+	// Groups combine named regions for larger naming boards, not graded cards.
+	Groups map[string][]string `yaml:"groups,omitempty" json:"groups,omitempty"`
+	Mode   string              `yaml:"mode" json:"mode"`                       // identify | locate
+	Shape  string              `yaml:"shape" json:"shape"`                     // field holding the SVG path
+	BBox   string              `yaml:"bbox,omitempty" json:"bbox,omitempty"`   // field holding [minx,miny,maxx,maxy]
+	Near   string              `yaml:"near,omitempty" json:"near,omitempty"`   // field grouping notes into regions
+	Label  string              `yaml:"label,omitempty" json:"label,omitempty"` // field naming each shape
 }
 
 // TemplateSpec turns a note into one exercise.

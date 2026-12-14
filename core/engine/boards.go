@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 
@@ -17,6 +18,7 @@ const BoardFinished = "x.board.finished"
 // BoardInfo is a region you can clear by naming every place in it.
 type BoardInfo struct {
 	Slug    string      `json:"slug"`
+	Regions []string    `json:"regions,omitempty"`
 	Title   string      `json:"title"`
 	Concept string      `json:"concept"`
 	Places  int         `json:"places"`
@@ -95,6 +97,19 @@ func (e *Engine) boards() ([]boardSrc, error) {
 					regions[region] = b
 				}
 				b.info.Places++
+			}
+			for title, members := range t.Map.Groups {
+				info := BoardInfo{Slug: "wide-" + catalog.Slug(title), Title: title}
+				for _, name := range members {
+					if r := regions[name]; r != nil && !slices.Contains(info.Regions, name) {
+						info.Places += r.info.Places
+						info.Regions = append(info.Regions, name)
+					}
+				}
+				if len(info.Regions) > 1 && !seen[info.Slug] {
+					seen[info.Slug] = true
+					out = append(out, boardSrc{info: info, t: t, kind: kid, notes: all})
+				}
 			}
 			for _, b := range regions {
 				if b.info.Slug != "" && !seen[b.info.Slug] && b.info.Places > 1 {
@@ -179,7 +194,11 @@ func (e *Engine) Board(slug string) (*BoardGame, error) {
 	if err != nil {
 		return nil, err
 	}
-	m, places := exercise.Board(b.notes, b.t, b.info.Title)
+	regions := b.info.Regions
+	if len(regions) == 0 {
+		regions = []string{b.info.Title}
+	}
+	m, places := exercise.Board(b.notes, b.t, regions...)
 	if m == nil {
 		return nil, ErrNoBoard
 	}

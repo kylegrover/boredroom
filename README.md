@@ -313,10 +313,12 @@ Use a short text or image prompt and a short answer. Optional
 for the game only. The first alternative is the copy target. Matching ignores
 case, punctuation and accents, not arbitrary typos. Keep directions separate.
 
-- Learn a batch: copy up to five items, then recall each twice in shuffled
-  passes. Missing an item resets its run and brings back the copy step.
+- Learn a batch: copy two items, then alternate recall with introductions
+  up to five. A miss brings back the copy step before another try. Two
+  consecutive recalls of an item finish it.
 - Sprint: up to twenty prompts, three minutes, any order, unlimited guesses.
-  Finish early or return to a timed-out game to see the answers.
+  A match advances automatically. Partial words are not logged as guesses;
+  Enter submits an explicit guess. Finish early to see all answers.
 
 The ledger pins the items, concepts, media URLs and accepted answers at
 `game.started`. `game.shown` records each display, `game.turn` records a
@@ -330,8 +332,10 @@ later new check expires after a week; only regular checks can earn intervals.
 ### Clear the map
 
 **Games → Clear the map** lists every region of any pack with a locate map grouped by region
-(`map.near`). Pick one and type every place in it; spelling may be a little
-off, and a kind's `aliases` field adds alternative names. Giving up shows the
+(`map.near`). Use `map.groups` to combine existing regions into larger
+boards, e.g. `groups: {Coast: [North, South]}`. Full names fill in as you
+type. For spelling variants or a name that starts another, press Enter or
+Check. A kind's `aliases` field adds alternative names. Giving up shows the
 rest. A finished game is saved as an unscored `x.board.finished` event with
 the places found and missed and the time; it never touches answers, skill or
 the review schedule. Looking at a map writes nothing.

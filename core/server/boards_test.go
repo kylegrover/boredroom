@@ -44,10 +44,16 @@ func boardBatch() catalog.NoteBatch {
 
 func TestClearTheMap(t *testing.T) {
 	e, ts := setup(t)
-	if _, err := e.ApplyBatch("agent:test", "agent:test", boardBatch()); err != nil {
+	b := boardBatch()
+	b.Kinds[0].Templates["locate"].Map.Groups = map[string][]string{"Both shores": {"Inner Sea", "Far Reaches"}}
+	if _, err := e.ApplyBatch("agent:test", "agent:test", b); err != nil {
 		t.Fatal(err)
 	}
 	before, _ := ledger.LastID(e.DB)
+	wide, err := e.Board("wide-both-shores")
+	if err != nil || len(wide.Places) != 5 || wide.Concept != "" {
+		t.Fatalf("combined map: %v %v", wide, err)
+	}
 	_, list, _ := get(t, ts, "/maps")
 	if !strings.Contains(list, `href="/maps/inner-sea"`) || !strings.Contains(list, "3 countries") || !strings.Contains(list, `href="/maps/far-reaches"`) {
 		t.Fatalf("board list: %.600s", list)

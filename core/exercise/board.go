@@ -3,6 +3,8 @@ package exercise
 import (
 	"fmt"
 	"math"
+	"slices"
+	"strings"
 
 	"github.com/kylegrover/boredroom/core/catalog"
 )
@@ -28,9 +30,9 @@ type BoardMap struct {
 // near field. all is every note of the kind; a note counts only when it has
 // the template's required fields. A kind with an "aliases" field adds those
 // names. It returns nil when the region has no places.
-func Board(all []*catalog.Note, t catalog.TemplateSpec, region string) (*BoardMap, []BoardPlace) {
+func Board(all []*catalog.Note, t catalog.TemplateSpec, regions ...string) (*BoardMap, []BoardPlace) {
 	ms := t.Map
-	if ms == nil || ms.Mode != "locate" || ms.Near == "" || region == "" {
+	if ms == nil || ms.Mode != "locate" || ms.Near == "" || len(regions) == 0 {
 		return nil, nil
 	}
 	bf := ms.BBox
@@ -38,7 +40,7 @@ func Board(all []*catalog.Note, t catalog.TemplateSpec, region string) (*BoardMa
 		bf = "bbox"
 	}
 	in := func(n *catalog.Note) bool {
-		if catalog.FieldString(n.Fields[ms.Near]) != region {
+		if region := catalog.FieldString(n.Fields[ms.Near]); region == "" || !slices.Contains(regions, region) {
 			return false
 		}
 		for _, r := range t.Requires {
@@ -66,7 +68,7 @@ func Board(all []*catalog.Note, t catalog.TemplateSpec, region string) (*BoardMa
 	w, h := view.w(), view.h()
 	mv := &MapView{ScaleX: k}
 	mv.ViewBox = fmt.Sprintf("%.2f %.2f %.2f %.2f", view.minx*k, view.miny, w*k, h)
-	dotArea := w * h / 3000
+	dotArea := w * h / 950
 	var places []BoardPlace
 	for _, n := range all {
 		b, ok := noteBBox(n, bf)
@@ -83,9 +85,12 @@ func Board(all []*catalog.Note, t catalog.TemplateSpec, region string) (*BoardMa
 			}
 			places = append(places, p)
 			s.Value, s.Class = n.ID, "land place"
-			if b.w()*b.h() < dotArea {
+			// A small archipelago can span plenty of water while its individual
+			// islands are almost invisible. Use a more generous threshold there.
+			area := b.w() * b.h()
+			if area < dotArea || (strings.Count(s.D, "M") >= 3 && area < w*h/120) {
 				s.Dot = true
-				s.CX, s.CY, s.R = p.X, p.Y, w*k/110
+				s.CX, s.CY, s.R = p.X, p.Y, w*k/135
 			}
 		}
 		mv.Shapes = append(mv.Shapes, s)

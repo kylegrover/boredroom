@@ -1,19 +1,24 @@
 {{define "boards"}}
+<link rel="stylesheet" href="/static/board.css?v=2">
 <a href="/games">← All games</a>{{$b := .Boards}}
 {{if $b.Game}}{{$g := $b.Game}}
 <section class="panel board-game" id="board" data-slug="{{$g.Slug}}">
   <p class="hint"><a href="/maps">All maps</a></p>
   <h1>{{$g.Title}}</h1>
-  <p class="hint">Name every country. Spelling can be a little off. Untimed until you start typing.{{with $g.Best}} Best: {{.Found}} of {{.Total}} in {{clock .Seconds}}.{{end}}</p>
+  <p class="hint">Name the yellow countries. Full names fill in automatically. Press Enter for a near miss or a shorter name.{{with $g.Best}} Best: {{.Found}} of {{.Total}} in {{clock .Seconds}}.{{end}}</p>
+  {{if $g.Regions}}<details><summary>Regions included</summary><ul>{{range $g.Regions}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
   <div class="board-bar">
-    <input id="board-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a country" aria-label="Type a country">
+    <input id="board-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="90" enterkeyhint="go" placeholder="Type a country" aria-label="Type a country">
+    <button type="button" id="board-check">Check</button>
     <span class="board-count" aria-live="polite"><b id="board-found">0</b> / {{len $g.Places}}</span>
     <span class="board-clock" id="board-clock">0:00</span>
   </div>
+  <div class="board-tools"><button type="button" id="board-locate">Point to a missing country</button> <span id="board-message" role="status"></span></div>
   <svg class="map board-map" viewBox="{{$g.Map.ViewBox}}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of {{$g.Title}}">
     <g transform="scale({{$g.Map.ScaleX}},1)">{{range $g.Map.Shapes}}<path d="{{.D}}" class="{{.Class}}"{{if .Value}} data-place="{{.Value}}"{{end}}></path>{{end}}</g>
     {{range $g.Map.Shapes}}{{if .Dot}}<circle cx="{{.CX}}" cy="{{.CY}}" r="{{.R}}" class="{{.Class}} dot" data-place="{{.Value}}"></circle>{{end}}{{end}}
     <g class="board-labels" font-size="{{$g.Map.FontSize}}"></g>
+    <circle class="board-ring" r="0"></circle>
   </svg>
   <form method="post" action="/maps/{{$g.Slug}}" id="board-form" class="row">
     <input type="hidden" name="found" id="board-found-ids">
@@ -22,15 +27,18 @@
     <button type="button" id="board-give-up" class="quiet">Give up and show the rest</button>
     <button id="board-done" class="primary" hidden>Save result</button>
   </form>
-  <ul class="board-missed" id="board-missed" hidden></ul>
+  <div class="board-key" aria-label="Named countries"></div>
   <script type="application/json" id="board-places">{{$b.Places}}</script>
-  <script src="/static/board.js?v={{$.Version}}" defer></script>
+  <script src="/static/board.js?v={{$.Version}}-2" defer></script>
 </section>
 {{else}}
 <section class="panel">
   {{if .Notice}}<p class="flash ok">{{.Notice}}</p>{{end}}
   <h1>Clear the map</h1>
   <p class="hint">Name every country in a region before you run out of ideas. Just for fun: games don't count toward your review schedule.</p>
+  {{if $b.Wide}}<h2>Big maps</h2><ul class="board-list wide">
+  {{range $b.Wide}}<li><a href="/maps/{{.Slug}}"><b>{{.Title}}</b><span>{{.Places}} countries{{with .Best}} · best {{.Found}}/{{.Total}} in {{clock .Seconds}}{{end}}</span></a></li>{{end}}
+  </ul><h2>Smaller regions</h2>{{end}}
   {{if not $b.List}}<p class="hint">No region maps yet. A pack with a map exercise grouped by region adds them.</p>{{end}}
   <ul class="board-list">
   {{range $b.List}}<li><a href="/maps/{{.Slug}}"><b>{{.Title}}</b><span class="hint">{{.Places}} countries{{with .Best}} · best {{.Found}}/{{.Total}} in {{clock .Seconds}}{{end}}</span></a></li>{{end}}
