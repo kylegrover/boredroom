@@ -202,6 +202,7 @@ type pageData struct {
 	Stage                  *stageData
 	Summary                *engine.Summary
 	Focus                  map[string][]engine.Focus
+	Discoveries            []session.Discovery
 	Intakes                map[string]engine.Intake
 	Intake                 *engine.Intake
 	Boards                 *boardsData
@@ -340,9 +341,6 @@ func (s *Server) closingFor(sid string) (*stageData, error) {
 		c.Headline = "That's everything for now"
 	default:
 		c.Headline = "Done. Nice work."
-		if st.Answered > 0 && float64(st.Correct)/float64(st.Answered) < 0.6 {
-			c.Headline = "Done. The misses will come back soon."
-		}
 	}
 	if c.Message == "" {
 		c.Message = "Close the tab, or take another round if you have the time."

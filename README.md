@@ -275,7 +275,7 @@ points are separate from the observed check counts.
 ### Subject questionnaires
 
 Install an optional questionnaire with `boredroom intake add form.json --data ./data`.
-Open **Progress → Subject questionnaires** (`/intake`) on the trusted page.
+Open **Progress → Questionnaires & discovery rounds** (`/intake`) on the trusted page.
 A minimal form:
 
 ```json
@@ -292,6 +292,17 @@ save or section change appends an `intake.saved` snapshot including prompts,
 draft answers and completion state. Revisions retain earlier drafts. Backups,
 exports and read-scoped event access include these private, untrusted answers.
 Finishing does not grade, enroll or schedule anything.
+
+### Discovery rounds
+
+Give a concept `"kind":"discovery"` and link short, independently gradable
+`schedule: once` cards to it or its subtopics. These appear under `/intake`.
+Starting a set draws only its one-time cards, up to the normal round size.
+Mixed play retains its usual limit of one one-time card per round. A right
+or wrong answer finishes the item without scheduling a review. Revealing
+also retires it from play, without a score. Skipping defers it. The count
+measures coverage, not proficiency. Installing a pack makes its questions
+available in mixed play; filling in a questionnaire does not install a pack.
 
 ### Clear the map
 

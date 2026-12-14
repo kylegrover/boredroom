@@ -58,6 +58,18 @@ func (e *Engine) StartSessionWith(actor string, o StartOptions) (*session.State,
 		if size < 1 {
 			size = 5
 		}
+		if o.Topic != "" {
+			sets, err := session.Discoveries(tx)
+			if err != nil {
+				return err
+			}
+			for _, d := range sets {
+				if d.ID == o.Topic {
+					size = min(size, max(1, d.Total-d.Done))
+					break
+				}
+			}
+		}
 		if o.ReplaceOpen {
 			latest, err := session.Latest(tx)
 			if err != nil {

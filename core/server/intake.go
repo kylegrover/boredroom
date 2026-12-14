@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/kylegrover/boredroom/core/engine"
+	"github.com/kylegrover/boredroom/core/session"
 )
 
 func (s *Server) handleIntake(w http.ResponseWriter, r *http.Request) error {
@@ -26,6 +27,10 @@ func (s *Server) handleIntake(w http.ResponseWriter, r *http.Request) error {
 		}
 	} else {
 		d.Intakes = all
+		d.Discoveries, err = session.Discoveries(s.E.DB)
+		if err != nil {
+			return err
+		}
 	}
 	return s.render(w, "layout", d)
 }

@@ -124,10 +124,21 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	// A topic session only draws from that topic, and may go past the daily
 	// new-card limit: choosing a topic is asking for more of it.
 	extra := s.Extra
+	sets, complete, err := discoveryState(x)
+	if err != nil {
+		return nil, err
+	}
+	discovery := false
 	if s.Topic != "" {
+		for _, d := range sets {
+			if d.ID == s.Topic {
+				discovery = true
+				break
+			}
+		}
 		extra = true
 		for id, c := range cands {
-			if !c.under(s.Topic) {
+			if !c.under(s.Topic) || discovery && c.schedule != "once" {
 				delete(cands, id)
 			}
 		}
@@ -176,7 +187,7 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	}
 	nowMS := now.UnixMilli()
 	for _, c := range cands {
-		if shown[c.id] || recent[c.id] || intr.Flagged(c.id) || c.done {
+		if shown[c.id] || recent[c.id] || intr.Flagged(c.id) || c.done || complete[c.id] {
 			continue
 		}
 		w := intr.CardWeight(c.concepts)
@@ -340,7 +351,7 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	if p := pickFresh(fresh, lastSubject, rnd); p != nil {
 		return p, nil
 	}
-	if !lightShown {
+	if discovery || !lightShown {
 		if p := pick(light, "light"); p != nil {
 			return p, nil
 		}

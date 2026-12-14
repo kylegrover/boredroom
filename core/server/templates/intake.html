@@ -32,6 +32,12 @@
 {{end}}
 </form>
 {{else}}
+{{if .Discoveries}}<h1>Discovery rounds</h1>
+<p>Try a short set now, or let these questions turn up one at a time in mixed play. Wrong answers and reveals both finish a question. Reveals aren’t scored. Skips can come back.</p>
+{{range .Discoveries}}<section class="panel">
+<h2>{{.Title}}</h2><p>{{.Done}} of {{.Total}} finished{{if .Revealed}} · {{.Revealed}} revealed{{end}}</p>
+{{if lt .Done .Total}}<form method="post" action="/session"><input type="hidden" name="topic" value="{{.ID}}"><button class="primary">Start a round →</button> <span class="hint">Replaces any open round.</span></form>{{else}}<strong>Set complete</strong>{{end}}
+</section>{{end}}{{end}}
 <h1>Subject questionnaires</h1><p>Tell us what you already know and what sounds fun. No grades, no prerequisites.</p>
 {{range .Intakes}}<a class="panel" href="/intake/{{.ID}}"><strong>{{.Subject}}</strong> · {{if .Finished}}View answers{{else if eq .Step (len .Sections)}}Review draft{{else}}Part {{inc .Step}} of {{len .Sections}}{{end}} →</a>{{else}}<p>No questionnaires yet. You can still <a href="/">play</a>.</p>{{end}}
 {{end}}
