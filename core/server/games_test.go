@@ -42,6 +42,12 @@ func TestGamesPage(t *testing.T) {
 	if after, _ := ledger.LastID(e.DB); after != before {
 		t.Fatal("reload wrote history")
 	}
+	if res := post(t, ts, path, url.Values{"turn": {id}, "index": {"0"}, "action": {"auto"}, "guess": {"a"}}); res.StatusCode != 204 {
+		t.Errorf("partial word: %d", res.StatusCode)
+	}
+	if after, _ := ledger.LastID(e.DB); after != before {
+		t.Fatal("a prefix recorded a guess")
+	}
 	turn := id
 	for _, guess := range []string{"wrong", "wrong again"} {
 		res := post(t, ts, path, url.Values{"turn": {turn}, "index": {"0"}, "action": {"guess"}, "guess": {guess}})
@@ -54,6 +60,18 @@ func TestGamesPage(t *testing.T) {
 		}
 		turn = g.Turn
 	}
+	sprint, err := e.Game(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := post(t, ts, path, url.Values{"turn": {turn}, "index": {"1"}, "action": {"auto"}, "guess": {sprint.Items[1].Answers[0]}}); res.StatusCode != 303 {
+		t.Errorf("auto match: %d", res.StatusCode)
+	}
+	sprint, err = e.Game(id)
+	if err != nil || sprint.Count() != 1 {
+		t.Errorf("auto score: %v", err)
+	}
+	turn = sprint.Turn
 	if res := post(t, ts, path, url.Values{"turn": {turn}, "action": {"finish"}}); res.StatusCode != 303 {
 		t.Fatal(res.StatusCode)
 	}
@@ -68,12 +86,18 @@ func TestGamesPage(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, page, _ = get(t, ts, path)
-		if g.Copying() != (n < 5) || strings.Contains(page, `class="copy-key"`) != (n < 5) {
+		if n == 2 && (g.Copying() || g.Current() != 0) {
+			t.Fatal("expected a recall of the first item before the third introduction")
+		}
+		if n == 3 && (!g.Copying() || g.Current() != 2) {
+			t.Fatal("expected a new item after a successful recall")
+		}
+		if strings.Contains(page, `class="copy-key"`) != g.Copying() {
 			t.Fatal("wrong phase", n)
 		}
 		i := g.Current()
 		answer := g.Items[i].Answers[0]
-		if n >= 5 && strings.Contains(page, answer) {
+		if !g.Copying() && strings.Contains(page, answer) {
 			t.Fatal("leaked recall answer")
 		}
 		if err := e.PlayGame(id, g.Turn, "guess", i, answer); err != nil {

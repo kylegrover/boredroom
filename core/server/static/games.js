@@ -1,8 +1,11 @@
-// Forms work without JS. Keep the sprint clock and keyboard focus across turns.
+// Keep a single in-flight turn. If the player types in another box while a
+// request is running, use its latest value and the new turn ID after the swap.
 (function () {
   "use strict";
   var game = document.getElementById("game");
+  var sprint = game.dataset.mode === "sprint";
   var busy = false, timer;
+  var pending = new Map(), delays = new Map();
 
   function clock() {
     clearInterval(timer);
@@ -12,7 +15,7 @@
     function tick() {
       var left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
       label.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
-      if (!left && !busy) {
+      if (!left) {
         clearInterval(timer);
         game.querySelector("#game-finish").requestSubmit();
       }
@@ -21,27 +24,65 @@
     tick();
   }
 
-  document.addEventListener("submit", async function (event) {
-    var form = event.target;
+  function queue(slot, action) {
+    pending.set(slot, action);
+    send();
+  }
+  document.addEventListener("input", function (ev) {
+    var input = ev.target;
+    if (!sprint || input.name !== "guess" || !game.contains(input)) return;
+    var slot = input.form.dataset.slot;
+    clearTimeout(delays.get(slot));
+    pending.delete(slot);
+    input.form.classList.remove("retry");
+    if (ev.isComposing || !input.value.trim()) return;
+    delays.set(slot, setTimeout(function () { delays.delete(slot); queue(slot, "auto"); }, 180));
+  });
+  // Tabbing away or tapping Finish should not strand a final valid answer.
+  document.addEventListener("change", function (ev) {
+    var input = ev.target;
+    if (!sprint || input.name !== "guess" || !game.contains(input) || !input.value.trim()) return;
+    var slot = input.form.dataset.slot;
+    if (delays.has(slot)) {
+      clearTimeout(delays.get(slot));
+      delays.delete(slot);
+      queue(slot, "auto");
+    }
+  });
+  document.addEventListener("submit", function (ev) {
+    var form = ev.target;
     if (!game.contains(form)) return;
-    event.preventDefault();
-    if (busy) return;
-    busy = true;
+    ev.preventDefault();
     var slot = form.dataset.slot;
+    clearTimeout(delays.get(slot));
+    delays.delete(slot);
+    if (slot === undefined) queue("finish", "finish");
+    else if (sprint || !busy) queue(slot, "guess");
+  });
+
+  async function send() {
+    if (busy || !pending.size) return;
+    var slot = pending.keys().next().value;
+    var action = pending.get(slot);
+    pending.delete(slot);
+    var form = game.querySelector(action === "finish" ? "#game-finish" : '[data-slot="' + slot + '"]');
+    if (!form) return send();
+    busy = true;
     var data = new URLSearchParams(new FormData(form));
+    data.set("action", action);
     try {
       var res = await fetch(form.getAttribute("action"), { method: "POST", body: data, headers: { "X-Game-Fragment": "1" } });
+      if (res.status === 204) return; // An unfinished word: do not clear it or break the streak.
       if (!res.ok) throw new Error(res.status);
       var doc = new DOMParser().parseFromString(await res.text(), "text/html");
       var next = doc.getElementById("game");
       if (!next) throw new Error("Missing game");
-      var sprint = game.dataset.mode === "sprint";
       var focus = next.querySelector('input[name="guess"]');
       if (sprint) {
         var inputs = Array.from(next.querySelectorAll('input[name="guess"]'));
         inputs.forEach(function (input) {
           var old = document.getElementById(input.id);
-          if (old && input.form.dataset.slot !== slot) input.value = old.value;
+          if (old && (input.form.dataset.slot !== slot || old.value !== data.get("guess"))) input.value = old.value;
         });
         var same = next.querySelector('[data-slot="' + slot + '"]');
         if (same) same.classList.add("retry");
@@ -53,13 +94,15 @@
       game = next;
       if (focus) focus.focus();
       else window.scrollTo(0, 0);
-      busy = false;
       clock();
     } catch (_) {
       clearInterval(timer);
-      busy = false;
+      pending.clear();
       game.querySelector(".game-message").textContent = "Couldn’t confirm that turn. Reload to see your saved game.";
+    } finally {
+      busy = false;
+      send();
     }
-  });
+  }
   clock();
 })();

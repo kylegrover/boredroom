@@ -3,13 +3,13 @@
 {{with .Games}}{{if .Run}}
 <a href="/games">← All games</a>
 {{template "game-run" .}}
-<script src="/static/games.js?v={{$.Version}}" defer></script>
+<script src="/static/games.js?v={{$.Version}}-auto1" defer></script>
 {{else}}
 <div class="arcade">
 <header class="game-banner"><div class="eyebrow">Practice · no grades</div><h1>Games</h1>
 <p>Meet something new or race the clock. Your scores stay here. Regular rounds check what stuck later.</p></header>
 <div class="game-modes">
-<section><h2>Learn a batch</h2><p>Up to five items. Copy each answer, then recall it twice in a row. A miss brings it back for another look.</p></section>
+<section><h2>Learn a batch</h2><p>Up to five items. Start with two. Recall one to meet another. Get each right twice in a row, with another look after a miss.</p></section>
 <section><h2>Sprint</h2><p>Up to 20 prompts. Three minutes, unlimited guesses. Answer in any order, then see the whole set.</p></section>
 </div>
 {{range .Decks}}<form class="panel deck" method="post" action="/games">
@@ -37,14 +37,14 @@
 <small>{{if $g.Solved $i}}✓ {{if $sprint}}Found{{else}}Two in a row{{end}}{{else}}Not finished{{end}} · {{$score.Attempts}} {{if eq $score.Attempts 1}}guess{{else}}guesses{{end}}</small></section>{{end}}</div>
 <div class="row"><a class="button primary" href="/games">Choose another game</a><a href="/">Home</a></div>
 {{else}}
-<p class="game-message" role="status">{{if $g.Message}}{{$g.Message}}{{else if $sprint}}Pick any box. Press Enter to check.{{else if $g.Copying}}Type the answer shown below.{{else}}Two hits in a row per item.{{end}}</p>
+<p class="game-message" role="status">{{if $g.Message}}{{$g.Message}}{{else if $sprint}}Type in any box. Matches fill in automatically.{{else if $g.Copying}}Type the answer shown below.{{else}}Two hits in a row per item.{{end}}</p>
 {{if $sprint}}
 <div class="game-grid">{{range $i,$item := $g.Items}}
 {{if $g.Solved $i}}<section class="tile got">{{template "game-prompt" $item}}<b>✓ {{index $item.Answers 0}}</b></section>
 {{else}}<form class="tile" method="post" action="/games/{{$g.ID}}" data-slot="{{$i}}">
 <input type="hidden" name="turn" value="{{$g.Turn}}"><input type="hidden" name="index" value="{{$i}}"><input type="hidden" name="action" value="guess">
 <label for="guess-{{$i}}">{{template "game-prompt" $item}}</label>
-<div class="guess"><input id="guess-{{$i}}" name="guess" required maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button aria-label="Check answer">↵</button></div></form>{{end}}{{end}}</div>
+<div class="guess"><input id="guess-{{$i}}" name="guess" required maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></div></form>{{end}}{{end}}</div>
 {{else}}
 {{$i := $g.Current}}{{$item := index $g.Items $i}}
 <form class="panel batch" method="post" action="/games/{{$g.ID}}" data-slot="{{$i}}">

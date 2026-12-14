@@ -11,6 +11,7 @@ import (
 )
 
 var ErrGameAction = errors.New("invalid game or move")
+var ErrIncompleteGuess = errors.New("not an automatic match")
 var ErrGameTurn = errors.New("this turn has already been played")
 
 // The start pins the rules and items. Subsequent events record actual moves
@@ -27,6 +28,9 @@ type Game struct {
 }
 
 type GameProgress struct {
+	// NextNew is the first unseen slot. Zero preserves the original lap
+	// schedule for games saved before staggered introductions.
+	NextNew int         `json:"next_new,omitempty"`
 	Turn    string      `json:"-"`
 	Scores  []GameScore `json:"scores"`
 	Queue   []int       `json:"queue,omitempty"`
@@ -92,7 +96,8 @@ func (e *Engine) StartGame(deck, mode string) (string, error) {
 			g.Target = 1
 			g.Deadline = now.Add(3 * time.Minute).UnixMilli()
 		} else {
-			for i := range items {
+			g.NextNew = min(2, len(items))
+			for i := range g.NextNew {
 				g.Queue = append(g.Queue, i)
 			}
 		}
@@ -115,9 +120,10 @@ func (e *Engine) StartGame(deck, mode string) (string, error) {
 }
 
 type gameMove struct {
-	Index int    `json:"index"`
-	Phase string `json:"phase"`
-	Hit   bool   `json:"hit"`
+	Automatic bool   `json:"automatic,omitempty"`
+	Index     int    `json:"index"`
+	Phase     string `json:"phase"`
+	Hit       bool   `json:"hit"`
 	GameProgress
 }
 
@@ -161,12 +167,13 @@ func loadGame(x ledger.Execer, id string) (*Game, error) {
 
 func (e *Engine) Game(id string) (*Game, error) { return loadGame(e.DB, id) }
 
-// Requeue unfinished cards in shuffled laps. A miss starts that card's
-// streak over and the next encounter shows the answer to copy again.
+// Keep a rotation of familiar items. A successful recall makes room for
+// a new one; a miss brings the same item back with the answer visible.
 func (e *Engine) batchStep(g *Game, hit bool) {
 	i := g.Current()
 	s := &g.Scores[i]
-	if !s.Copied {
+	copying := !s.Copied
+	if copying {
 		if !hit {
 			g.Message = "Try copying the answer again."
 			return
@@ -180,6 +187,16 @@ func (e *Engine) batchStep(g *Game, hit bool) {
 		g.Message = "The answer was “" + g.Items[i].Answers[0] + "”. It’ll come back for another look."
 	}
 	g.Queue = g.Queue[1:]
+	if g.NextNew > 0 {
+		if !g.Solved(i) {
+			g.Queue = append(g.Queue, i)
+		}
+		if hit && !copying && g.NextNew < len(g.Items) {
+			g.Queue = append([]int{g.NextNew}, g.Queue...)
+			g.NextNew++
+		}
+		return
+	}
 	if len(g.Queue) > 0 {
 		return
 	}
@@ -212,7 +229,8 @@ func (e *Engine) PlayGame(id, turn, action string, index int, value string) erro
 		} else if action == "finish" {
 			g.End = "Stopped"
 		} else {
-			if action != "guess" || index < 0 || index >= len(g.Items) || g.Solved(index) || g.Mode == "batch" && g.Current() != index || strings.TrimSpace(value) == "" || len(value) > 512 {
+			automatic := action == "auto" && g.Mode == "sprint"
+			if (!automatic && action != "guess") || index < 0 || index >= len(g.Items) || g.Solved(index) || g.Mode == "batch" && g.Current() != index || strings.TrimSpace(value) == "" || len(value) > 512 {
 				return ErrGameAction
 			}
 			item := g.Items[index]
@@ -227,6 +245,10 @@ func (e *Engine) PlayGame(id, turn, action string, index int, value string) erro
 			}
 			match := exercise.FuzzyMatch(value, accepted)
 			hit := match == exercise.Exact || match == exercise.AccentsOnly
+			// Pausing mid-word is not a failed attempt or evidence of a guess.
+			if automatic && !hit {
+				return ErrIncompleteGuess
+			}
 			if phase != "copy" {
 				s.Attempts++
 				if hit {
@@ -244,7 +266,7 @@ func (e *Engine) PlayGame(id, turn, action string, index int, value string) erro
 				g.Message = "Not quite. Try again or pick another."
 			}
 			ev := &ledger.Event{Actor: "me", TS: at, Verb: ledger.GameTurn, SessionID: id, RefID: turn, CardID: item.Card, NoteID: item.Note, Response: value}
-			ev.SetData(gameMove{index, phase, hit, g.GameProgress})
+			ev.SetData(gameMove{Automatic: automatic, Index: index, Phase: phase, Hit: hit, GameProgress: g.GameProgress})
 			if err := tx.Emit(ev); err != nil {
 				return err
 			}
