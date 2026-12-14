@@ -304,9 +304,32 @@ also retires it from play, without a score. Skipping defers it. The count
 measures coverage, not proficiency. Installing a pack makes its questions
 available in mixed play; filling in a questionnaire does not install a pack.
 
+### Practice games
+
+**Games** (`/games`) uses the same cards as Play. A pack can opt a typed
+or reveal SRS template into both modes with `game_deck: Name this picture`.
+Use a short text or image prompt and a short answer. Optional
+`game_aliases: "{{alternatives}}"` prepends a list or pipe-separated text
+for the game only. The first alternative is the copy target. Matching ignores
+case, punctuation and accents, not arbitrary typos. Keep directions separate.
+
+- Learn a batch: copy up to five items, then recall each twice in shuffled
+  passes. Missing an item resets its run and brings back the copy step.
+- Sprint: up to twenty prompts, three minutes, any order, unlimited guesses.
+  Finish early or return to a timed-out game to see the answers.
+
+The ledger pins the items, concepts, media URLs and accepted answers at
+`game.started`. `game.shown` records each display, `game.turn` records a
+copy, recall or unlimited guess against a turn ID, and `game.ended` records
+the result. Games are private practice, not independent checks. They never
+write a grade, spend the new-card budget or reschedule a due item. Ordinary
+rounds defer the same note (including reverse cards) for two hours. A game
+opened during a check makes that answer practice. A small preference for a
+later new check expires after a week; only regular checks can earn intervals.
+
 ### Clear the map
 
-**Maps** lists every region of any pack with a locate map grouped by region
+**Games → Clear the map** lists every region of any pack with a locate map grouped by region
 (`map.near`). Pick one and type every place in it; spelling may be a little
 off, and a kind's `aliases` field adds alternative names. Giving up shows the
 rest. A finished game is saved as an unscored `x.board.finished` event with

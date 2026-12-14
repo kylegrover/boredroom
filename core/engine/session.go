@@ -340,7 +340,20 @@ func (e *Engine) resolve(tx *model.Tx, actor string, p *presentation, a Action, 
 		return ev
 	}
 	outcome := func(ev *ledger.Event) error {
-		return e.emitOutcome(tx, ev, pd.Assessment, p.evidence(ev.Verb, judgment))
+		evidence := p.evidence(ev.Verb, judgment)
+		if evidence.Kind == "independent" {
+			// A practice game may have opened after this question was presented.
+			var primed bool
+			if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM event WHERE note_id=? AND verb IN (?,?) AND ts>=?)`, ev.NoteID, ledger.GameShown, ledger.GameTurn, min(p.event.TS, now.Add(-session.GameCooldown).UnixMilli())).Scan(&primed); err != nil {
+				return err
+			}
+			if primed {
+				evidence.Kind = "practice"
+				evidence.Assistance = "recent_game"
+				out.Message = "Recently practiced in a game. This answer won’t change your review schedule."
+			}
+		}
+		return e.emitOutcome(tx, ev, pd.Assessment, evidence)
 	}
 	subject := ""
 	if len(l.Card.Concepts) > 0 {
@@ -528,7 +541,8 @@ func (e *Engine) Void(actor, eventID, reason string) error {
 			return errors.New("you may only void your own events")
 		}
 		switch ev.Verb {
-		case ledger.ThreadStarted, ledger.ThreadStep, ledger.Voided, ledger.Presented, ledger.Invalidated, ledger.SessionStart, ledger.SessionEnd,
+		case ledger.GameStarted, ledger.GameShown, ledger.GameTurn, ledger.GameEnded,
+			ledger.ThreadStarted, ledger.ThreadStep, ledger.Voided, ledger.Presented, ledger.Invalidated, ledger.SessionStart, ledger.SessionEnd,
 			ledger.Drafted, ledger.Rejected, ledger.Withdrawn, ledger.Proposed, ledger.Retired:
 			return errors.New("cannot void a structural event")
 		}

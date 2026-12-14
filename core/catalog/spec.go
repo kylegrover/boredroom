@@ -82,6 +82,10 @@ type MapSpec struct {
 
 // TemplateSpec turns a note into one exercise.
 type TemplateSpec struct {
+	// GameDeck opts a prompt/answer pair into practice games. GameAliases
+	// adds accepted spellings without changing ordinary grading.
+	GameDeck    string `yaml:"game_deck,omitempty" json:"game_deck,omitempty"`
+	GameAliases string `yaml:"game_aliases,omitempty" json:"game_aliases,omitempty"`
 	// PracticeOnly keeps a format example out of mixed rounds and tested history.
 	PracticeOnly bool   `yaml:"practice_only,omitempty" json:"practice_only,omitempty"`
 	Exercise     string `yaml:"exercise" json:"exercise"`
@@ -192,6 +196,9 @@ func (k *KindSpec) Validate() error {
 				return fmt.Errorf("kind %s/%s: %q can't be one of several formats; use choice, typed or map", k.ID, name, f)
 			}
 		}
+		if t.GameDeck != "" && (t.Exercise != "typed" && t.Exercise != "reveal" || t.Answer == "" || t.Title == "" && t.Prompt == "" || t.Map != nil || t.EffectiveSchedule() != "srs" || t.PracticeOnly) {
+			return fmt.Errorf("kind %s/%s: game decks need a typed or reveal prompt and answer on a regular card", k.ID, name)
+		}
 		if t.Judge && !t.Allows("typed") {
 			return fmt.Errorf("kind %s/%s: judge needs the typed format", k.ID, name)
 		}
@@ -204,7 +211,7 @@ func (k *KindSpec) Validate() error {
 		if len(t.Concepts) == 0 {
 			return fmt.Errorf("kind %s/%s: needs at least one concept", k.ID, name)
 		}
-		for _, f := range append(Placeholders(t.Prompt+" "+t.Answer+" "+t.Extra+" "+t.Text+" "+t.URL+" "+t.Title+" "+t.Hint), t.Requires...) {
+		for _, f := range append(Placeholders(t.Prompt+" "+t.Answer+" "+t.Extra+" "+t.Text+" "+t.URL+" "+t.Title+" "+t.Hint+" "+t.GameAliases), t.Requires...) {
 			if _, ok := k.Fields[f]; !ok {
 				return fmt.Errorf("kind %s/%s: refers to unknown field %q", k.ID, name, f)
 			}

@@ -105,6 +105,10 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /assert", s.page(s.handleAssert))
 	m.HandleFunc("POST /add", s.page(s.handleAdd))
 	m.HandleFunc("GET /saved", s.page(s.handleSaved))
+	m.HandleFunc("GET /games", s.page(s.handleGames))
+	m.HandleFunc("GET /games/{id}", s.page(s.handleGames))
+	m.HandleFunc("POST /games", s.page(s.playGame))
+	m.HandleFunc("POST /games/{id}", s.page(s.playGame))
 	m.HandleFunc("GET /maps", s.page(s.handleBoards))
 	m.HandleFunc("GET /maps/{slug}", s.page(s.handleBoard))
 	m.HandleFunc("POST /maps/{slug}", s.page(s.handleBoardFinish))
@@ -205,6 +209,7 @@ type pageData struct {
 	Discoveries            []session.Discovery
 	Intakes                map[string]engine.Intake
 	Intake                 *engine.Intake
+	Games                  *gamesData
 	Boards                 *boardsData
 	Topics                 []string
 	Saved                  []engine.SavedItem

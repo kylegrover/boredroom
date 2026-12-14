@@ -1,4 +1,5 @@
-{{define "boards"}}{{$b := .Boards}}
+{{define "boards"}}
+<a href="/games">← All games</a>{{$b := .Boards}}
 {{if $b.Game}}{{$g := $b.Game}}
 <section class="panel board-game" id="board" data-slug="{{$g.Slug}}">
   <p class="hint"><a href="/maps">All maps</a></p>

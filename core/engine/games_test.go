@@ -1,0 +1,166 @@
+package engine_test
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/kylegrover/boredroom/core/engine"
+	"github.com/kylegrover/boredroom/core/ledger"
+	"github.com/kylegrover/boredroom/core/model"
+	"github.com/kylegrover/boredroom/core/session"
+)
+
+const testDeck = "helper/word#recall"
+
+func gameEngine(t *testing.T) *engine.Engine {
+	t.Helper()
+	e := open(t)
+	b := wordBatch()
+	tmpl := b.Kinds[0].Templates["recall"]
+	tmpl.GameDeck = "Colors"
+	tmpl.GameAliases = "azure"
+	b.Kinds[0].Templates["recall"] = tmpl
+	if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+func TestBatchPracticeAndLaterCheck(t *testing.T) {
+	e := gameEngine(t)
+	id, err := e.StartGame(testDeck, "batch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		value string
+		copy  bool
+	}{{"blue", true}, {"azure", true}, {"azure", false}, {"red", false}, {"azure", true}, {"blue", false}, {"blue", false}} {
+		g, err := e.Game(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if g.Copying() != step.copy || g.End != "" {
+			t.Fatal(step, g)
+		}
+		if err = e.PlayGame(id, g.Turn, "guess", 0, step.value); err != nil {
+			t.Fatal(err)
+		}
+		if err = e.PlayGame(id, g.Turn, "guess", 0, step.value); !errors.Is(err, engine.ErrGameTurn) {
+			t.Fatal("duplicate", err)
+		}
+	}
+	g, err := e.Game(id)
+	if err != nil || g.End != "Complete" || g.Best != 2 || g.Scores[0].Attempts != 4 {
+		t.Fatal(g, err)
+	}
+	if _, err := e.AppendEvent("me", &ledger.Event{Verb: ledger.GameTurn}); err == nil {
+		t.Fatal("forged game")
+	}
+	if err := e.Void("me", g.Turn, "retry"); err == nil {
+		t.Fatal("reopened game")
+	}
+	if evs, _ := ledger.List(e.DB, ledger.Filter{Verb: ledger.Answered}); len(evs) != 0 {
+		t.Fatal("practice counted as a check")
+	}
+	if err := e.RebuildCatalog(); err != nil {
+		t.Fatal(err)
+	}
+	g, err = e.Game(id)
+	if err != nil || g.End != "Complete" {
+		t.Fatal(g, err)
+	}
+	for _, table := range []string{"d_card_memory", "d_card_skill", "d_concept"} {
+		if dump(t, e)[table] != "" {
+			t.Fatal(table)
+		}
+	}
+	s, err := e.StartSession("me", false, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := e.Advance("me", s.ID); err != nil || c != nil {
+		t.Fatal("immediate retry", c, err)
+	}
+	now := e.Now().Add(session.GameCooldown + time.Minute)
+	e.Now = func() time.Time { return now }
+	s, err = e.StartSession("me", false, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.Advance("me", s.ID)
+	if err != nil || c == nil {
+		t.Fatal("missing delayed check", err)
+	}
+	answerRight(t, e, c)
+	if dump(t, e)["d_card_memory"] == "" {
+		t.Fatal("delayed check did not schedule")
+	}
+}
+
+func TestSprintKeepsOriginalAnswers(t *testing.T) {
+	e := gameEngine(t)
+	id, err := e.StartGame(testDeck, "sprint")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := wordBatch()
+	b.Kinds[0].Version++
+	tmpl := b.Kinds[0].Templates["recall"]
+	tmpl.Answer = "changed"
+	b.Kinds[0].Templates["recall"] = tmpl
+	if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.PlayGame(id, id, "guess", 0, "changed"); err != nil {
+		t.Fatal(err)
+	}
+	g, err := e.Game(id)
+	if err != nil || g.Count() != 0 {
+		t.Fatal(g, err)
+	}
+	if err := e.PlayGame(id, g.Turn, "guess", 0, "blue"); err != nil {
+		t.Fatal(err)
+	}
+	g, err = e.Game(id)
+	if err != nil || g.End != "Complete" || g.Count() != 1 || g.Scores[0].Attempts != 2 {
+		t.Fatal(g, err)
+	}
+}
+
+func TestSprintDeadlineAndOpenQuestion(t *testing.T) {
+	e := gameEngine(t)
+	s, err := e.StartSession("me", false, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.Advance("me", s.ID)
+	if err != nil || c == nil {
+		t.Fatal(err)
+	}
+	id, err := e.StartGame(testDeck, "sprint")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = e.PlayGame(id, id, "guess", 0, "red"); err != nil {
+		t.Fatal(err)
+	}
+	g, err := e.Game(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Now = func() time.Time { return time.UnixMilli(g.Deadline) }
+	if err = e.PlayGame(id, g.Turn, "guess", 0, "blue"); err != nil {
+		t.Fatal(err)
+	}
+	g, err = e.Game(id)
+	if err != nil || g.End == "" || g.Count() != 0 || g.Scores[0].Attempts != 1 {
+		t.Fatal(g, err)
+	}
+	answerRight(t, e, c)
+	d, err := model.EvidenceFor(onlyEvent(t, e, ledger.Answered))
+	if err != nil || d.Kind != "practice" || d.Assistance != "recent_game" || dump(t, e)["d_card_memory"] != "" {
+		t.Fatal(d, err)
+	}
+}

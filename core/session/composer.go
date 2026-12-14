@@ -117,6 +117,10 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	}
 	rows.Close()
 
+	played, err := gamePractice(x, now)
+	if err != nil {
+		return nil, err
+	}
 	cands, err := loadCandidates(x, now)
 	if err != nil {
 		return nil, err
@@ -190,6 +194,11 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 		if shown[c.id] || recent[c.id] || intr.Flagged(c.id) || c.done || complete[c.id] {
 			continue
 		}
+		// Leave due dates intact. Defer a recently primed note in either direction.
+		at, practiced := played[c.id]
+		if practiced && at >= now.Add(-GameCooldown).UnixMilli() {
+			continue
+		}
 		w := intr.CardWeight(c.concepts)
 		if w <= 0 {
 			continue
@@ -258,6 +267,9 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 				dist = sc.p - hi
 			}
 			sc.score = w*math.Exp(-8*dist) + rnd.Float64()*0.15
+			if practiced && tmpl.GameDeck != "" {
+				sc.score += 0.35 * w
+			}
 			fresh = append(fresh, sc)
 		case c.hasMem && c.retr >= 0:
 			sc.score = 1 - c.retr // lowest recall first
