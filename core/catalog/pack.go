@@ -94,6 +94,12 @@ func LoadPack(f fs.FS, engineVersion string) (*Pack, error) {
 	if err := readJSONL(f, "edges.jsonl", &p.Batch.Edges); err != nil {
 		return nil, fmt.Errorf("pack %s: %w", m.ID, err)
 	}
+	// A pack is a complete revision: notes missing from it are retired. A
+	// missing notes file is far more often a broken build than an intent to
+	// empty the pack, so require the file; an empty one means no notes.
+	if _, err := fs.Stat(f, "notes.jsonl"); err != nil {
+		return nil, fmt.Errorf("pack %s has no notes.jsonl (an empty file means no notes): %w", m.ID, err)
+	}
 	if err := readJSONL(f, "notes.jsonl", &p.Batch.Notes); err != nil {
 		return nil, fmt.Errorf("pack %s: %w", m.ID, err)
 	}

@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -19,6 +20,37 @@ func writePackFile(t *testing.T, dir, name, data string) {
 	}
 }
 
+// A broken build must not quietly take a subject out of play: a missing
+// notes file is refused, and an import that would retire notes needs an
+// explicit allowance. Either refusal leaves the catalog untouched.
+func TestPackUpdateCannotSilentlyRetire(t *testing.T) {
+	e := open(t)
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(demoPack)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.InstallPack(dir, "me"); err != nil {
+		t.Fatal(err)
+	}
+	before := dump(t, e)
+	if err := os.Rename(filepath.Join(dir, "notes.jsonl"), filepath.Join(dir, "notes.old")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.InstallPackWith(dir, "me", engine.InstallOptions{AllowRetire: true}); err == nil || !strings.Contains(err.Error(), "no notes.jsonl") {
+		t.Fatalf("missing notes file: %v", err)
+	}
+	writePackFile(t, dir, "notes.jsonl", "")
+	if _, _, err := e.InstallPack(dir, "me"); !errors.Is(err, engine.ErrWouldRetire) {
+		t.Fatalf("empty notes without allowance: %v", err)
+	}
+	if !maps.Equal(before, dump(t, e)) {
+		t.Fatal("a refused import changed the catalog")
+	}
+	if _, st, err := e.InstallPackWith(dir, "me", engine.InstallOptions{AllowRetire: true}); err != nil || st.Retired == 0 {
+		t.Fatalf("explicit retirement: %+v %v", st, err)
+	}
+}
+
 func TestPackRevisionsSurviveSnapshot(t *testing.T) {
 	e := openAt(t, t.TempDir())
 	dir := t.TempDir()
@@ -27,7 +59,7 @@ func TestPackRevisionsSurviveSnapshot(t *testing.T) {
 	}
 	install := func() {
 		t.Helper()
-		if _, _, err := e.InstallPack(dir, "me"); err != nil {
+		if _, _, err := e.InstallPackWith(dir, "me", engine.InstallOptions{AllowRetire: true}); err != nil {
 			t.Fatal(err)
 		}
 	}

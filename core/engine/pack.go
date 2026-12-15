@@ -27,9 +27,26 @@ func (d ProposedData) revision() (string, error) {
 	}{d.Manifest, d.Batch, d.Assets})
 }
 
-// InstallPack imports a folder as a complete revision. Changed notes keep
-// their IDs; notes missing from this revision are retired.
+// InstallOptions guard a pack import.
+type InstallOptions struct {
+	// AllowRetire lets an import retire notes the new revision no longer
+	// has. Without it an import that would retire any note is refused, so a
+	// broken build can't quietly take a subject out of play.
+	AllowRetire bool
+}
+
+// ErrWouldRetire means an import would retire notes and wasn't allowed to.
+var ErrWouldRetire = errors.New("import would retire notes")
+
+// InstallPack imports a folder as a complete revision, refusing to retire
+// anything. Changed notes keep their IDs.
 func (e *Engine) InstallPack(dir, actor string) (*catalog.Pack, catalog.Stats, error) {
+	return e.InstallPackWith(dir, actor, InstallOptions{})
+}
+
+// InstallPackWith imports a folder as a complete revision. Notes missing
+// from this revision are retired only when o.AllowRetire is set.
+func (e *Engine) InstallPackWith(dir, actor string, o InstallOptions) (*catalog.Pack, catalog.Stats, error) {
 	var st catalog.Stats
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -55,6 +72,9 @@ func (e *Engine) InstallPack(dir, actor string) (*catalog.Pack, catalog.Stats, e
 		st, err = e.applyRevision(tx, d, ev.TS)
 		if err != nil {
 			return err
+		}
+		if st.Retired > 0 && !o.AllowRetire {
+			return fmt.Errorf("%w: pack %s would retire %d of its notes; check the folder, then rerun with --allow-retire if that's intended", ErrWouldRetire, p.Manifest.ID, st.Retired)
 		}
 		d.Stats = &st
 		ev.SetData(d)

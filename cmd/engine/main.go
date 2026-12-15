@@ -48,7 +48,9 @@ func usage() string {
   init                       create the data folder (it starts empty; content is added at runtime)
   intake add <file.json>     install a private questionnaire
   pack list                  list content sources (you, agents, scripts, imported packs)
-  pack add <folder>          import or re-import a pack: a folder of kinds, concepts and notes
+  pack add <folder> [--allow-retire]
+                             import or re-import a pack: a folder of kinds, concepts and notes;
+                             refuses to retire notes the folder no longer has unless allowed
   pack remove <id>           retire an imported pack's notes (history is kept)
   config show [--all]        print settings (--all includes defaults and help)
   config export [file]       write settings as YAML
@@ -99,6 +101,7 @@ func run(args []string) error {
 	addr := fs.String("addr", envOr("ADDR", "127.0.0.1:8080"), "listen address (serve)")
 	apiOnly := fs.Bool("api-only", false, "serve only authenticated API endpoints")
 	all := fs.Bool("all", false, "include defaults (config show)")
+	allowRetire := fs.Bool("allow-retire", false, "let pack add retire notes the new folder no longer has")
 	// Flags may come before or after the subcommand words.
 	var words []string
 	for len(rest) > 0 {
@@ -149,7 +152,7 @@ func run(args []string) error {
 		}
 		return e.InstallIntake(data)
 	case "pack":
-		return cmdPack(e, words)
+		return cmdPack(e, words, *allowRetire)
 	case "config":
 		return cmdConfig(e, words, *all)
 	case "token":
@@ -288,7 +291,7 @@ func serve(e *engine.Engine, addr string, apiOnly bool, logger *log.Logger) erro
 	}
 }
 
-func cmdPack(e *engine.Engine, w []string) error {
+func cmdPack(e *engine.Engine, w []string, allowRetire bool) error {
 	if len(w) == 0 || w[0] == "list" {
 		srcs, err := e.Cat.Sources(e.DB)
 		if err != nil {
@@ -307,7 +310,7 @@ func cmdPack(e *engine.Engine, w []string) error {
 	}
 	switch w[0] {
 	case "add":
-		p, st, err := e.InstallPack(w[1], "me")
+		p, st, err := e.InstallPackWith(w[1], "me", engine.InstallOptions{AllowRetire: allowRetire})
 		if err != nil {
 			return err
 		}

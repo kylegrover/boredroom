@@ -453,9 +453,12 @@ that fuzzy matching missed (see Settings).
 
 A pack defines content as files: a folder with `manifest.yaml`,
 `kinds/*.yaml`, `concepts.jsonl`, optional `edges.jsonl` (prerequisites),
-`notes.jsonl` and optional images under `assets/`. Run `boredroom pack add
-<folder>` to import it. Run it again to update changed notes and retire
-removed ones. Starting the server does not import changes. See
+`notes.jsonl` (required; an empty file means no notes) and optional images
+under `assets/`. Run `boredroom pack add <folder>` to import it. Run it again
+to update changed notes. An import that would retire notes the folder no
+longer has is refused unless you pass `--allow-retire`, so a broken build
+can't quietly take a subject out of play. Starting the server does not import
+changes. See
 [examples/packs/demo](examples/packs/demo) for every exercise type.
 
 Imports (pack event `v: 2`) store the manifest, full batch and image
