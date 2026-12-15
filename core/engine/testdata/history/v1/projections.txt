@@ -1,0 +1,152 @@
+== card
+demo:circle#name-it|demo:circle|name-it|choice|srs|0|active|
+demo:demo-fact#card|demo:demo-fact|card|fact|once|0|active|
+demo:demo-link#card|demo:demo-link|card|read|once|0|active|
+demo:demo-qa#card|demo:demo-qa|card|reveal|srs|0|active|
+demo:earth#from-clue|demo:earth|from-clue|typed|srs|0|active|
+demo:eastvale#identify|demo:eastvale|identify|typed|srs|0|active|
+demo:eastvale#locate|demo:eastvale|locate|map|srs|0.5|active|
+demo:gull-rock#identify|demo:gull-rock|identify|typed|srs|0|active|
+demo:gull-rock#locate|demo:gull-rock|locate|map|srs|0.5|active|
+demo:hexagon#name-it|demo:hexagon|name-it|choice|srs|0|active|
+demo:highmoor#identify|demo:highmoor|identify|typed|srs|0|active|
+demo:highmoor#locate|demo:highmoor|locate|map|srs|0.5|active|
+demo:inner-planets#order|demo:inner-planets|order|order|srs|0|active|
+demo:jupiter#from-clue|demo:jupiter|from-clue|typed|srs|0|active|
+demo:jupiter-size#gap|demo:jupiter-size|gap|cloze|srs|0|active|
+demo:lowfield#identify|demo:lowfield|identify|typed|srs|0|active|
+demo:lowfield#locate|demo:lowfield|locate|map|srs|0.5|active|
+demo:mars#from-clue|demo:mars|from-clue|typed|srs|0|active|
+demo:mercury#from-clue|demo:mercury|from-clue|typed|srs|0|retired|
+demo:saltmarsh#identify|demo:saltmarsh|identify|typed|srs|0|active|
+demo:saltmarsh#locate|demo:saltmarsh|locate|map|srs|0.5|active|
+demo:saturn#from-clue|demo:saturn|from-clue|typed|srs|-0.5|active|
+demo:square#name-it|demo:square|name-it|choice|srs|0|active|
+demo:triangle#name-it|demo:triangle|name-it|choice|srs|0|active|
+demo:venus#from-clue|demo:venus|from-clue|typed|srs|0|active|
+helper:one#recall|helper:one|recall|typed|srs|0|active|
+
+== card_concept
+demo:circle#name-it|demo.shapes|1|
+demo:demo-fact#card|demo.planets|1|
+demo:demo-link#card|demo.planets|1|
+demo:demo-qa#card|demo|1|
+demo:earth#from-clue|demo.planets|1|
+demo:eastvale#identify|demo.map|1|
+demo:eastvale#locate|demo.map|1|
+demo:gull-rock#identify|demo.map|1|
+demo:gull-rock#locate|demo.map|1|
+demo:hexagon#name-it|demo.shapes|1|
+demo:highmoor#identify|demo.map|1|
+demo:highmoor#locate|demo.map|1|
+demo:inner-planets#order|demo.planets|1|
+demo:jupiter#from-clue|demo.planets|1|
+demo:jupiter-size#gap|demo.planets|1|
+demo:lowfield#identify|demo.map|1|
+demo:lowfield#locate|demo.map|1|
+demo:mars#from-clue|demo.planets|1|
+demo:mercury#from-clue|demo.planets|1|
+demo:saltmarsh#identify|demo.map|1|
+demo:saltmarsh#locate|demo.map|1|
+demo:saturn#from-clue|demo.planets|1|
+demo:square#name-it|demo.shapes|1|
+demo:triangle#name-it|demo.shapes|1|
+demo:venus#from-clue|demo.planets|1|
+helper:one#recall|demo.colors|1|
+
+== concept
+demo|Demo|fact|nil|nil|pack:demo|active|nil|
+demo.colors|Colors|fact|demo|nil|agent:helper|active|nil|
+demo.map|Compass|fact|demo|nil|pack:demo|active|nil|
+demo.planets|Planets|fact|demo|nil|pack:demo|active|nil|
+demo.shapes|Shape demo|fact|demo|nil|pack:demo|active|nil|
+me|Mine|fact|nil|nil|core|active|nil|
+me.notes|My notes|fact|me|nil|core|active|nil|
+
+== concept_edge
+demo.planets|demo.map|related|1|pack:demo|
+
+== d_card_memory
+demo:earth#from-clue|1772795492000|0.7965168638621807|7.815219834227215|3|0|3|0|1|1772795192000|1|
+demo:inner-planets#order|1772795876000|3.173|5.282434422319005|0|0|1|0|1|1772795276000|3|
+demo:jupiter#from-clue|1772795834000|3.173|5.282434422319005|0|0|1|0|1|1772795234000|3|
+demo:mars#from-clue|1772881487000|4.466858064362218|5.272967931287446|1|4|2|0|2|1772535887000|3|
+demo:mercury#from-clue|1772881445000|4.466858064362218|5.272967931287446|1|4|2|0|2|1772535845000|3|
+demo:saturn#from-clue|1772881424000|4.466858064362218|5.272967931287446|1|4|2|0|2|1772535824000|3|
+demo:venus#from-clue|1772795897000|3.173|5.282434422319005|0|0|1|0|1|1772795297000|3|
+helper:one#recall|1773227213000|4.948440848927711|7.158456348252584|3|5|3|0|2|1772795213000|3|
+
+== d_card_skill
+demo:earth#from-clue|0.8184155908987316|3|
+demo:inner-planets#order|-0.25347200808926057|1|
+demo:jupiter#from-clue|-0.2891948746828413|1|
+demo:mars#from-clue|-0.4376959425721438|2|
+demo:mercury#from-clue|-0.47776576960392725|2|
+demo:saturn#from-clue|-0.9024299457819809|2|
+demo:venus#from-clue|-0.22515466270053164|1|
+helper:one#recall|-0.4438631916722732|3|
+
+== d_concept
+demo.colors|0.443863|3|
+demo.planets|1.082575|12|
+
+== d_config
+session.size|6|me|1797301343983|
+
+== d_interest
+
+== d_session
+01M9VR45QFRFK1PKCQEXQSDEHE|1772442021000|1772442175000|6|1|6|5|4|0|1772442175000|nil|nil|done|nil|
+01M9VR45QZBKW36WH66E5K1SWK|1772535782000|1772535922000|6|1|6|5|4|0|1772535922000|nil|nil|done|nil|
+01M9VR45RZW71VH4QY53DHE7S4|1772795171000|1772795311000|6|1|6|5|4|0|1772795311000|nil|nil|done|nil|
+
+== kind
+demo/place|1|pack:demo|{"id":"demo/place","version":1,"title":"Place on the island","fields":{"area":{"type":"string"},"bbox":{"type":"bbox"},"key":{"type":"string","key":true},"name":{"type":"string","primary":true},"shape":{"type":"shape"}},"templates":{"identify":{"practice_only":true,"exercise":"typed","formats":["typed","choice"],"title":"Compass practice · On this fictional island, which region is highlighted?","prompt":"North is up. Use northwest, northeast, southwest, southeast or islet for the small offshore island.","answer":"{{name}}","options":{"from":"name","near":"area","n":3},"concepts":[{"id":"demo.map","weight":1}],"map":{"mode":"identify","shape":"shape","bbox":"bbox","near":"area","label":"name"}},"locate":{"practice_only":true,"exercise":"map","title":"Compass practice · Tap {{name}} on this fictional map.","prompt":"North is up. The islet is the small offshore island.","concepts":[{"id":"demo.map","weight":1}],"difficulty":0.5,"map":{"mode":"locate","shape":"shape","bbox":"bbox","near":"area","label":"name"}}}}|
+demo/planet|1|pack:demo|{"id":"demo/planet","version":1,"title":"Planet","fields":{"aliases":{"type":"list"},"clue":{"type":"text"},"detour":{"type":"string"},"explanation":{"type":"text"},"key":{"type":"string","key":true},"name":{"type":"string","primary":true},"reading":{"type":"text"}},"templates":{"from-clue":{"exercise":"typed","formats":["typed","choice"],"judge":true,"title":"Which planet?","prompt":"{{clue}}","answer":"{{name}} | {{aliases}}","extra":"{{explanation}}","options":{"from":"name","n":3},"concepts":[{"id":"demo.planets","weight":1}]}}}|
+demo/sentence|1|pack:demo|{"id":"demo/sentence","version":1,"title":"Fill the gap","fields":{"key":{"type":"string","key":true},"text":{"type":"text","primary":true}},"templates":{"gap":{"exercise":"cloze","title":"Fill the gap","concepts":[{"id":"demo.planets","weight":1}],"text":"{{text}}"}}}|
+demo/sequence|1|pack:demo|{"id":"demo/sequence","version":1,"title":"Put in order","fields":{"items":{"type":"list"},"key":{"type":"string","key":true},"title":{"type":"string","primary":true}},"templates":{"order":{"exercise":"order","title":"{{title}}","concepts":[{"id":"demo.planets","weight":1}],"items":"items"}}}|
+demo/shape|1|pack:demo|{"id":"demo/shape","version":1,"title":"Shape","fields":{"key":{"type":"string","key":true},"name":{"type":"string","primary":true},"picture":{"type":"image"}},"templates":{"name-it":{"practice_only":true,"exercise":"choice","formats":["choice","typed"],"title":"Practice only · What is this shape called?","prompt":"{{picture}}","answer":"{{name}}","options":{"from":"name","n":3},"concepts":[{"id":"demo.shapes","weight":1}]}}}|
+helper/word|1|agent:helper|{"id":"helper/word","version":1,"fields":{"meaning":{"type":"text"},"word":{"type":"string","key":true,"primary":true}},"templates":{"recall":{"game_deck":"Colors","game_aliases":"azure","exercise":"typed","prompt":"{{meaning}}","answer":"{{word}}","concepts":[{"id":"demo.colors","weight":1}]}}}|
+me/fact|1|core|{"id":"me/fact","version":1,"title":"Fact","fields":{"id":{"type":"string","key":true},"source":{"type":"url"},"text":{"type":"text","primary":true},"topic":{"type":"concept"}},"templates":{"card":{"exercise":"fact","prompt":"{{text}}","extra":"{{source}}","concepts":[{"id":"{{topic}}","weight":1}],"requires":["text"]}}}|
+me/link|1|core|{"id":"me/link","version":1,"title":"Something to read","fields":{"id":{"type":"string","key":true},"title":{"type":"string","primary":true},"topic":{"type":"concept"},"url":{"type":"url"},"why":{"type":"text"}},"templates":{"card":{"exercise":"read","title":"{{title}}","prompt":"{{why}}","concepts":[{"id":"{{topic}}","weight":1}],"requires":["title","url"],"url":"{{url}}"}}}|
+me/qa|1|core|{"id":"me/qa","version":1,"title":"Question and answer","fields":{"answer":{"type":"text"},"extra":{"type":"text"},"id":{"type":"string","key":true},"question":{"type":"text","primary":true},"topic":{"type":"concept"}},"templates":{"card":{"exercise":"reveal","prompt":"{{question}}","answer":"{{answer}}","extra":"{{extra}}","concepts":[{"id":"{{topic}}","weight":1}],"requires":["question","answer"]}}}|
+me/term|1|core|{"id":"me/term","version":1,"title":"Term to recall","fields":{"aliases":{"type":"list"},"answer":{"type":"text"},"extra":{"type":"text"},"id":{"type":"string","key":true},"prompt":{"type":"text","primary":true},"topic":{"type":"concept"}},"templates":{"card":{"exercise":"typed","judge":true,"prompt":"{{prompt}}","answer":"{{answer}} | {{aliases}}","extra":"{{extra}}","concepts":[{"id":"{{topic}}","weight":1}],"requires":["prompt","answer"]}}}|
+
+== note
+demo:circle|demo/shape|pack:demo|{"key":"circle","name":"Circle","picture":"assets/circle.svg"}|55c8cf4054833516|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:demo-fact|me/fact|pack:demo|{"id":"demo-fact","text":"Light from the Sun takes about eight minutes to reach Earth. When you watch a sunset, you’re looking into the past.","topic":"demo.planets"}|36b416f675a44371|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:demo-link|me/link|pack:demo|{"id":"demo-link","title":"The Solar System","topic":"demo.planets","url":"https://en.wikipedia.org/wiki/Solar_System","why":"A long read on everything that orbits the Sun."}|96f5a7c91cbc5d0b|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:demo-qa|me/qa|pack:demo|{"answer":"The Moon rotates once in the time it takes to orbit Earth. This is called tidal locking.","id":"demo-qa","question":"Why do we always see nearly the same side of the Moon?","topic":"demo"}|bd9f3566f29632bd|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:earth|demo/planet|pack:demo|{"aliases":["the Earth","Terra"],"clue":"The only planet known to have life.","key":"earth","name":"Earth"}|9b1a1d19ec59c124|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:eastvale|demo/place|pack:demo|{"area":"island","bbox":[9,-10,20,-5],"key":"eastvale","name":"Northeast","shape":"M10 -10L14 -9L15 -7L18 -8L20 -6L16 -5L14 -6L10 -5L9 -7Z"}|923ce420c0716d12|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:gull-rock|demo/place|pack:demo|{"area":"island","bbox":[21,-4,24,-1],"key":"gull-rock","name":"Islet","shape":"M21 -2L22 -4L24 -3L23 -1Z"}|240848bf9a8f933b|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:hexagon|demo/shape|pack:demo|{"key":"hexagon","name":"Hexagon","picture":"assets/hexagon.svg"}|b5994bf24ba9014c|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:highmoor|demo/place|pack:demo|{"area":"island","bbox":[0,-10,10,-4],"key":"highmoor","name":"Northwest","shape":"M0 -6L2 -8L3 -7L5 -10L8 -9L10 -10L9 -7L10 -5L6 -4L4 -5Z"}|fd117af705050e3a|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:inner-planets|demo/sequence|pack:demo|{"items":["Mercury","Venus","Earth","Mars"],"key":"inner-planets","title":"Put the inner planets in order, nearest the Sun first"}|d6b1d62a1eee70f5|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:jupiter|demo/planet|pack:demo|{"aliases":[],"clue":"The largest planet, with a storm bigger than Earth.","key":"jupiter","name":"Jupiter"}|350ce867c93f5d9a|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:jupiter-size|demo/sentence|pack:demo|{"key":"jupiter-size","text":"Jupiter is the [[largest::size]] planet in the solar system."}|cf0dee9982004709|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:lowfield|demo/place|pack:demo|{"area":"island","bbox":[0,-6,10,0],"key":"lowfield","name":"Southwest","shape":"M0 -6L4 -5L6 -4L10 -5L9 -2L10 0L7 -1L5 0L4 -2L2 -2Z"}|eabe6a752205b6e5|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:mars|demo/planet|pack:demo|{"aliases":["the Red Planet"],"clue":"Which planet has a volcano more than twice as tall as Everest?","detour":"Why didn’t it turn into a chain of islands?","explanation":"Olympus Mons rises more than 20 kilometres above the surrounding plains. Its slopes are so gradual that from the ground you might not realise you were standing on a volcano.","key":"mars","name":"Mars","reading":"Think of a moving sheet of paper held above a dripping tap. Each drop lands somewhere new. On Earth, the Pacific Plate moving over a hot spot helped make the Hawaiian island chain. Mars has no comparable system of moving plates. Lava could pile up in the same place for a very long time."}|16916e779a239251|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:mercury|demo/planet|pack:demo|{"aliases":[],"clue":"The smallest planet, and the closest to the Sun.","key":"mercury","name":"Mercury"}|dd6f12a42f0c8f4f|nil|retired|1772442007000|1772795164000|nil|c363ec17a502ab1d577ca5fb15c36aace7d329385265bc2fb48bfb5b89c38243|
+demo:saltmarsh|demo/place|pack:demo|{"area":"island","bbox":[9,-6,20,0],"key":"saltmarsh","name":"Southeast","shape":"M10 -5L14 -6L16 -5L20 -6L18 -4L19 -3L16 -1L14 -2L12 0L10 0L9 -2Z"}|3914543744933ebc|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:saturn|demo/planet|pack:demo|{"aliases":[],"clue":"The planet best known for its wide rings.","key":"saturn","name":"Saturn"}|31c14a8e08688394|-0.5|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:square|demo/shape|pack:demo|{"key":"square","name":"Square","picture":"assets/square.svg"}|a37de014bd99d68e|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:triangle|demo/shape|pack:demo|{"key":"triangle","name":"Triangle","picture":"assets/triangle.svg"}|8985404fe52016ef|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+demo:venus|demo/planet|pack:demo|{"aliases":[],"clue":"Which planet is hot enough to melt lead at midnight?","detour":"Could you have two birthdays in a single day?","explanation":"Mercury is closer to the Sun, but it barely has an atmosphere. On Venus, a runaway greenhouse effect left a thick blanket of carbon dioxide. Even at night the surface is hot enough to melt lead.","key":"venus","name":"Venus","reading":"Imagine landing on Venus on your birthday. One orbit takes about 225 Earth days. One full turn relative to the stars takes 243 Earth days. So your next Venus birthday arrives before the planet finishes turning once. But if you count a day from noon to noon, the answer flips. Venus spins backwards as it orbits, so the Sun returns overhead after just 117 Earth days."}|a8e97b7428c8ea69|nil|active|1772442007000|1772442007000|nil|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|
+helper:one|helper/word|agent:helper|{"meaning":"Color of a clear sky","word":"blue"}|93cf1b3939d09369|nil|active|1772442014000|1772442014000|nil||
+
+== pack_asset
+demo|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|assets/circle.svg|4184527e6ec5b373b43ffd9992216ecd28b1f7e3cbf73079174ac618831e98b2|
+demo|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|assets/hexagon.svg|40f3011f157634cdd978d64cab113cae89a31f016a9a61c682876296309d36f5|
+demo|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|assets/square.svg|da4a42711f9fd2f63daa057ed5258c19747c1fad06a1c93d6dfc4cd4f2dcc8e8|
+demo|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|assets/triangle.svg|da44759ebe10193714fdf643cb6a36dc88051eebc036083cae284fa3e352c2d8|
+demo|c363ec17a502ab1d577ca5fb15c36aace7d329385265bc2fb48bfb5b89c38243|assets/circle.svg|4184527e6ec5b373b43ffd9992216ecd28b1f7e3cbf73079174ac618831e98b2|
+demo|c363ec17a502ab1d577ca5fb15c36aace7d329385265bc2fb48bfb5b89c38243|assets/hexagon.svg|40f3011f157634cdd978d64cab113cae89a31f016a9a61c682876296309d36f5|
+demo|c363ec17a502ab1d577ca5fb15c36aace7d329385265bc2fb48bfb5b89c38243|assets/square.svg|da4a42711f9fd2f63daa057ed5258c19747c1fad06a1c93d6dfc4cd4f2dcc8e8|
+demo|c363ec17a502ab1d577ca5fb15c36aace7d329385265bc2fb48bfb5b89c38243|assets/triangle.svg|da44759ebe10193714fdf643cb6a36dc88051eebc036083cae284fa3e352c2d8|
+
+== source
+agent:helper|agent|||nil|1772442014000|
+core|core|||nil|0|
+pack:demo|pack|0.1.0|path|63846feb5415cf2563a0593fe1a4fa46c36a5e943f3e1e253ca3ef7439c8d22c|1772442007000|
+
