@@ -4,6 +4,18 @@
 <div class="view-switch"><a href="/?view={{if .Compact}}poster{{else}}list{{end}}">{{if .Compact}}Illustrated view{{else}}List view{{end}}</a></div>
 {{end}}
 
+{{define "play-launch"}}
+<div id="stage" class="stage play-launch">
+<h1 class="play-title">What do you feel like?</h1>
+<div class="hub">{{range .Panels}}{{.}}{{end}}</div>
+<div class="play-more">
+<a class="play-link maps" href="/maps"><b>Map games <span aria-hidden="true">↗</span></b><span>Erase the map, or name every country</span></a>
+<a class="play-link games" href="/games"><b>Learn a batch · Sprint <span aria-hidden="true">↗</span></b><span>Spanish and flags, a few at a time</span></a>
+<a class="play-link read" href="/browse"><b>Just read <span aria-hidden="true">↗</span></b><span>Cards and stories, no questions</span></a>
+</div>
+</div>
+{{end}}
+
 {{define "topic-button"}}<form method="post" action="/session" class="inline"><input type="hidden" name="topic" value="{{.ID}}"><button class="chip">{{.Title}}{{if .Due}} <span class="count">{{.Due}}</span>{{end}}</button></form>{{end}}
 
 {{define "panel-continue"}}

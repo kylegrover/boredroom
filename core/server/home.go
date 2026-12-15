@@ -98,6 +98,30 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) error {
 	return s.render(w, "layout", d)
 }
 
+// panelsNamed renders the given built-in panels in order, skipping any that
+// are empty or broken, for pages other than home that reuse them.
+func (s *Server) panelsNamed(names ...string) []template.HTML {
+	h := &HomeCtx{E: s.E}
+	panelsMu.RLock()
+	defer panelsMu.RUnlock()
+	var out []template.HTML
+	for _, name := range names {
+		p, ok := panels[name]
+		if !ok {
+			continue
+		}
+		html, err := s.renderPanel(p, h)
+		if err != nil {
+			log.Printf("panel %s: %v", name, err)
+			continue
+		}
+		if html != "" {
+			out = append(out, html)
+		}
+	}
+	return out
+}
+
 func (s *Server) renderPanel(p Panel, h *HomeCtx) (template.HTML, error) {
 	data, err := p.Data(s, h)
 	if err != nil || data == nil {

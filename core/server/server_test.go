@@ -141,6 +141,12 @@ func TestPages(t *testing.T) {
 	if !strings.Contains(body, `id="stage"`) {
 		t.Errorf("play page has no stage")
 	}
+	// With no round open, Play is a launcher with real choices, not one button.
+	for _, want := range []string{"What do you feel like?", "A round of everything", `href="/maps"`, `href="/games"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("play launcher lacks %q", want)
+		}
+	}
 	_, body, _ = get(t, ts, "/browse/demo.planets")
 	if !strings.Contains(body, "Jupiter") || !strings.Contains(body, "Practice this topic") {
 		t.Errorf("browse page lacks its notes: %.400s", body)

@@ -401,6 +401,9 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
+	} else {
+		// No round open: Play is a launcher, so offer real choices.
+		d.Panels = s.panelsNamed("start", "topics")
 	}
 	return s.render(w, "layout", d)
 }
