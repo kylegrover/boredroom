@@ -148,6 +148,13 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 .subj-more .focus > summary { font-size: .92rem; font-weight: 750; color: var(--fg); }
 .subj-more .steer { margin: .3rem 0; }
 .subj-more .place > summary { font-size: .85rem; padding-left: 0; }
+/* Settings: a few plain controls; the YAML editor folds below. */
+.quick-settings { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; align-items: end; margin: .4rem 0 1.2rem; }
+.quick-settings label { display: flex; flex-direction: column; gap: .3rem; font-weight: 700; font-size: .95rem; }
+.quick-settings input { width: 7rem; font: inherit; font-size: 1.1rem; padding: .45rem .7rem; border: 2px solid var(--fg); border-radius: 10px; background: var(--card); }
+.all-settings > summary { display: flex; align-items: baseline; gap: .7rem; cursor: pointer; }
+.all-settings > summary h2 { margin: 0; display: inline; }
+.all-settings[open] > summary { margin-bottom: .6rem; }
 /* Browse a subject: readable rows, a grid for short items, folded readings. */
 .browse-head { display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; }
 .browse-head h1 { margin: 0 0 .6rem; }

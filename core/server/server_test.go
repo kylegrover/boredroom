@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kylegrover/boredroom/core/config"
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/exercise"
 	"github.com/kylegrover/boredroom/core/ledger"
@@ -738,5 +739,31 @@ func TestEnvLabel(t *testing.T) {
 	_, body, _ := get(t, ts, "/")
 	if !strings.Contains(body, `class="env env-dev"`) || !strings.Contains(body, "<title>boredroom DEV</title>") {
 		t.Errorf("env badge missing: %.600s", body)
+	}
+}
+
+// The plain round-size controls save through config history like the
+// YAML editor, and refuse values the config would refuse.
+func TestQuickSettings(t *testing.T) {
+	e, ts := setup(t)
+	res := post(t, ts, "/settings/quick", url.Values{"size": {"9"}, "new_per_day": {"30"}})
+	if res.StatusCode != 303 || !strings.Contains(res.Header.Get("Location"), "Saved") {
+		t.Fatalf("quick save: %d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+	if got := config.Float(e.DB, "session.size"); got != 9 {
+		t.Fatalf("session.size = %v", got)
+	}
+	if got := config.Float(e.DB, "session.new_per_day"); got != 30 {
+		t.Fatalf("session.new_per_day = %v", got)
+	}
+	if evs, _ := ledger.List(e.DB, ledger.Filter{Verb: ledger.ConfigSet}); len(evs) == 0 {
+		t.Fatal("quick settings bypassed config history")
+	}
+	if res := post(t, ts, "/settings/quick", url.Values{"size": {"lots"}}); res.StatusCode != 400 {
+		t.Fatalf("bad value accepted: %d", res.StatusCode)
+	}
+	_, page, _ := get(t, ts, "/settings")
+	if !strings.Contains(page, `name="size" min="1" max="50" value="9"`) {
+		t.Fatal("settings page doesn't show the saved round size")
 	}
 }

@@ -128,6 +128,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /maps/{slug}", s.page(s.handleBoardFinish))
 	m.HandleFunc("GET /settings", s.page(s.handleSettings))
 	m.HandleFunc("POST /settings", s.page(s.handleSettingsSave))
+	m.HandleFunc("POST /settings/quick", s.page(s.handleQuickSettings))
 	m.HandleFunc("GET /packs/{pack}/{file...}", s.handlePackAsset)
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := s.E.DB.Ping(); err != nil {
@@ -246,11 +247,15 @@ type pageData struct {
 	Saved                  []engine.SavedItem
 	ConfigYAML             string
 	Defaults               []defaultRow
+	Quick                  quickSettings
 	Sources                []catalog.Source
 	Notice, Error          string
 }
 
 type defaultRow struct{ Key, Value, Help string }
+
+// quickSettings are the few settings worth a plain control.
+type quickSettings struct{ Size, NewPerDay int }
 
 type stageData struct {
 	AttemptID string
@@ -729,6 +734,28 @@ func (s *Server) handleSaved(w http.ResponseWriter, r *http.Request) error {
 
 // ---- settings ----
 
+// handleQuickSettings saves the plain controls one key at a time, through
+// the same validation and history as the YAML editor.
+func (s *Server) handleQuickSettings(w http.ResponseWriter, r *http.Request) error {
+	n := 0
+	for form, key := range map[string]string{"size": "session.size", "new_per_day": "session.new_per_day"} {
+		v := strings.TrimSpace(r.FormValue(form))
+		if v == "" {
+			continue
+		}
+		ch, err := s.E.SetConfigValue("me", key, v)
+		if err != nil {
+			return userError{err}
+		}
+		n += len(ch)
+	}
+	msg := "No changes."
+	if n > 0 {
+		msg = "Saved."
+	}
+	return redirectNotice(w, r, "/settings", msg)
+}
+
 func (s *Server) settingsPage(yamlText, notice, errText string) (*pageData, error) {
 	d := s.base("settings")
 	if yamlText == "" {
@@ -739,6 +766,7 @@ func (s *Server) settingsPage(yamlText, notice, errText string) (*pageData, erro
 		yamlText = string(b)
 	}
 	d.ConfigYAML, d.Notice, d.Error = yamlText, notice, errText
+	d.Quick = quickSettings{Size: int(config.Float(s.E.DB, "session.size")), NewPerDay: int(config.Float(s.E.DB, "session.new_per_day"))}
 	keys := make([]string, 0, len(config.Defaults))
 	for k := range config.Defaults {
 		keys = append(keys, k)

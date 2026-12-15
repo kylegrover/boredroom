@@ -95,17 +95,24 @@
 {{define "settings"}}
 <section class="panel">
 <h1>Settings</h1>
+{{if .Notice}}<p class="flash ok">{{.Notice}}</p>{{end}}
+<form method="post" action="/settings/quick" class="quick-settings">
+<label>Questions per round <input type="number" name="size" min="1" max="50" value="{{.Quick.Size}}"></label>
+<label>New cards per day <input type="number" name="new_per_day" min="0" max="200" value="{{.Quick.NewPerDay}}"></label>
+<button class="primary">Save</button>
+</form>
+<details class="all-settings"{{if .Error}} open{{end}}><summary><h2>All settings</h2> <span class="hint">as YAML</span></summary>
 <p class="hint">Every change is saved as an event, so it can be undone. Keys you leave out use their defaults, listed below.</p>
 <form method="post" action="/settings">
 <textarea name="yaml" rows="14" spellcheck="false" class="code">{{.ConfigYAML}}</textarea>
 <div class="row"><button class="primary">Save settings</button></div>
-{{if .Notice}}<p class="flash ok">{{.Notice}}</p>{{end}}
 {{if .Error}}<p class="flash bad">{{.Error}}</p>{{end}}
 </form>
 <h2>Defaults</h2>
 <table class="defaults"><tbody>
 {{range .Defaults}}<tr><td><code>{{.Key}}</code></td><td><code>{{.Value}}</code></td><td>{{.Help}}</td></tr>{{end}}
 </tbody></table>
+</details>
 <h2>Content</h2>
 <ul class="sources">{{range .Sources}}<li><b>{{.ID}}</b> {{.Version}}: {{.Notes}} notes</li>{{end}}</ul>
 <p class="hint">Install or remove packs on the server with <code>{{.AppName}} pack</code>.</p>
