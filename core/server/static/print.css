@@ -152,6 +152,13 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 .stage .prompt-text { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
 .stage .opt { background: var(--bg); border: 2px solid transparent; }
 .stage .opt:hover { background: var(--sun); }
+/* Keyboard hint: each option shows its number key, only where there's a keyboard. */
+@media (hover: hover) and (pointer: fine) {
+  .stage .opt[data-key] { position: relative; padding-left: 2.6rem; }
+  .stage .opt[data-key]::before { content: attr(data-key); position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); min-width: 1.3rem; height: 1.3rem; display: grid; place-items: center; font: 700 .75rem/1 var(--font, inherit); color: var(--muted, #6b5d48); border: 1.5px solid currentColor; border-radius: .3rem; opacity: .55; }
+  .stage .opt[data-key]:hover::before { opacity: .9; }
+  .stage .options.images .opt[data-key]::before { top: .5rem; transform: none; }
+}
 .progress { margin-block: 1rem; }
 .progress .dot { width: .85rem; height: .85rem; }
 .progress .dot.done { background: var(--green); }
