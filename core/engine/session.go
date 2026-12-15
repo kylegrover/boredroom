@@ -608,3 +608,92 @@ func (e *Engine) askJudge(sessionID, attemptID, given string) judgeResult {
 	}
 	return result
 }
+
+// RoundMiss is one card answered wrong, or revealed, in a round, for the
+// recap at the end.
+type RoundMiss struct {
+	Prompt   string `json:"prompt"`
+	Expected string `json:"expected"`
+	Given    string `json:"given,omitempty"`
+	Revealed bool   `json:"revealed,omitempty"`
+	// Image is the question's picture (a flag, an outline), if it had one.
+	Image string `json:"image,omitempty"`
+}
+
+// RoundMisses lists the round's misses and reveals in the order they came,
+// skipping voided answers. The prompt is what was asked at the time; the
+// answer is shown in the card's current words. It reads only.
+func (e *Engine) RoundMisses(sid string) ([]RoundMiss, error) {
+	evs, err := ledger.List(e.DB, ledger.Filter{SessionID: sid})
+	if err != nil {
+		return nil, err
+	}
+	voided := map[string]bool{}
+	prompts := map[string]string{}
+	shown := map[string]exercise.Presented{}
+	for _, ev := range evs {
+		switch ev.Verb {
+		case ledger.Voided:
+			voided[ev.RefID] = true
+		case ledger.Presented:
+			var d presentedData
+			if ev.DataInto(&d) == nil && d.Question != nil {
+				shown[ev.ID] = d.Presented
+				p := strings.TrimSpace(d.Question.Prompt)
+				if t := strings.TrimSpace(d.Question.Title); p == "" {
+					p = t
+				} else if t != "" && !strings.Contains(t, p) {
+					p = t + ": " + p
+				}
+				prompts[ev.ID] = p
+			}
+		}
+	}
+	var out []RoundMiss
+	for _, ev := range evs {
+		if voided[ev.ID] || ev.CardID == "" {
+			continue
+		}
+		missed := ev.Verb == ledger.Answered && ev.Correct != nil && !*ev.Correct
+		if !missed && ev.Verb != ledger.Revealed {
+			continue
+		}
+		m := RoundMiss{Prompt: prompts[ev.RefID], Revealed: ev.Verb == ledger.Revealed}
+		if l, err := exercise.Load(e.DB, e.Cat, ev.CardID); err == nil {
+			m.Expected = catalog.First(catalog.Expand(l.T.Answer, l.Note.Fields))
+			if m.Expected == "" {
+				m.Expected = catalog.First(catalog.FieldString(l.Note.Fields[l.Kind.PrimaryField()]))
+			}
+			if p, ok := shown[ev.RefID]; ok {
+				if v, err := exercise.Render(e.DB, e.Cat, l, &p); err == nil {
+					m.Image = v.Prompt.Image
+				}
+			}
+			// "Which is the flag of X?" shows picture options, not a prompt
+			// picture: show the right option.
+			if o := l.T.Options; m.Image == "" && o != nil && l.Kind.Fields[o.From].Type == "image" {
+				m.Image = exercise.AssetURL(l.Note, catalog.FieldString(l.Note.Fields[o.From]))
+			}
+		}
+		if missed {
+			var d struct {
+				Given string `json:"given"`
+			}
+			_ = ev.DataInto(&d)
+			m.Given = d.Given
+			// A map answer is a place id; name it.
+			if strings.Contains(m.Given, ":") && !strings.Contains(m.Given, " ") {
+				if n, err := e.Cat.Note(e.DB, m.Given); err == nil && n != nil {
+					if k, err := e.Cat.Kind(e.DB, n.KindID); err == nil {
+						m.Given = catalog.First(catalog.FieldString(n.Fields[k.PrimaryField()]))
+					}
+				}
+			}
+		}
+		if m.Expected == "" || m.Prompt == "" {
+			continue
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}

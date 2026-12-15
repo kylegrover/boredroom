@@ -201,3 +201,61 @@ func lastAnswered(t *testing.T, e *engine.Engine) string {
 	}
 	return id
 }
+
+// The end-of-round recap lists wrong answers and reveals with the asked
+// question and the right answer, and leaves out right answers.
+func TestRoundMisses(t *testing.T) {
+	e := open(t)
+	installAll(t, e)
+	s, err := e.StartSession("me", true, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wrong, revealed, right int
+	for i := 0; i < 12; i++ {
+		c, err := e.Advance("me", s.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c == nil {
+			break
+		}
+		switch {
+		case i%3 == 0:
+			answerRight(t, e, c)
+			right++
+		case c.View.Exercise == "typed" && i%3 == 1:
+			if _, err := e.Respond("me", s.ID, c.Session.AttemptID, engine.Action{Kind: "answer", Response: exercise.Response{Value: "definitely wrong"}}); err != nil {
+				t.Fatal(err)
+			}
+			wrong++
+		default:
+			if _, err := e.Respond("me", s.ID, c.Session.AttemptID, engine.Action{Kind: "reveal"}); err != nil {
+				if _, err := e.Respond("me", s.ID, c.Session.AttemptID, engine.Action{Kind: "skip"}); err != nil {
+					t.Fatal(err)
+				}
+				continue
+			}
+			revealed++
+		}
+	}
+	m, err := e.RoundMisses(s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if right == 0 || wrong == 0 || len(m) != wrong+revealed {
+		t.Fatalf("right %d wrong %d revealed %d, recap %d: %+v", right, wrong, revealed, len(m), m)
+	}
+	var given int
+	for _, x := range m {
+		if x.Prompt == "" || x.Expected == "" {
+			t.Fatalf("recap item lacks a prompt or answer: %+v", x)
+		}
+		if x.Given == "definitely wrong" {
+			given++
+		}
+	}
+	if given != wrong {
+		t.Fatalf("want %d typed misses with the given answer, got %d", wrong, given)
+	}
+}

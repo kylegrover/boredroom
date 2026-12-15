@@ -121,6 +121,18 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 .placed li { counter-increment: pick; padding: .35rem .75rem; border-radius: 10px; background: var(--sun); border: 2px solid var(--fg); font-weight: 750; font-size: 1.05rem; }
 .placed li::before { content: counter(pick) ". "; opacity: .6; }
 .pool .item.used { visibility: visible; opacity: .28; pointer-events: none; text-decoration: line-through; }
+/* End-of-round recap of misses. */
+.recap { text-align: left; max-width: 34rem; margin: 1.1rem auto .4rem; background: #f8ecd2; border-radius: 14px; padding: .8rem 1.1rem; }
+.recap summary { font-weight: 800; cursor: pointer; }
+.recap ul { list-style: none; padding: 0; margin: .6rem 0 .2rem; display: grid; gap: .45rem; }
+.recap li { display: grid; grid-template-columns: auto 1fr; column-gap: .8rem; align-items: center; border-bottom: 1px solid #e6d6b2; padding-bottom: .45rem; }
+.recap li > :not(.recap-img) { grid-column: 2; }
+.recap-img { grid-row: span 3; width: 3.6rem; max-height: 2.6rem; object-fit: contain; border-radius: 4px; }
+.recap li:last-child { border-bottom: 0; }
+.recap-q { color: var(--muted); font-size: .88rem; }
+.recap li b { font-size: 1.08rem; }
+.recap small { color: #952a17; }
+.recap .hint { margin: .2rem 0 0; font-size: .85rem; }
 /* Play with no round open: a launcher. */
 .page-learn main:has(.play-launch) { max-width: 1100px; }
 .play-title { font-size: clamp(1.8rem, 3vw, 2.4rem); margin: .2rem 0 1rem; }
@@ -160,8 +172,10 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 #card-note textarea { margin-top: .7rem; resize: vertical; }
 #card-note [role=alert] { color: var(--bad); }
 .note-status { color: var(--ok); text-align: center; }
-.map.clickable .land:not(.pick) { fill: #cfdbd9; stroke: #86968c; }
-.map.clickable .land.pick { stroke-width: 1; }
+.map.clickable .land:not(.pick) { fill: #d6dcd6; stroke: #a3aea6; }
+.map.clickable .land.pick { fill: #ffe7a6; stroke: #6b5a2a; stroke-width: 1; transition: fill .12s; }
+.map.clickable .land.pick:hover { fill: var(--sun); }
+.map.clickable .dot.land.pick { fill: #f0b400; stroke: #3d2f00; stroke-width: 1.4; }
 .stage .ex-typed .prompt-img { max-height: min(36vh, 19rem); border-radius: 16px; }
 .correction .map { max-height: 36vh; }
 .correction .land.target { fill: var(--green); stroke-width: 2; }

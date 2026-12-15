@@ -285,6 +285,9 @@ type closing struct {
 	Headline, Message string
 	Answered, Correct int
 	Streak            int
+	// Misses are this round's wrong answers and reveals, for a quick look back.
+	Misses []engine.RoundMiss
+	More   int
 }
 
 func (s *Server) render(w http.ResponseWriter, name string, data any) error {
@@ -376,7 +379,24 @@ func (s *Server) closingFor(sid string) (*stageData, error) {
 	case "caught-up":
 		c.Headline = "That's everything for now"
 	default:
-		c.Headline = "Done. Nice work."
+		switch {
+		case c.Answered == 0:
+			c.Headline = "Round over"
+		case c.Correct == c.Answered:
+			c.Headline = "Clean sweep!"
+		case c.Correct*4 >= c.Answered*3:
+			c.Headline = "Done. Nice work."
+		case c.Correct*2 >= c.Answered:
+			c.Headline = "Done. Good round."
+		default:
+			c.Headline = "Done. Tough round."
+		}
+	}
+	if m, err := s.E.RoundMisses(sid); err == nil {
+		if len(m) > 8 {
+			c.More, m = len(m)-8, m[:8]
+		}
+		c.Misses = m
 	}
 	if c.Message == "" {
 		c.Message = "Close the tab, or take another round if you have the time."
