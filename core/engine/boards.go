@@ -24,13 +24,24 @@ type BoardInfo struct {
 	Places  int         `json:"places"`
 	Best    *BoardScore `json:"best,omitempty"`
 	Plays   int         `json:"plays"`
+	// EraseBest and ErasePlays are for Erase the map on the same region.
+	EraseBest  *BoardScore `json:"erase_best,omitempty"`
+	ErasePlays int         `json:"erase_plays"`
 }
+
+// Board modes: name every place by typing, or click the place asked for
+// until the map is empty. Older events have no mode and are "name".
+const (
+	BoardName  = "name"
+	BoardErase = "erase"
+)
 
 // BoardScore is the result of one game.
 type BoardScore struct {
 	Found   int   `json:"found"`
 	Total   int   `json:"total"`
 	Seconds int   `json:"seconds"`
+	Wrong   int   `json:"wrong,omitempty"`
 	At      int64 `json:"at"`
 }
 
@@ -136,9 +147,15 @@ func (e *Engine) scores() (map[string][]BoardScore, error) {
 			Found   int    `json:"found"`
 			Total   int    `json:"total"`
 			Seconds int    `json:"seconds"`
+			Mode    string `json:"mode"`
+			Wrong   int    `json:"wrong"`
 		}
 		if ev.DataInto(&d) == nil && d.Board != "" {
-			out[d.Board] = append(out[d.Board], BoardScore{Found: d.Found, Total: d.Total, Seconds: d.Seconds, At: ev.TS})
+			k := d.Board
+			if d.Mode == BoardErase {
+				k += "#" + BoardErase
+			}
+			out[k] = append(out[k], BoardScore{Found: d.Found, Total: d.Total, Seconds: d.Seconds, Wrong: d.Wrong, At: ev.TS})
 		}
 	}
 	return out, nil
@@ -171,6 +188,8 @@ func (e *Engine) Boards() ([]BoardInfo, error) {
 		out[i] = b.info
 		out[i].Best = best(sc[b.info.Slug])
 		out[i].Plays = len(sc[b.info.Slug])
+		out[i].EraseBest = best(sc[b.info.Slug+"#"+BoardErase])
+		out[i].ErasePlays = len(sc[b.info.Slug+"#"+BoardErase])
 	}
 	return out, nil
 }
@@ -211,12 +230,18 @@ func (e *Engine) Board(slug string) (*BoardGame, error) {
 	g.BoardInfo.Places = len(places)
 	g.Best = best(sc[slug])
 	g.Plays = len(sc[slug])
+	g.EraseBest = best(sc[slug+"#"+BoardErase])
+	g.ErasePlays = len(sc[slug+"#"+BoardErase])
 	return g, nil
 }
 
-// FinishBoard records a game: which places were named, and how long it took.
+// FinishBoard records a game: which places were named (or, erasing, picked
+// out within three tries), how long it took and, erasing, the wrong clicks.
 // Unknown ids are refused rather than counted.
-func (e *Engine) FinishBoard(actor, slug string, found []string, seconds int, gaveUp bool) (*BoardScore, error) {
+func (e *Engine) FinishBoard(actor, slug, mode string, found []string, seconds, wrong int, gaveUp bool) (*BoardScore, error) {
+	if mode != BoardName && mode != BoardErase {
+		return nil, errors.New("unknown map game")
+	}
 	g, err := e.Board(slug)
 	if err != nil {
 		return nil, err
@@ -243,10 +268,17 @@ func (e *Engine) FinishBoard(actor, slug string, found []string, seconds int, ga
 	}
 	seconds = min(max(seconds, 0), 24*3600)
 	ev := &ledger.Event{Verb: BoardFinished, ConceptID: g.Concept}
-	ev.SetData(map[string]any{"board": slug, "title": g.Title, "found": len(got), "total": len(g.Places),
-		"seconds": seconds, "gave_up": gaveUp, "missed": missed})
+	data := map[string]any{"board": slug, "title": g.Title, "found": len(got), "total": len(g.Places),
+		"seconds": seconds, "gave_up": gaveUp, "missed": missed}
+	if mode == BoardErase {
+		wrong = min(max(wrong, 0), 100000)
+		data["mode"], data["wrong"] = mode, wrong
+	} else {
+		wrong = 0
+	}
+	ev.SetData(data)
 	if _, err := e.AppendEvent(actor, ev); err != nil {
 		return nil, err
 	}
-	return &BoardScore{Found: len(got), Total: len(g.Places), Seconds: seconds}, nil
+	return &BoardScore{Found: len(got), Total: len(g.Places), Seconds: seconds, Wrong: wrong}, nil
 }

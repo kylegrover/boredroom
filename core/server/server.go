@@ -124,6 +124,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /games/{id}", s.page(s.playGame))
 	m.HandleFunc("GET /maps", s.page(s.handleBoards))
 	m.HandleFunc("GET /maps/{slug}", s.page(s.handleBoard))
+	m.HandleFunc("GET /maps/{slug}/erase", s.page(s.handleErase))
 	m.HandleFunc("POST /maps/{slug}", s.page(s.handleBoardFinish))
 	m.HandleFunc("GET /settings", s.page(s.handleSettings))
 	m.HandleFunc("POST /settings", s.page(s.handleSettingsSave))

@@ -88,7 +88,7 @@ func TestClearTheMap(t *testing.T) {
 		t.Fatalf("finish: %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	_, list, _ = get(t, ts, "/maps")
-	if !strings.Contains(list, "best 2/3 in 1:15") {
+	if !strings.Contains(list, "best 2/3 · 1:15") {
 		t.Fatalf("best score missing: %.800s", list)
 	}
 	evs, err := ledger.List(e.DB, ledger.Filter{Verb: engine.BoardFinished})
@@ -109,5 +109,48 @@ func TestClearTheMap(t *testing.T) {
 	}
 	if ans, _ := ledger.List(e.DB, ledger.Filter{Verb: ledger.Answered}); len(ans) != 0 {
 		t.Fatal("a map game wrote answers")
+	}
+}
+
+// Erase the map shares regions with Name every country but keeps its own
+// results: it records the mode and wrong clicks, and never answers.
+func TestEraseTheMap(t *testing.T) {
+	e, ts := setup(t)
+	if _, err := e.ApplyBatch("agent:test", "agent:test", boardBatch()); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := ledger.LastID(e.DB)
+	code, page, _ := get(t, ts, "/maps/inner-sea/erase")
+	if code != 200 || !strings.Contains(page, `id="erase"`) || !strings.Contains(page, "/static/erase.js") ||
+		strings.Contains(page, "board-input") || strings.Count(page, `data-place="`) != 3 {
+		t.Fatalf("erase page %d: %.400s", code, page)
+	}
+	if code, _, _ := get(t, ts, "/maps/nowhere/erase"); code != 404 {
+		t.Fatalf("unknown erase board: %d", code)
+	}
+	if after, _ := ledger.LastID(e.DB); after != before {
+		t.Fatal("viewing the erase map wrote history")
+	}
+	g, err := e.Board("inner-sea")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := post(t, ts, "/maps/inner-sea", url.Values{"mode": {"erase"}, "found": {g.Places[0].ID + "," + g.Places[1].ID},
+		"seconds": {"40"}, "wrong": {"4"}})
+	if res.StatusCode != 303 || !strings.Contains(res.Header.Get("Location"), "4+wrong+clicks") {
+		t.Fatalf("finish: %d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+	if res := post(t, ts, "/maps/inner-sea", url.Values{"mode": {"teleport"}}); res.StatusCode != 303 {
+		t.Fatalf("unknown mode should fall back to naming: %d", res.StatusCode)
+	}
+	b, err := e.Board("inner-sea")
+	if err != nil || b.EraseBest == nil || b.EraseBest.Found != 2 || b.EraseBest.Wrong != 4 || b.ErasePlays != 1 || b.Plays != 1 {
+		t.Fatalf("erase results kept apart from naming: %+v %v", b.BoardInfo, err)
+	}
+	if _, err := e.FinishBoard("me", "inner-sea", "teleport", nil, 1, 0, false); err == nil {
+		t.Fatal("engine accepted an unknown mode")
+	}
+	if ans, _ := ledger.List(e.DB, ledger.Filter{Verb: ledger.Answered}); len(ans) != 0 {
+		t.Fatal("erasing wrote answers")
 	}
 }

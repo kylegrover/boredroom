@@ -329,15 +329,23 @@ rounds defer the same note (including reverse cards) for two hours. A game
 opened during a check makes that answer practice. A small preference for a
 later new check expires after a week; only regular checks can earn intervals.
 
-### Clear the map
+### Map games
 
-**Games → Clear the map** lists every region of any pack with a locate map grouped by region
-(`map.near`). Use `map.groups` to combine existing regions into larger
+**Games → Map games** lists every region of any pack with a locate map grouped by region
+(`map.near`). Each region has two games:
+
+- **Erase the map** names one place at a time in random order; click it and
+  it leaves the map, until the map is empty. Three wrong clicks ring the place
+  and count it missed; Skip sends it to the back of the line.
+- **Name every country** asks you to type every place in the region.
+
+ Use `map.groups` to combine existing regions into larger
 boards, e.g. `groups: {Coast: [North, South]}`. Full names fill in as you
 type. For spelling variants or a name that starts another, press Enter or
 Check. A kind's `aliases` field adds alternative names. Giving up shows the
 rest. A finished game is saved as an unscored `x.board.finished` event with
-the places found and missed and the time; it never touches answers, skill or
+the places found and missed and the time (erasing adds `mode: erase` and the
+wrong clicks; best results are kept per mode); it never touches answers, skill or
 the review schedule. Looking at a map writes nothing.
 
 ### Card notes

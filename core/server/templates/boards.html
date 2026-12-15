@@ -1,10 +1,44 @@
 {{define "boards"}}
 <link rel="stylesheet" href="/static/board.css?v={{.Asset}}">
 {{$b := .Boards}}{{if $b.Game}}<a href="/maps">← All maps</a>{{else}}<a href="/games">← All games</a>{{end}}
-{{if $b.Game}}{{$g := $b.Game}}
+{{if $b.Game}}{{$g := $b.Game}}{{if $b.Erase}}
+<section class="panel board-game erase-game" id="erase" data-slug="{{$g.Slug}}">
+  <div class="board-intro"><h1>Erase {{$g.Title}}</h1>
+  {{if $g.Regions}}<details><summary>Regions included</summary><ul>{{range $g.Regions}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
+  <a class="mode-switch" href="/maps/{{$g.Slug}}">Name every country instead</a></div>
+  <p class="hint">Click the country named below. It disappears from the map. After three misses it's shown in a ring.{{with $g.EraseBest}} Best: {{.Found}} of {{.Total}} in {{clock .Seconds}}.{{end}}</p>
+  <div class="board-play">
+  <div class="board-bar erase-bar">
+    <span class="erase-ask">Find <b id="erase-target" aria-live="polite">…</b></span>
+    <button type="button" id="erase-skip" class="quiet">Skip for now</button>
+    <span class="board-score"><span class="board-count" aria-live="polite"><b id="board-found">0</b> / {{len $g.Places}}</span>
+    <span class="erase-wrong-count" title="Wrong clicks">✗ <span id="erase-wrong">0</span></span>
+    <span class="board-clock" id="board-clock">0:00</span></span>
+  </div>
+  <div class="board-tools"><span id="board-message" role="status"></span></div>
+  </div>
+  <svg class="map board-map" viewBox="{{$g.Map.ViewBox}}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of {{$g.Title}}">
+    <g transform="scale({{$g.Map.ScaleX}},1)">{{range $g.Map.Shapes}}<path d="{{.D}}" class="{{.Class}}"{{if .Value}} data-place="{{.Value}}"{{end}}></path>{{end}}</g>
+    {{range $g.Map.Shapes}}{{if .Dot}}<circle cx="{{.CX}}" cy="{{.CY}}" r="{{.R}}" class="{{.Class}} dot" data-place="{{.Value}}"></circle>{{end}}{{end}}
+    <circle class="board-ring" r="0"></circle>
+  </svg>
+  <form method="post" action="/maps/{{$g.Slug}}" id="board-form" class="row">
+    <input type="hidden" name="mode" value="erase">
+    <input type="hidden" name="found" id="board-found-ids">
+    <input type="hidden" name="seconds" id="board-seconds">
+    <input type="hidden" name="wrong" id="board-wrong">
+    <input type="hidden" name="gave_up" id="board-gave-up">
+    <button type="button" id="board-give-up" class="quiet">Give up and show the rest</button>
+    <button id="board-done" class="primary" hidden>Save result</button>
+  </form>
+  <script type="application/json" id="board-places">{{$b.Places}}</script>
+  <script src="/static/erase.js?v={{$.Asset}}" defer></script>
+</section>
+{{else}}
 <section class="panel board-game" id="board" data-slug="{{$g.Slug}}">
-  <div class="board-intro"><h1>{{$g.Title}}</h1>
-  {{if $g.Regions}}<details><summary>Regions included</summary><ul>{{range $g.Regions}}<li>{{.}}</li>{{end}}</ul></details>{{end}}</div>
+  <div class="board-intro"><h1>Name every country: {{$g.Title}}</h1>
+  {{if $g.Regions}}<details><summary>Regions included</summary><ul>{{range $g.Regions}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
+  <a class="mode-switch" href="/maps/{{$g.Slug}}/erase">Erase the map instead</a></div>
   <p class="hint">Name the yellow countries. Full names fill in automatically; press Enter for a near miss or a shorter name.{{with $g.Best}} Best: {{.Found}} of {{.Total}} in {{clock .Seconds}}.{{end}}</p>
   <div class="board-play">
   <div class="board-bar">
@@ -22,6 +56,7 @@
     <circle class="board-ring" r="0"></circle>
   </svg>
   <form method="post" action="/maps/{{$g.Slug}}" id="board-form" class="row">
+    <input type="hidden" name="mode" value="name">
     <input type="hidden" name="found" id="board-found-ids">
     <input type="hidden" name="seconds" id="board-seconds">
     <input type="hidden" name="gave_up" id="board-gave-up">
@@ -32,18 +67,21 @@
   <script type="application/json" id="board-places">{{$b.Places}}</script>
   <script src="/static/board.js?v={{$.Asset}}" defer></script>
 </section>
-{{else}}
+{{end}}{{else}}
 <section class="panel">
   {{if .Notice}}<p class="flash ok">{{.Notice}}</p>{{end}}
-  <h1>Clear the map</h1>
-  <p class="hint">Name every country in a region before you run out of ideas. Just for fun: games don't count toward your review schedule.</p>
+  <h1>Map games</h1>
+  <p class="hint"><b>Erase the map:</b> it names a country, you click it, and it disappears until the map is empty. <b>Name every country:</b> type every country in the region from memory. Just for fun: games don't count toward your review schedule.</p>
   {{if $b.Wide}}<h2>Big maps</h2><ul class="board-list wide">
-  {{range $b.Wide}}<li><a href="/maps/{{.Slug}}"><b>{{.Title}}</b><span>{{.Places}} countries{{with .Best}} · best {{.Found}}/{{.Total}} in {{clock .Seconds}}{{end}}</span></a></li>{{end}}
+  {{range $b.Wide}}{{template "board-item" .}}{{end}}
   </ul><h2>Smaller regions</h2>{{end}}
   {{if not $b.List}}<p class="hint">No region maps yet. A pack with a map exercise grouped by region adds them.</p>{{end}}
   <ul class="board-list">
-  {{range $b.List}}<li><a href="/maps/{{.Slug}}"><b>{{.Title}}</b><span class="hint">{{.Places}} countries{{with .Best}} · best {{.Found}}/{{.Total}} in {{clock .Seconds}}{{end}}</span></a></li>{{end}}
+  {{range $b.List}}{{template "board-item" .}}{{end}}
   </ul>
 </section>
 {{end}}
 {{end}}
+
+{{define "board-item"}}<li><div class="board-item"><b>{{.Title}}</b><span class="hint">{{.Places}} countries</span>
+<span class="board-modes"><a href="/maps/{{.Slug}}/erase">Erase{{with .EraseBest}} <small>best {{.Found}}/{{.Total}} · {{clock .Seconds}}</small>{{end}}</a><a href="/maps/{{.Slug}}">Name all{{with .Best}} <small>best {{.Found}}/{{.Total}} · {{clock .Seconds}}</small>{{end}}</a></span></div></li>{{end}}

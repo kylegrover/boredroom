@@ -17,7 +17,7 @@
 <input type="hidden" name="deck" value="{{.ID}}">
 <div class="deck-actions"><button class="primary" name="mode" value="batch">Learn a batch</button><button name="mode" value="sprint">Sprint ↗</button></div>
 </form>{{else}}<p class="hint">Install a pack with game decks to try these modes.</p>{{end}}
-<a class="panel deck" href="/maps"><h2>Clear the map</h2><span>Choose a region →</span></a>
+<a class="panel deck" href="/maps"><div><h2>Map games</h2><span class="hint">Erase the map: click each country it names. Name every country: type them all.</span></div><span>Choose a region →</span></a>
 {{if .Recent}}<h2>Recent games</h2>{{range .Recent}}<a class="panel deck" href="/games/{{.ID}}"><strong>{{.Deck.Title}} · {{.Mode}}</strong><span>{{.Count}}/{{len .Items}} · {{if .End}}Results{{else}}Resume{{end}} →</span></a>{{end}}{{end}}
 </div>
 {{end}}{{end}}{{end}}
