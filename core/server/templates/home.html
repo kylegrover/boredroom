@@ -93,14 +93,15 @@
 {{else}}
 <section class="panel">
 <p class="hint"><a href="/browse">Browse</a></p>
-<h1>{{$b.Title}}</h1>
-<form method="post" action="/session" class="inline"><input type="hidden" name="topic" value="{{$b.Topic}}"><button class="primary">Practice this topic</button></form>
+<div class="browse-head"><h1>{{$b.Title}}</h1><span class="hint">{{len $b.Notes}}{{if $b.More}}+{{end}} {{if eq (len $b.Notes) 1}}item{{else}}items{{end}}</span></div>
+<div class="row"><form method="post" action="/session" class="inline"><input type="hidden" name="topic" value="{{$b.Topic}}"><button class="primary">Practice this topic ↗</button></form>
+{{if gt (len $b.Notes) 12}}<input type="search" class="note-filter" placeholder="Filter…" aria-label="Filter this list" data-filter=".notes .note-row">{{end}}</div>
 </section>
-<ul class="notes">
+<ul class="notes{{if $b.Grid}} notes-grid{{end}}">
 {{range $b.Notes}}<li class="note-row">
-  {{if .Image}}<img src="{{.Image}}" alt="" loading="lazy">{{end}}
+  {{if .Image}}<img src="{{.Image}}" alt="" loading="lazy" width="72" height="54">{{end}}
   <div><b>{{.Title}}</b>
-  {{range .Fields}}<div class="hint">{{.Name}}: {{if .URL}}{{linkify .Value}}{{else}}{{.Value}}{{end}}</div>{{end}}</div>
+  {{range .Fields}}{{if .Long}}<details class="note-long"><summary>{{.Name}}</summary><p>{{.Value}}</p></details>{{else}}<div class="note-field"><span>{{.Name}}</span> {{if .URL}}{{linkify .Value}}{{else}}{{.Value}}{{end}}</div>{{end}}{{end}}</div>
 </li>{{else}}<li class="hint">Nothing under this topic.</li>{{end}}
 </ul>
 {{if $b.More}}<p class="hint">Showing the first {{len $b.Notes}}.</p>{{end}}

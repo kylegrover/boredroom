@@ -106,3 +106,6 @@ func levenshtein(a, b []rune) int {
 	}
 	return prev[len(b)]
 }
+
+// Fold removes accents for sorting and searching: "Bogotá" -> "Bogota".
+func Fold(s string) string { return fold(s) }

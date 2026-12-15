@@ -15,14 +15,15 @@
 
 <section class="panel">
 <h2>What you're learning</h2>
-<p class="hint">More and less change how often a subject comes up. Off stops it; on brings it back.</p>
+<p class="hint">Seen: how much of a subject you've met. Skill: estimated chance of getting an average card right (an estimate, not mastery). Open a subject to focus, steer or set a starting point.</p>
 <ul class="subjects">
 {{range $s.Subjects}}
 <li id="s-{{.ID}}" class="{{if .Off}}off{{end}}">
-  <div class="subj-head"><span class="subj-title">{{.Title}}</span><span class="subj-nums">{{.Seen}} of {{.Cards}} seen{{if .Due}}, {{.Due}} due{{end}}</span></div>
-  {{if .Attempts}}<div class="bar" title="Estimated success on an average card, not mastery"><span data-pct="{{pct1 .Ability}}"></span></div>
-<p class="hint">{{if lt .Attempts 5}}Early estimate · {{end}}{{.Attempts}} skill updates</p>
-{{else}}<p class="hint">Not tested yet. Play when you like.</p>{{end}}
+  <div class="subj-head"><span class="subj-title">{{.Title}}</span>{{if .Off}}<span class="subj-off">off</span>{{else if .Due}}<span class="subj-due">{{.Due}} due</span>{{end}}</div>
+  <div class="meter"><span class="meter-label">Seen</span><div class="bar seen"><span data-pct="{{pct .Seen .Cards}}"></span></div><span class="meter-num">{{.Seen}}/{{.Cards}}</span></div>
+  {{if .Attempts}}<div class="meter" title="Estimated success on an average card, not mastery"><span class="meter-label">Skill</span><div class="bar"><span data-pct="{{pct1 .Ability}}"></span></div><span class="meter-num">{{pct1 .Ability}}%{{if lt .Attempts 5}}?{{end}}</span></div>
+  {{else}}<p class="hint subj-untested">Not tested yet.</p>{{end}}
+  <details class="subj-more"><summary>Focus &amp; adjust</summary>
   {{if not .Off}}{{with index $.Focus .ID}}
   <details class="focus"><summary>Choose a focus</summary>
   <p class="hint">A short round on one topic. Starting points are self-reports, separate from checks.</p>
@@ -33,6 +34,7 @@
     <button name="topic" value="{{.ID}}" aria-label="Play {{.Title}}">Play ↗</button>
   </form>{{end}}</details>
   {{end}}{{end}}
+  {{if .Attempts}}<p class="hint">{{if lt .Attempts 5}}Early estimate from {{else}}Based on {{end}}{{.Attempts}} skill updates.</p>{{end}}
   <form class="steer" method="post" action="/steer">
     <input type="hidden" name="concept" value="{{.ID}}">
     {{if .Off}}<button name="direction" value="on">Turn on</button>
@@ -44,13 +46,14 @@
     <input type="hidden" name="concept" value="{{.ID}}">
     <button name="level" value="know">I know it well</button><button name="level" value="some">Some</button><button name="level" value="new">New to me</button>
   </form></details>
+  </details>
 </li>
 {{end}}
 </ul>
 </section>
 
 <section class="panel">
-<h2>Add your own</h2>
+<details class="add-own"{{if .Error}} open{{end}}><summary><h2>Add your own</h2> <span class="hint">a question, a fact or a link</span></summary>
 <form method="post" action="/add" class="quick-add">
   <label>Kind
     <select name="kind"><option value="qa">Question and answer</option><option value="term">Answer to type</option><option value="fact">Fact to see once</option><option value="link">Link to read</option></select></label>
@@ -66,12 +69,13 @@
   <button class="primary">Add</button>
   {{if .Error}}<p class="flash bad">{{.Error}}</p>{{end}}
 </form>
+</details>
 </section>
 
 {{if $s.Recent}}
 <section class="panel">
 <h2>Recent rounds</h2>
-<ul class="recent">{{range $s.Recent}}<li>{{when .Started}}: {{.Correct}} of {{.Answered}} right{{if .Skipped}}, {{.Skipped}} skipped{{end}}</li>{{end}}</ul>
+<ul class="recent">{{range $s.Recent}}{{if .Answered}}<li>{{when .Started}}: {{.Correct}} of {{.Answered}} right{{if .Skipped}}, {{.Skipped}} skipped{{end}}</li>{{end}}{{end}}</ul>
 </section>
 {{end}}
 <p class="hint"><a href="/comments.json" download>Download all card notes</a>{{if demo}} · before stopping the demo server{{end}}</p>

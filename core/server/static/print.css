@@ -121,6 +121,48 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 .placed li { counter-increment: pick; padding: .35rem .75rem; border-radius: 10px; background: var(--sun); border: 2px solid var(--fg); font-weight: 750; font-size: 1.05rem; }
 .placed li::before { content: counter(pick) ". "; opacity: .6; }
 .pool .item.used { visibility: visible; opacity: .28; pointer-events: none; text-decoration: line-through; }
+/* Progress: one compact row per subject; controls tucked in a disclosure. */
+.page-me main { max-width: 1000px; }
+.add-own > summary { display: flex; align-items: baseline; gap: .7rem; cursor: pointer; list-style: none; }
+.add-own > summary::-webkit-details-marker { display: none; }
+.add-own > summary h2 { margin: 0; }
+.add-own > summary::after { content: "+"; margin-left: auto; font-size: 1.5rem; font-weight: 800; }
+.add-own[open] > summary::after { content: "−"; }
+.add-own[open] > summary { margin-bottom: .8rem; }
+.page-me .subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: .7rem; }
+.page-me .subjects li { border: 2px solid #e6d6b2; border-radius: 14px; padding: .8rem 1rem; background: var(--card); }
+.page-me .subj-title { font-weight: 800; font-size: 1.08rem; }
+.subj-due { background: var(--sun); border-radius: 1em; padding: .05rem .55rem; font-size: .8rem; font-weight: 800; }
+.subj-off { color: var(--muted); font-size: .85rem; }
+.meter { display: grid; grid-template-columns: 2.6rem 1fr 4.2rem; align-items: center; gap: .5rem; font-size: .82rem; }
+.meter .bar { margin: .3rem 0; height: .5rem; }
+.meter-label { color: var(--muted); }
+.meter-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.bar.seen span { background: var(--blue); }
+.subj-untested { margin: .3rem 0 0; font-size: .82rem; }
+.subj-more { margin-top: .4rem; }
+.subj-more > summary { font-size: .85rem; font-weight: 750; color: var(--blue); cursor: pointer; }
+.subj-more[open] > summary { margin-bottom: .4rem; }
+.page-me .subjects { align-items: start; }
+.subj-more .focus { margin: .2rem 0 .5rem; }
+.subj-more .focus > summary { font-size: .92rem; font-weight: 750; color: var(--fg); }
+.subj-more .steer { margin: .3rem 0; }
+.subj-more .place > summary { font-size: .85rem; padding-left: 0; }
+/* Browse a subject: readable rows, a grid for short items, folded readings. */
+.browse-head { display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; }
+.browse-head h1 { margin: 0 0 .6rem; }
+.note-filter { flex: 1 1 12rem; max-width: 20rem; font: inherit; padding: .55rem .8rem; border: 2px solid var(--fg); border-radius: 12px; background: var(--card); }
+.notes .note-row { border: 2px solid #e6d6b2; border-radius: 14px; padding: .75rem 1rem; }
+.notes .note-row[hidden] { display: none; }
+.notes .note-row b { font-size: 1.05rem; }
+.note-row img { width: 72px; height: 54px; object-fit: contain; flex: none; border-radius: 4px; }
+.note-field { font-size: .9rem; color: var(--muted); margin-top: .1rem; }
+.note-field span { font-weight: 700; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; opacity: .8; margin-right: .15rem; }
+.note-long { margin-top: .35rem; font-size: .92rem; }
+.note-long summary { cursor: pointer; font-weight: 750; color: var(--blue); }
+.note-long p { margin: .35rem 0 0; line-height: 1.5; }
+.notes-grid { grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); }
+.page-browse main:has(.notes-grid) { max-width: 1100px; }
 /* End-of-round recap of misses. */
 .recap { text-align: left; max-width: 34rem; margin: 1.1rem auto .4rem; background: #f8ecd2; border-radius: 14px; padding: .8rem 1.1rem; }
 .recap summary { font-weight: 800; cursor: pointer; }

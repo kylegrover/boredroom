@@ -244,6 +244,8 @@ type browseData struct {
 	Subjects     []engine.Subject
 	Notes        []engine.NoteView
 	More         bool
+	// Grid lays short notes out in columns instead of one long list.
+	Grid bool
 }
 
 const browseLimit = 200
@@ -271,6 +273,13 @@ func (s *Server) handleBrowse(w http.ResponseWriter, r *http.Request) error {
 	var err error
 	if b.Notes, b.More, err = s.E.Browse(b.Topic, browseLimit); err != nil {
 		return err
+	}
+	b.Grid = true
+	for _, n := range b.Notes {
+		if len(n.Title) > 60 || len(n.Fields) > 3 {
+			b.Grid = false
+			break
+		}
 	}
 	return s.render(w, "layout", d)
 }

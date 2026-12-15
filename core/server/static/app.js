@@ -166,3 +166,15 @@ function sizeBars(root) {
 }
 document.addEventListener("DOMContentLoaded", function () { sizeBars(); });
 document.addEventListener("htmx:afterSwap", function (e) { sizeBars(e.target); });
+
+// Filter long browse lists as you type; plain text match, accents ignored.
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("input.note-filter[data-filter]").forEach(function (box) {
+    function fold(s) { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+    var rows = document.querySelectorAll(box.getAttribute("data-filter"));
+    box.addEventListener("input", function () {
+      var q = fold(box.value.trim());
+      rows.forEach(function (r) { r.hidden = q !== "" && fold(r.textContent).indexOf(q) < 0; });
+    });
+  });
+});

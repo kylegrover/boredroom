@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/exercise"
@@ -23,6 +25,25 @@ type FieldView struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 	URL   bool   `json:"url,omitempty"`
+	// Long text (a reading) is shown folded.
+	Long bool `json:"long,omitempty"`
+}
+
+// Fields a reader doesn't need: ids for other systems.
+var browseHidden = map[string]bool{"wikidata": true, "code": true, "iso": true, "batch": true, "band": true, "skill": true}
+
+// readable turns cloze markup ("Yo [[fui::ir]] al cine") into plain text
+// with the gap's answer kept: "Yo fui al cine".
+func readable(s string) string {
+	for {
+		i := strings.Index(s, "[[")
+		j := strings.Index(s, "]]")
+		if i < 0 || j < i {
+			return s
+		}
+		gap, _, _ := strings.Cut(s[i+2:j], "::")
+		s = s[:i] + gap + s[j+2:]
+	}
 }
 
 // maxBrowseFields keeps a browse row short; the rest is one click away
@@ -37,24 +58,45 @@ func (e *Engine) View(n *catalog.Note) (*NoteView, error) {
 		return nil, err
 	}
 	primary := k.PrimaryField()
-	v := &NoteView{ID: n.ID, Kind: k.Title, Title: catalog.FieldString(n.Fields[primary])}
+	v := &NoteView{ID: n.ID, Kind: k.Title, Title: readable(catalog.FieldString(n.Fields[primary]))}
 	if v.Kind == "" {
 		v.Kind = k.ID
+	}
+	// Values already on show, so a list that only repeats one (glosses next
+	// to meaning, accepted spellings next to the word) can be left out.
+	shown := map[string]bool{strings.ToLower(v.Title): true}
+	for _, name := range k.FieldNames() {
+		if f := k.Fields[name]; f.Type != "list" {
+			shown[strings.ToLower(catalog.First(catalog.FieldString(n.Fields[name])))] = true
+		}
 	}
 	for _, name := range k.FieldNames() {
 		f := k.Fields[name]
 		val := catalog.FieldString(n.Fields[name])
-		if name == primary || val == "" || f.Key {
+		if name == primary || val == "" || f.Key || browseHidden[name] {
 			continue
+		}
+		val = readable(val)
+		if f.Type == "list" && shown[strings.ToLower(catalog.First(val))] {
+			continue
+		}
+		// "Pacific | Pacific Ocean | The Pacific" are accepted answers; one reads better.
+		if f.Type == "string" || f.Type == "text" {
+			if alts := catalog.Alternatives(val); len(alts) > 1 && len(val) < 200 {
+				val = alts[0]
+			}
 		}
 		switch f.Type {
 		case "image":
 			if v.Image == "" {
 				v.Image = exercise.AssetURL(n, val)
 			}
-		case "string", "text", "number", "list", "url", "concept":
+		case "string", "text", "number", "list", "url":
 			if len(v.Fields) < maxBrowseFields {
-				v.Fields = append(v.Fields, FieldView{Name: catalog.Humanize(name), Value: val, URL: f.Type == "url"})
+				if f.Type == "list" {
+					val = strings.Join(catalog.Alternatives(val), ", ")
+				}
+				v.Fields = append(v.Fields, FieldView{Name: catalog.Humanize(name), Value: val, URL: f.Type == "url", Long: len(val) > 220})
 			}
 		}
 	}
@@ -101,6 +143,15 @@ func (e *Engine) Browse(topic string, limit int) ([]NoteView, bool, error) {
 		}
 		out = append(out, *v)
 	}
+	// By name as a reader expects (accents and case ignored), not by key.
+	fold := func(s string) string {
+		s = strings.ToLower(s)
+		for _, p := range []string{"el ", "la ", "los ", "las ", "the "} {
+			s = strings.TrimPrefix(s, p)
+		}
+		return exercise.Fold(s)
+	}
+	slices.SortStableFunc(out, func(a, b NoteView) int { return strings.Compare(fold(a.Title), fold(b.Title)) })
 	return out, more, nil
 }
 
