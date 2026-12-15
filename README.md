@@ -458,7 +458,23 @@ under `assets/`. Run `boredroom pack add <folder>` to import it. Run it again
 to update changed notes. An import that would retire notes the folder no
 longer has is refused unless you pass `--allow-retire`, so a broken build
 can't quietly take a subject out of play. Starting the server does not import
-changes. See
+changes.
+
+Two commands check a pack without touching any instance:
+
+- `boredroom pack check <folder> [--against <old-folder>] [--json]` imports the
+  folder into a throwaway in-memory instance, then prepares, renders and grades
+  every card with the same code play uses. Errors (exit 1) include a card whose
+  grading rejects its own answer, an empty prompt or answer, or too few
+  options. Warnings include a prompt that shows its answer, cards that can't be
+  told apart, and, with `--against`, notes the update would retire. Rule IDs in
+  the JSON are stable for scripts and generators.
+- `boredroom pack diff <old-folder> <new-folder> [--json]` lists cards added,
+  retired, and changed under the same ID. Learning history attaches to card IDs
+  (`pack:key#template`), so a changed answer under an old ID deserves a look.
+
+Keep note keys stable: derive them from something that won't change, never
+from a position in a list. See
 [examples/packs/demo](examples/packs/demo) for every exercise type.
 
 Imports (pack event `v: 2`) store the manifest, full batch and image

@@ -6,6 +6,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -52,6 +53,12 @@ func usage() string {
                              import or re-import a pack: a folder of kinds, concepts and notes;
                              refuses to retire notes the folder no longer has unless allowed
   pack remove <id>           retire an imported pack's notes (history is kept)
+  pack check <folder> [--against <old-folder>] [--json]
+                             check a pack without an instance: import it in memory, then
+                             prepare, render and grade every card; exit 1 on errors
+  pack diff <old-folder> <new-folder> [--json]
+                             what an update changes: cards added, retired, or asking or
+                             accepting something different under the same ID
   config show [--all]        print settings (--all includes defaults and help)
   config export [file]       write settings as YAML
   config import <file>       make settings match a YAML file
@@ -102,6 +109,8 @@ func run(args []string) error {
 	apiOnly := fs.Bool("api-only", false, "serve only authenticated API endpoints")
 	all := fs.Bool("all", false, "include defaults (config show)")
 	allowRetire := fs.Bool("allow-retire", false, "let pack add retire notes the new folder no longer has")
+	against := fs.String("against", "", "pack check: the previous folder, to check the update")
+	asJSON := fs.Bool("json", false, "pack check|diff: print JSON")
 	// Flags may come before or after the subcommand words.
 	var words []string
 	for len(rest) > 0 {
@@ -113,6 +122,9 @@ func run(args []string) error {
 			words = append(words, rest[0])
 			rest = rest[1:]
 		}
+	}
+	if cmd == "pack" && len(words) > 0 && (words[0] == "check" || words[0] == "diff") {
+		return cmdPackOffline(words, *against, *asJSON)
 	}
 	if cmd == "restore" {
 		if len(words) != 1 || strings.TrimSpace(*dataDir) == "" {
@@ -289,6 +301,71 @@ func serve(e *engine.Engine, addr string, apiOnly bool, logger *log.Logger) erro
 		}
 		return err
 	}
+}
+
+// cmdPackOffline runs pack check and pack diff, which never open an instance.
+func cmdPackOffline(w []string, against string, asJSON bool) error {
+	emit := func(v any) error {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(v)
+	}
+	switch w[0] {
+	case "check":
+		if len(w) != 2 {
+			return errors.New("pack check <folder> [--against <old-folder>] [--json]")
+		}
+		r, err := engine.CheckPack(w[1], against)
+		if err != nil {
+			return err
+		}
+		if asJSON {
+			if err := emit(r); err != nil {
+				return err
+			}
+		} else {
+			fmt.Printf("%s %s: %s; %d cards checked\n", r.Pack, r.Version, r.Stats, r.Cards)
+			for _, f := range r.Findings {
+				where := f.Card
+				if where == "" {
+					where = f.Note
+				}
+				fmt.Printf("%-7s %-20s %s %s\n", f.Severity, f.Rule, where, f.Message)
+			}
+			fmt.Printf("%d errors, %d warnings\n", r.Errors(), len(r.Findings)-r.Errors())
+		}
+		if r.Errors() > 0 {
+			return engine.ErrCheckFailed
+		}
+		return nil
+	case "diff":
+		if len(w) != 3 {
+			return errors.New("pack diff <old-folder> <new-folder> [--json]")
+		}
+		d, err := engine.DiffPacks(w[1], w[2])
+		if err != nil {
+			return err
+		}
+		if asJSON {
+			return emit(d)
+		}
+		fmt.Printf("%s %s -> %s: %d added, %d retired, %d changed, %d unchanged cards\n",
+			d.Pack, d.From, d.To, len(d.Added), len(d.Retired), len(d.Changed), d.Unchanged)
+		for _, id := range d.Added {
+			fmt.Println("+", id)
+		}
+		for _, id := range d.Retired {
+			fmt.Println("-", id, "(retired: its history stays but it leaves play)")
+		}
+		for _, c := range d.Changed {
+			fmt.Printf("~ %s [%s]\n", c.Card, strings.Join(c.Fields, ", "))
+			if c.Before != "" || c.After != "" {
+				fmt.Printf("    was: %.160s\n    now: %.160s\n", c.Before, c.After)
+			}
+		}
+		return nil
+	}
+	return fmt.Errorf("unknown pack command %q", w[0])
 }
 
 func cmdPack(e *engine.Engine, w []string, allowRetire bool) error {
