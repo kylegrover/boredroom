@@ -1,9 +1,9 @@
 {{define "games"}}
-<link rel="stylesheet" href="/static/games.css?v={{.Version}}">
+<link rel="stylesheet" href="/static/games.css?v={{.Asset}}">
 {{with .Games}}{{if .Run}}
 <a href="/games">← All games</a>
 {{template "game-run" .}}
-<script src="/static/games.js?v={{$.Version}}-auto1" defer></script>
+<script src="/static/games.js?v={{$.Asset}}" defer></script>
 {{else}}
 <div class="arcade">
 <header class="game-banner"><div class="eyebrow">Practice · no grades</div><h1>Games</h1>
@@ -15,7 +15,7 @@
 {{range .Decks}}<form class="panel deck" method="post" action="/games">
 <div><h2>{{.Title}}</h2><span class="hint">{{.Count}} available</span></div>
 <input type="hidden" name="deck" value="{{.ID}}">
-<button class="primary" name="mode" value="batch">Learn a batch</button><button name="mode" value="sprint">Sprint ↗</button>
+<div class="deck-actions"><button class="primary" name="mode" value="batch">Learn a batch</button><button name="mode" value="sprint">Sprint ↗</button></div>
 </form>{{else}}<p class="hint">Install a pack with game decks to try these modes.</p>{{end}}
 <a class="panel deck" href="/maps"><h2>Clear the map</h2><span>Choose a region →</span></a>
 {{if .Recent}}<h2>Recent games</h2>{{range .Recent}}<a class="panel deck" href="/games/{{.ID}}"><strong>{{.Deck.Title}} · {{.Mode}}</strong><span>{{.Count}}/{{len .Items}} · {{if .End}}Results{{else}}Resume{{end}} →</span></a>{{end}}{{end}}
@@ -37,14 +37,14 @@
 <small>{{if $g.Solved $i}}✓ {{if $sprint}}Found{{else}}Two in a row{{end}}{{else}}Not finished{{end}} · {{$score.Attempts}} {{if eq $score.Attempts 1}}guess{{else}}guesses{{end}}</small></section>{{end}}</div>
 <div class="row"><a class="button primary" href="/games">Choose another game</a><a href="/">Home</a></div>
 {{else}}
-<p class="game-message" role="status">{{if $g.Message}}{{$g.Message}}{{else if $sprint}}Type in any box. Matches fill in automatically.{{else if $g.Copying}}Type the answer shown below.{{else}}Two hits in a row per item.{{end}}</p>
+<p class="game-message{{with $g.Message}} said {{tone .}}{{end}}" role="status">{{if $g.Message}}{{$g.Message}}{{else if $sprint}}Type in any box. Matches fill in automatically.{{else if $g.Copying}}Type the answer shown below.{{else}}Two hits in a row per item.{{end}}</p>
 {{if $sprint}}
 <div class="game-grid">{{range $i,$item := $g.Items}}
 {{if $g.Solved $i}}<section class="tile got">{{template "game-prompt" $item}}<b>✓ {{index $item.Answers 0}}</b></section>
 {{else}}<form class="tile" method="post" action="/games/{{$g.ID}}" data-slot="{{$i}}">
 <input type="hidden" name="turn" value="{{$g.Turn}}"><input type="hidden" name="index" value="{{$i}}"><input type="hidden" name="action" value="guess">
 <label for="guess-{{$i}}">{{template "game-prompt" $item}}</label>
-<div class="guess"><input id="guess-{{$i}}" name="guess" required maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></div></form>{{end}}{{end}}</div>
+<div class="guess"><input id="guess-{{$i}}" name="guess"{{if eq $i $g.FirstOpen}} autofocus{{end}} required maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></div></form>{{end}}{{end}}</div>
 {{else}}
 {{$i := $g.Current}}{{$item := index $g.Items $i}}
 <form class="panel batch" method="post" action="/games/{{$g.ID}}" data-slot="{{$i}}">

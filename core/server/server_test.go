@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -130,6 +131,11 @@ func TestPages(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("home page lacks %q", want)
 		}
+	}
+	// Static URLs carry a hash of the files, not the app version, so a
+	// redeploy with changed CSS or JS is never served from a stale cache.
+	if m := regexp.MustCompile(`/static/print\.css\?v=([0-9a-f]+)"`).FindStringSubmatch(body); m == nil || len(m[1]) != 10 {
+		t.Errorf("home page static links lack a 10-char asset hash: %v", m)
 	}
 	_, body, _ = get(t, ts, "/play")
 	if !strings.Contains(body, `id="stage"`) {

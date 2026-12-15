@@ -156,6 +156,19 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 .progress .dot { width: .85rem; height: .85rem; }
 .progress .dot.done { background: var(--green); }
 .progress .dot.now { background: var(--fg); }
+.feedback .expected { display: block; width: fit-content; font-size: clamp(1.5rem, 4vw, 2.1rem); font-weight: 800; letter-spacing: -.02em; background: var(--sun); padding: .1em .45em; border-radius: .35em; margin: .5rem 0; }
+.feedback.right .expected { background: #ccefd9; }
+.feedback .fb-title { font-size: 1.1rem; margin: .2rem 0; }
+.feedback .given { font-size: 1rem; }
+.browse-list { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem,100%),1fr)); gap: .6rem; }
+.browse-list a { display: flex; flex-direction: column; gap: .15rem; padding: .85rem 1rem; border: 2px solid var(--fg); border-radius: 14px; background: var(--card); text-decoration: none; color: var(--fg); height: 100%; }
+.browse-list a b { font-size: 1.15rem; }
+.browse-list a span { color: var(--muted); font-size: .9rem; }
+.browse-list a:hover { background: var(--sun); }
+.flash { font-weight: 700; font-size: 1.05rem; padding: .7rem 1rem; border-radius: 14px; }
+.flash.ok { background: #ccefd9; color: #064f32; }
+.flash.info { background: #ffe9a8; color: #4a3600; }
+.flash.bad { background: #ffd8cf; color: #7d1d10; }
 @media (max-width: 919px) {
   .top { flex-wrap: wrap; justify-content: center; gap: 12px; }
   .top nav { flex: 1 0 100%; justify-content: center; }
@@ -171,7 +184,9 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
   :root { --radius: 16px; }
   .top { padding-block: 14px; }
   .top nav { justify-content: space-between; }
-  .top nav a { font-size: clamp(.8rem, 3.65vw, .97rem); padding-inline: .47em; }
+  .top nav { gap: 0; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); justify-content: flex-start; }
+  .top nav::-webkit-scrollbar { display: none; }
+  .top nav a { font-size: clamp(.78rem, 3.5vw, .95rem); padding-inline: .5em; flex: none; }
   .quick-label { font-size: .82rem; }
   .check .primary { font-size: 1rem; padding-inline: .85rem; }
   .quick .hint { font-size: .8rem; }
@@ -209,5 +224,7 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
   .mix:hover::before { transform: rotate(6deg); }
   .quick:focus-within .launch { transform: translate(3%, -3%); }
   .story, .stage .card { animation: pull .24s ease-out; }
+  .flash, .game-message.said { animation: pop .3s cubic-bezier(.2,.8,.3,1.4); }
+  @keyframes pop { from { transform: scale(.94); opacity: .4; } }
   @keyframes pull { from { transform: translateY(9px); opacity: .6; } }
 }

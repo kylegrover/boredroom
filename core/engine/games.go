@@ -50,6 +50,29 @@ func (g *Game) Solved(i int) bool {
 	return g.Scores[i].Hits >= g.Target
 }
 
+// missMessage names the item as well as its answer: by the time it shows,
+// the next prompt is already on screen. "In Spanish: beer" becomes "beer".
+func missMessage(it GameItem) string {
+	p := it.Prompt.Text
+	if k := strings.LastIndex(p, ": "); k >= 0 {
+		p = p[k+2:]
+	}
+	if p = strings.TrimSpace(p); p == "" {
+		return "That one was “" + it.Answers[0] + "”. It’ll come back for another look."
+	}
+	return "Not quite: " + p + " → " + it.Answers[0] + ". It’ll come back for another look."
+}
+
+// FirstOpen is the first unsolved slot, where a sprint starts typing.
+func (g *Game) FirstOpen() int {
+	for i := range g.Items {
+		if !g.Solved(i) {
+			return i
+		}
+	}
+	return -1
+}
+
 func (g *Game) Count() int {
 	n := 0
 	for i := range g.Items {
@@ -184,7 +207,7 @@ func (e *Engine) batchStep(g *Game, hit bool) {
 		g.Message = "Right!"
 	} else {
 		s.Copied = false
-		g.Message = "The answer was “" + g.Items[i].Answers[0] + "”. It’ll come back for another look."
+		g.Message = missMessage(g.Items[i])
 	}
 	g.Queue = g.Queue[1:]
 	if g.NextNew > 0 {

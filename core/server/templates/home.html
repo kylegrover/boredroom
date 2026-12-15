@@ -75,7 +75,8 @@
 <section class="panel">
 <h1>Browse</h1>
 {{if not $b.Subjects}}<p class="hint">Nothing here yet.</p>{{end}}
-<ul class="link-list">{{range $b.Subjects}}<li><a href="/browse/{{.ID}}">{{.Title}}</a> <span class="hint">{{.Cards}} cards</span></li>{{end}}</ul>
+<p class="hint">Everything you can practise, by subject. Open one to see its cards or start a round on just that.</p>
+<ul class="board-list browse-list">{{range $b.Subjects}}<li><a href="/browse/{{.ID}}"><b>{{.Title}}</b><span>{{.Cards}} cards</span></a></li>{{end}}</ul>
 </section>
 {{else}}
 <section class="panel">

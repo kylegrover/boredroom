@@ -1,6 +1,8 @@
 // Caches the page's static files so it opens quickly. Pages and answers
 // always go to the server: a learning session needs the ledger.
-const CACHE = "static-v1";
+// Static URLs carry a content hash (?v=), so a cached file is never stale;
+// the version here only needs to change when this worker's logic does.
+const CACHE = "static-v2";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/static/app.css", "/static/app.js", "/static/htmx.min.js"])));
   self.skipWaiting();
@@ -17,7 +19,11 @@ self.addEventListener("fetch", (e) => {
       const hit = await c.match(e.request);
       if (hit) return hit;
       const res = await fetch(e.request);
-      if (res.ok) c.put(e.request, res.clone());
+      if (res.ok) {
+        // Drop older copies of the same file so the cache doesn't grow per deploy.
+        for (const old of await c.keys()) if (new URL(old.url).pathname === url.pathname) await c.delete(old);
+        c.put(e.request, res.clone());
+      }
       return res;
     }));
   }

@@ -11,10 +11,10 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/app.css?v={{.Version}}">
-<link rel="stylesheet" href="/static/print.css?v={{.Version}}">
-<script src="/static/htmx.min.js?v={{.Version}}" defer></script>
-<script src="/static/app.js?v={{.Version}}" defer></script>
+<link rel="stylesheet" href="/static/app.css?v={{.Asset}}">
+<link rel="stylesheet" href="/static/print.css?v={{.Asset}}">
+<script src="/static/htmx.min.js?v={{.Asset}}" defer></script>
+<script src="/static/app.js?v={{.Asset}}" defer></script>
 </head>
 <body class="page-{{.Page}}" data-view="{{if .Compact}}list{{else}}poster{{end}}" hx-headers='{"X-Requested-By": "page"}'>
 <header class="top">

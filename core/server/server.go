@@ -4,7 +4,9 @@ package server
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -65,6 +67,17 @@ func New(e *engine.Engine, logger *log.Logger) (*Server, error) {
 		"gapsize": func(h string) int { return max(8, len([]rune(h))+2) },
 		"when":    func(ms int64) string { return humanTime(e.Now(), time.UnixMilli(ms)) },
 		"linkify": linkify,
+		// tone colours a game's feedback line without the engine knowing about CSS.
+		"tone": func(msg string) string {
+			switch {
+			case strings.HasPrefix(msg, "Right"):
+				return "hit"
+			case strings.HasPrefix(msg, "Copied"):
+				return "copied"
+			default:
+				return "miss"
+			}
+		},
 	}).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, err
@@ -192,6 +205,22 @@ func sameOrigin(r *http.Request) bool {
 	return err == nil && u.Host == r.Host
 }
 
+// assetVersion changes whenever any embedded static file does. The app
+// version alone stays the same across deploys, and both the browser and the
+// service worker cache /static/ by URL, so they would keep the old files.
+var assetVersion = func() string {
+	h := sha256.New()
+	fs.WalkDir(staticFS, "static", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			b, _ := staticFS.ReadFile(p)
+			h.Write([]byte(p))
+			h.Write(b)
+		}
+		return nil
+	})
+	return hex.EncodeToString(h.Sum(nil))[:10]
+}()
+
 // ---- rendering ----
 
 type pageData struct {
@@ -199,6 +228,7 @@ type pageData struct {
 	Thread                 *engine.Thread
 	Pending                []engine.Thread
 	AppName, Version, Page string
+	Asset                  string // static files' content hash, so a deploy reaches every cache
 	Env                    string // instance label, e.g. dev
 	Title                  string // page title, with the label
 	Panels                 []template.HTML
@@ -267,7 +297,7 @@ func (s *Server) render(w http.ResponseWriter, name string, data any) error {
 }
 
 func (s *Server) base(page string) *pageData {
-	return &pageData{AppName: app.Name, Version: app.Version, Page: page, Env: app.EnvLabel(), Title: pageTitle()}
+	return &pageData{AppName: app.Name, Version: app.Version, Asset: assetVersion, Page: page, Env: app.EnvLabel(), Title: pageTitle()}
 }
 
 func dots(st *session.State, position int) []string {
@@ -501,6 +531,9 @@ func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) error {
 		}
 		fb := &feedback{Map: res.Map, Correct: *res.Correct, Revealed: act.Kind == "reveal", Expected: res.Expected,
 			Given: res.Given, Note: res.Note, Extra: res.Extra}
+		if strings.EqualFold(strings.TrimSpace(fb.Extra), strings.TrimSpace(fb.Expected)) {
+			fb.Extra = "" // the answer line already says it
+		}
 		if view != nil {
 			fb.Title = view.Title
 			fb.Image = view.Prompt.Image

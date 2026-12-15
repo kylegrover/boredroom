@@ -11,6 +11,9 @@
 .deck, .game-stats, .guess { display: flex; align-items: center; gap: .65rem; }
 .game-stats, .deck { flex-wrap: wrap; justify-content: space-between; }
 .deck > :first-child { margin-right: auto; }
+.deck h2 { font-size: 1.45rem; }
+.deck-actions { display: flex; gap: .5rem; }
+.deck-actions button { white-space: nowrap; }
 a.deck { text-decoration: none; }
 a.deck:hover { background: var(--sun); }
 .game-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
@@ -30,12 +33,23 @@ a.deck:hover { background: var(--sun); }
 .copy-key { background: var(--sun); padding: .3em; border-radius: .45em; font-weight: 750; }
 .batch .guess { font-size: 1.15rem; margin-top: 1rem; }
 .game-message, #game-finish { text-align: center; font-weight: 650; margin: 1rem 0; }
+.game-message { min-height: 1.6em; }
+.game-message.said { display: table; margin-inline: auto; padding: .45rem 1.1rem; border-radius: 2em; font-weight: 800; font-size: 1.1rem; }
+.game-message.hit { background: #ccefd9; color: #064f32; }
+.game-message.miss { background: #ffd8cf; color: #7d1d10; }
+.game-message.copied { background: #fff0b8; color: #4a3600; }
+#game-finish button { background: transparent; border: 0; text-decoration: underline; text-underline-offset: .2em; font-weight: 650; color: var(--muted); }
+#game-finish button:hover { color: var(--fg); }
 #game-clock { font-variant-numeric: tabular-nums; }
 #game[data-mode="sprint"]:has(#game-clock) .game-banner { position: sticky; top: 0; z-index: 2; padding: 12px 18px; display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
 #game-clock { font-size: 2rem; }
 #game .game-stats { flex: 1 1 auto; }
 .tile input { scroll-margin: 11rem 0 3rem; }
 @media (max-width: 540px) {
+  .deck-actions { flex: 1 0 100%; }
+  .deck-actions button { flex: 1; }
+  .game-modes { gap: .6rem; }
+  .game-modes section { padding: 1rem 1.1rem; }
   .game-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
   .tile { padding: .55rem; }
   .tile .guess { gap: .25rem; }
