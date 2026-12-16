@@ -1,0 +1,39 @@
+{{define "panel-daily"}}
+<section class="panel daily-link">
+<div><span class="eyebrow">Daily puzzle · {{.Day}}</span><h2 class="hub-title">Name that outline</h2></div>
+{{if .ID}}<a class="button primary" href="/daily/{{.ID}}">{{if .Progress.End}}See result{{else}}Resume{{end}} ↗</a>
+{{else}}<form method="post" action="/daily"><button class="primary">Play today’s ↗</button></form>{{end}}
+</section>
+{{end}}
+
+{{define "outline"}}
+<link rel="stylesheet" href="/static/daily.css?v={{.Asset}}">
+<a href="/games">← All games</a>
+{{with .Outline}}{{$p := .Progress}}
+<article class="outline">
+<header><div class="eyebrow">{{if .Bonus}}Bonus outline{{else}}Daily outline{{end}} · {{.Day}}</div>
+<h1>{{if $p.End}}{{index .Answers 0}}{{else}}Which country is this?{{end}}</h1>
+<img src="/daily/{{.ID}}/picture" alt="Country silhouette">
+</header>
+<div class="outline-play">
+{{if $p.End}}
+<h2>{{$p.End}} · {{len $p.Guesses}}/6 guesses · {{$p.Hints}} {{if eq $p.Hints 1}}hint{{else}}hints{{end}}</h2>
+{{with .Extra}}<p>{{.}}</p>{{end}}
+<form method="post" action="/daily"><input type="hidden" name="after" value="{{.ID}}"><button class="primary">Play another outline ↗</button></form>
+{{else}}
+<div class="outline-status"><b>{{.Remaining}} {{if eq .Remaining 1}}guess{{else}}guesses{{end}} left</b><span>No timer · Just for fun</span></div>
+{{with $.Notice}}<p role="status">{{.}}</p>{{end}}
+{{range .VisibleClues}}<p class="outline-clue">{{.}}</p>{{end}}
+<form method="post" action="/daily/{{.ID}}">
+<input type="hidden" name="turn" value="{{$p.Turn}}">
+<div class="outline-input"><input name="guess" aria-label="Country name" placeholder="Country name" autocomplete="off" spellcheck="false" required maxlength="100" enterkeyhint="go" autofocus><button name="action" value="guess" class="primary">Guess</button></div>
+<div class="outline-tools">{{if lt $p.Hints (len .Clues)}}<button name="action" value="hint" formnovalidate>{{if $p.Hints}}Next hint{{else}}Get a hint{{end}}</button>{{end}}
+<details><summary>Give up?</summary><button name="action" value="reveal" formnovalidate>Show answer</button></details></div>
+</form>
+{{end}}
+{{if $p.Guesses}}<ol class="outline-guesses">{{range $i,$guess := $p.Guesses}}<li>{{if and (eq $p.End "Solved") (eq (inc $i) (len $p.Guesses))}}✓{{else}}×{{end}} {{$guess}}</li>{{end}}</ol>{{end}}
+</div></article>{{end}}
+{{if .RecentOutlines}}<section class="outline-log"><h2>Recent daily puzzles</h2>
+{{range .RecentOutlines}}<a href="/daily/{{.ID}}"><span>{{.Day}}</span><b>{{if .Progress.End}}{{.Progress.End}}{{else}}Resume{{end}} · {{len .Progress.Guesses}}/6</b></a>{{end}}
+</section>{{end}}
+{{end}}

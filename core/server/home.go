@@ -138,6 +138,13 @@ func (s *Server) renderPanel(p Panel, h *HomeCtx) (template.HTML, error) {
 
 func init() {
 	RegisterPanel(Panel{Name: "continue", Data: panelContinue})
+	RegisterPanel(Panel{Name: "daily", Data: func(s *Server, _ *HomeCtx) (any, error) {
+		p, err := s.E.TodayOutline()
+		if p == nil {
+			return nil, err
+		}
+		return p, err
+	}})
 	RegisterPanel(Panel{Name: "start", Data: panelStart})
 	RegisterPanel(Panel{Name: "topics", Data: panelTopics})
 	RegisterPanel(Panel{Name: "today", Data: panelToday})

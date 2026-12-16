@@ -336,6 +336,22 @@ guess can also bring a learned card forward for a regular check within that
 week, after overdue cards. This applies only to the attempted direction, not
 the reverse. Only regular checks can earn intervals.
 
+### Daily outline
+
+Set `games.daily_outline` to a country outline template (`kind#template`) to
+show **Name that outline** on Games and in the optional `daily` home panel.
+Leave it empty to disable new puzzles. The template must allow typed answers,
+use one pack image as the prompt and put the display name first among its
+accepted answers. If supplied, `options.near` names the region field for the
+first hint. The next hint masks the name. Only show `extra` after the puzzle.
+
+One explicit start per local date pins the image revision, clues and answers
+in `daily.started`. Up to six distinct guesses, hints and a voluntary reveal
+use `daily.turn`. As in other games, the ledger is private and includes the
+guesses. A bonus puzzle is separate from the daily result. Opening a puzzle,
+requesting a hint and finishing it record exposure, never a grade. Reloads
+are read-only, and yesterday’s puzzle can still be finished after midnight.
+
 ### Map games
 
 **Games → Map games** lists every region of any pack with a locate map grouped by region

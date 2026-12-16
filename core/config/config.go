@@ -36,7 +36,8 @@ var Defaults = map[string]any{
 	"formats":                  map[string]any{},
 	"judge.enabled":            true,
 	"judge.model":              "claude-haiku-5-5",
-	"home.panels":              []any{"continue", "thread", "start", "topics", "today", "fact", "browse", "saved"},
+	"games.daily_outline":      "",
+	"home.panels":              []any{"continue", "thread", "daily", "start", "topics", "today", "fact", "browse", "saved"},
 }
 
 // MapKeys are keys whose value is a whole map, set in one event. Their map
@@ -63,6 +64,7 @@ var Help = map[string]string{
 	"formats":                  "concept prefix to answer formats in order of preference (typed, choice, map, mix), e.g. music.chords: typed",
 	"judge.enabled":            "let an AI judge accept other names for typed answers, when an API key is set",
 	"judge.model":              "model the AI judge uses",
+	"games.daily_outline":      "country outline picture template (kind#template); empty disables new puzzles",
 	"home.panels":              "home page panels in order; leave one out to hide it",
 }
 

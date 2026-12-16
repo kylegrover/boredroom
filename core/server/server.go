@@ -118,6 +118,10 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /assert", s.page(s.handleAssert))
 	m.HandleFunc("POST /add", s.page(s.handleAdd))
 	m.HandleFunc("GET /saved", s.page(s.handleSaved))
+	m.HandleFunc("POST /daily", s.page(s.startOutline))
+	m.HandleFunc("GET /daily/{id}", s.page(s.outlinePage))
+	m.HandleFunc("GET /daily/{id}/picture", s.outlinePicture)
+	m.HandleFunc("POST /daily/{id}", s.page(s.outlinePage))
 	m.HandleFunc("GET /games", s.page(s.handleGames))
 	m.HandleFunc("GET /games/{id}", s.page(s.handleGames))
 	m.HandleFunc("POST /games", s.page(s.playGame))
@@ -241,6 +245,8 @@ type pageData struct {
 	Discoveries            []session.Discovery
 	Intakes                map[string]engine.Intake
 	Intake                 *engine.Intake
+	Outline                *engine.Outline
+	RecentOutlines         []*engine.Outline
 	Games                  *gamesData
 	Boards                 *boardsData
 	Topics                 []string
@@ -816,7 +822,11 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) erro
 
 func (s *Server) handlePackAsset(w http.ResponseWriter, r *http.Request) {
 	id, file := r.PathValue("pack"), r.PathValue("file")
-	b, err := s.E.PackImage(id, r.URL.Query().Get("rev"), file)
+	s.packPicture(w, r, id, r.URL.Query().Get("rev"), file)
+}
+
+func (s *Server) packPicture(w http.ResponseWriter, r *http.Request, id, rev, file string) {
+	b, err := s.E.PackImage(id, rev, file)
 	if err != nil {
 		http.NotFound(w, r)
 		return

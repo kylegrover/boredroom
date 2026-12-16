@@ -1,0 +1,16 @@
+.outline { margin-block: 1rem 2rem; background: var(--card); border-radius: var(--radius); overflow: hidden; }
+.outline header { text-align: center; padding: 1.2rem 1rem .6rem; background: var(--sea); background-image: radial-gradient(#16376f2b 1px, transparent 1px); background-size: 14px 14px; }
+.outline h1 { font-size: clamp(1.7rem, 5vw, 2.75rem); margin: .2em 0; }
+.outline img { display: block; margin: auto; width: 100%; height: clamp(145px, 29svh, 290px); object-fit: contain; }
+.outline-play { padding: clamp(1rem, 3vw, 1.75rem); }
+.outline-play h2, .outline-log h2 { font-size: 1.25rem; margin-top: 0; }
+.outline-input, .outline-status, .outline-tools, .outline-log a { display: flex; justify-content: space-between; align-items: center; gap: .55rem; }
+.outline-status, .outline-tools { flex-wrap: wrap; }
+.outline-status span, .outline-tools summary { color: var(--muted); font-size: .93rem; }
+.outline-input { margin-block: .75rem; }
+.outline-input input { flex: 1; min-width: 0; padding: .75rem; border: 2px solid var(--line); border-radius: .75rem; font: inherit; }
+.outline-tools summary { cursor: pointer; padding: .65rem; }
+.outline-clue { margin: .65rem 0 0; font-weight: 700; color: var(--blue); }
+.outline-guesses { display: flex; flex-wrap: wrap; list-style: none; gap: .45rem; padding: 0; margin-bottom: 0; }
+.outline-guesses li { padding: .4rem .8rem; background: var(--bg); border-radius: 1rem; }
+.outline-log a { border-top: 1px solid var(--line); padding: .8rem .25rem; text-decoration: none; }

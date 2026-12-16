@@ -541,7 +541,7 @@ func (e *Engine) Void(actor, eventID, reason string) error {
 			return errors.New("you may only void your own events")
 		}
 		switch ev.Verb {
-		case ledger.GameStarted, ledger.GameShown, ledger.GameTurn, ledger.GameEnded,
+		case ledger.DailyStarted, ledger.DailyTurn, ledger.GameStarted, ledger.GameShown, ledger.GameTurn, ledger.GameEnded,
 			ledger.ThreadStarted, ledger.ThreadStep, ledger.Voided, ledger.Presented, ledger.Invalidated, ledger.SessionStart, ledger.SessionEnd,
 			ledger.Drafted, ledger.Rejected, ledger.Withdrawn, ledger.Proposed, ledger.Retired:
 			return errors.New("cannot void a structural event")

@@ -88,6 +88,9 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 .fact-text { margin: .45rem 0 0; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; font-size: clamp(1rem, 1.55vw, 1.3rem); }
 .continue { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; background: var(--green); color: var(--bg); }
 .hub .continue { padding-block: .85rem; }
+.panel.daily-link { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding-block: 1rem; background: var(--sun); }
+.daily-link .hub-title { margin: .15rem 0 0; }
+.daily-link .eyebrow { color: var(--fg); }
 .continue a, .continue .hint { color: inherit; }
 .continue .hint, .continue .hub-title { margin: 0; }
 .continue a { margin-left: auto; }

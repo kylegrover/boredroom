@@ -38,6 +38,8 @@ const (
 	Planned       = "planned"    // agent notebook: a plan version
 	Noted         = "noted"      // agent notebook: a finding or experiment
 	Ran           = "ran"        // agent notebook: a run finished
+	DailyStarted  = "daily.started"
+	DailyTurn     = "daily.turn"
 	GameStarted   = "game.started"
 	GameShown     = "game.shown"
 	GameTurn      = "game.turn"
@@ -54,6 +56,7 @@ const (
 
 // CoreVerbs is the set of verbs the core understands.
 var CoreVerbs = map[string]bool{
+	DailyStarted: true, DailyTurn: true,
 	GameStarted: true, GameShown: true, GameTurn: true, GameEnded: true,
 	IntakeSaved: true, ThreadStarted: true, ThreadStep: true, Presented: true, Invalidated: true, Answered: true, Revealed: true, Skipped: true, Opened: true,
 	Finished: true, Commented: true, Rated: true, Asserted: true, Steered: true, Saved: true,

@@ -43,6 +43,10 @@ func (s *Server) handleGames(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		g.Decks = decks
+		d.Outline, err = s.E.TodayOutline()
+		if err != nil {
+			return err
+		}
 		starts, err := ledger.List(s.E.DB, ledger.Filter{Verb: ledger.GameStarted, Desc: true, Limit: 5})
 		if err != nil {
 			return err
