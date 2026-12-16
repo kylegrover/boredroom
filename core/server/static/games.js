@@ -49,15 +49,51 @@
       queue(slot, "auto");
     }
   });
+  // Either side can go first. The keyboard uses the same radio buttons
+  // as touch. Arrow keys can explore a column before Space confirms.
+  document.addEventListener("keydown", function (ev) {
+    if (game.dataset.mode !== "pairs" || busy || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    var key = ev.key.toUpperCase();
+    if (ev.target.matches(".pairs input")) {
+      if (key === "ENTER" || key === " ") {
+        ev.preventDefault();
+        if (!ev.repeat) ev.target.click();
+        return;
+      }
+      if (key.startsWith("ARROW")) {
+        ev.preventDefault();
+        var column = Array.from(game.querySelectorAll('.pairs input[name="' + ev.target.name + '"]:enabled'));
+        var step = key === "ARROWUP" || key === "ARROWLEFT" ? -1 : 1;
+        column[(column.indexOf(ev.target) + step + column.length) % column.length].focus();
+        return;
+      }
+    }
+    if (ev.repeat || !/^[1-5A-E]$/.test(key)) return;
+    var tile = game.querySelector('[data-pair-key="' + key + '"] input:enabled');
+    if (tile) {
+      ev.preventDefault();
+      tile.click();
+    }
+  });
+  document.addEventListener("click", function (ev) {
+    var input = ev.target;
+    if (!input.matches(".pairs input") || !game.contains(input)) return;
+    if (busy) {
+      ev.preventDefault();
+      return;
+    }
+    if (input.form.checkValidity()) input.form.requestSubmit();
+  });
   document.addEventListener("submit", function (ev) {
     var form = ev.target;
-    if (!game.contains(form)) return;
+    // Play again starts a new game with a normal page navigation.
+    if (!game.contains(form) || !form.elements.namedItem("turn")) return;
     ev.preventDefault();
     var slot = form.dataset.slot;
     clearTimeout(delays.get(slot));
     delays.delete(slot);
     if (slot === undefined) queue("finish", "finish");
-    else if (sprint || !busy) queue(slot, "guess");
+    else if (sprint || !busy) queue(slot, slot === "pairs" ? "pair" : "guess");
   });
 
   async function send() {
@@ -78,6 +114,9 @@
       var next = doc.getElementById("game");
       if (!next) throw new Error("Missing game");
       var focus = next.querySelector('input[name="guess"]');
+      if (action === "pair") {
+        focus = next.querySelector('.pairs input[name="index"]:not(:disabled)');
+      }
       if (sprint) {
         var inputs = Array.from(next.querySelectorAll('input[name="guess"]'));
         inputs.forEach(function (input) {
@@ -92,7 +131,7 @@
       }
       game.replaceWith(next);
       game = next;
-      if (focus) focus.focus();
+      if (focus) focus.focus({ preventScroll: action === "pair" });
       else window.scrollTo(0, 0);
       clock();
     } catch (_) {

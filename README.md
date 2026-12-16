@@ -307,7 +307,7 @@ available in mixed play; filling in a questionnaire does not install a pack.
 ### Practice games
 
 **Games** (`/games`) uses the same cards as Play. A pack can opt a typed
-or reveal SRS template into both modes with `game_deck: Name this picture`.
+or reveal SRS template into the practice modes with `game_deck: Name this picture`.
 Use a short text or image prompt and a short answer. Optional
 `game_aliases: "{{alternatives}}"` prepends a list or pipe-separated text
 for the game only. The first alternative is the copy target. Matching ignores
@@ -316,13 +316,17 @@ case, punctuation and accents, not arbitrary typos. Keep directions separate.
 - Learn a batch: copy two items, then alternate recall with introductions
   up to five. A miss brings back the copy step before another try. Two
   consecutive recalls of an item finish it.
+- Match pairs: two to five prompts and shuffled answers, no clock. Only
+  distinct prompts with unambiguous displayed answers play together. The
+  board order is pinned at start. Pair turns record the selected answer
+  position; both sides are visible, so mismatches don't trigger a check.
 - Sprint: up to twenty prompts, three minutes, any order, unlimited guesses.
   A match advances automatically. Partial words are not logged as guesses;
   Enter submits an explicit guess. Finish early to see all answers.
 
 The ledger pins the items, concepts, media URLs and accepted answers at
 `game.started`. `game.shown` records each display, `game.turn` records a
-copy, recall or unlimited guess against a turn ID, and `game.ended` records
+copy, recall, pair or unlimited guess against a turn ID, and `game.ended` records
 the result. Games are private practice, not independent checks. They never
 write a grade, spend the new-card budget or reschedule a due item. Ordinary
 rounds defer the same note (including reverse cards) for two hours. A game

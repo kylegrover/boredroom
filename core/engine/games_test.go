@@ -2,9 +2,12 @@ package engine_test
 
 import (
 	"errors"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/ledger"
 	"github.com/kylegrover/boredroom/core/model"
@@ -129,6 +132,109 @@ func TestSprintKeepsOriginalAnswers(t *testing.T) {
 	}
 }
 
+func TestPairsAvoidAmbiguity(t *testing.T) {
+	e := open(t)
+	b := wordBatch()
+	tmpl := b.Kinds[0].Templates["recall"]
+	tmpl.GameDeck = "Colors"
+	b.Kinds[0].Templates["recall"] = tmpl
+	b.Notes = append(b.Notes,
+		catalog.NoteIn{Key: "two", Kind: "helper/word", Fields: map[string]any{"word": "green", "meaning": "Color of grass"}},
+		catalog.NoteIn{Key: "three", Kind: "helper/word", Fields: map[string]any{"word": "teal | Blúe! | green", "meaning": "Between blue and green"}},
+	)
+	if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
+		t.Fatal(err)
+	}
+	// Even if teal is drawn first it can't block the only playable pair.
+	for range 8 {
+		id, err := e.StartGame(testDeck, "pairs")
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := e.Game(id)
+		if err != nil || len(g.Items) != 2 || g.Items[0].Answers[0] == "teal" || g.Items[1].Answers[0] == "teal" {
+			t.Fatal("ambiguous board", g, err)
+		}
+	}
+	b.Notes[1].Fields["meaning"] = "Color of a clear sky"
+	if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := ledger.LastID(e.DB)
+	if _, err := e.StartGame(testDeck, "pairs"); !errors.Is(err, engine.ErrNoPairs) {
+		t.Fatal("identical prompts", err)
+	}
+	if after, _ := ledger.LastID(e.DB); after != before {
+		t.Fatal("impossible board wrote history")
+	}
+}
+
+func TestPairsPinnedPractice(t *testing.T) {
+	e := open(t)
+	b := wordBatch()
+	tmpl := b.Kinds[0].Templates["recall"]
+	tmpl.GameDeck = "Colors"
+	b.Kinds[0].Templates["recall"] = tmpl
+	b.Notes = append(b.Notes, catalog.NoteIn{Key: "two", Kind: "helper/word", Fields: map[string]any{"word": "green", "meaning": "Color of grass"}})
+	if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
+		t.Fatal(err)
+	}
+	now := e.Now()
+	e.Now = func() time.Time { return now }
+	for _, key := range []string{"one", "two"} {
+		review(t, e, "helper:"+key+"#recall", now, 4)
+	}
+	before := dump(t, e)["d_card_memory"]
+	now = now.Add(time.Hour)
+	id, err := e.StartGame(testDeck, "pairs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := e.Game(id)
+	if err != nil || len(g.Order) != 2 || g.Order[0] == g.Order[1] {
+		t.Fatal(g, err)
+	}
+	if evs, err := ledger.List(e.DB, ledger.Filter{Verb: ledger.GameShown}); err != nil || len(evs) != 2 {
+		t.Fatal("expected both sides on display", err)
+	}
+	for _, action := range []string{"guess", "auto", "pair"} {
+		if err := e.PlayGame(id, id, action, 0, "99"); !errors.Is(err, engine.ErrGameAction) {
+			t.Fatal("accepted invalid move", action, err)
+		}
+	}
+	wrong := strconv.Itoa(slices.Index(g.Order, 1))
+	if err := e.PlayGame(id, id, "pair", 0, wrong); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.PlayGame(id, id, "pair", 0, wrong); !errors.Is(err, engine.ErrGameTurn) {
+		t.Fatal("repeated turn", err)
+	}
+	if err := e.RebuildCatalog(); err != nil {
+		t.Fatal(err)
+	}
+	resume, err := e.Game(id)
+	if err != nil || !slices.Equal(g.Order, resume.Order) || resume.Count() != 0 || resume.Scores[0].Attempts != 1 || resume.Scores[1].Attempts != 0 {
+		t.Fatal(resume, err)
+	}
+	if err := e.PlayGame(id, resume.Turn, "finish", 0, ""); err != nil {
+		t.Fatal(err)
+	}
+	if turn := onlyEvent(t, e, ledger.GameTurn); turn.CardID != g.Items[0].Card || turn.Response != wrong {
+		t.Fatal("expected just the attempted prompt and answer position", turn)
+	}
+	if dump(t, e)["d_card_memory"] != before {
+		t.Fatal("pairing changed memory")
+	}
+	now = now.Add(session.GameCooldown + time.Minute)
+	s, err := e.StartSession("me", false, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := e.Advance("me", s.ID); err != nil || c != nil {
+		t.Fatal("mismatching visible tiles brought a check forward", c, err)
+	}
+}
+
 func TestSprintDeadlineAndOpenQuestion(t *testing.T) {
 	e := gameEngine(t)
 	s, err := e.StartSession("me", false, "test")
@@ -179,13 +285,7 @@ func TestGameMissBringsCheckForward(t *testing.T) {
 	if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
 		t.Fatal(err)
 	}
-	var card, reverse string
-	if err := e.DB.QueryRow(`SELECT id FROM card WHERE template='recall'`).Scan(&card); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.DB.QueryRow(`SELECT id FROM card WHERE template='reverse'`).Scan(&reverse); err != nil {
-		t.Fatal(err)
-	}
+	const card, reverse = "helper:one#recall", "helper:one#reverse"
 	start := e.Now()
 	review(t, e, card, start, 4) // Easy: days until due, not a learning step
 	review(t, e, reverse, start, 4)

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -10,6 +11,9 @@ import (
 	"github.com/kylegrover/boredroom/core/model"
 )
 
+const pairLimit = 5
+
+var ErrNoPairs = errors.New("this deck needs at least two distinct prompts with unambiguous answers to play Match pairs")
 var ErrGameAction = errors.New("invalid game or move")
 var ErrIncompleteGuess = errors.New("not an automatic match")
 var ErrGameTurn = errors.New("this turn has already been played")
@@ -24,6 +28,8 @@ type Game struct {
 	Matcher  string     `json:"matcher"`
 	Items    []GameItem `json:"items"`
 	Deadline int64      `json:"deadline,omitempty"`
+	// Order maps visible answer positions to item indices, pinned at start.
+	Order []int `json:"order,omitempty"`
 	GameProgress
 }
 
@@ -93,7 +99,7 @@ func (g *Game) Current() int {
 func (g *Game) Copying() bool { return g.Current() >= 0 && !g.Scores[g.Current()].Copied }
 
 // GameShown is exposure, never an answer. Record only the items actually
-// sent: one at a time for batches, the full prompt grid for sprints.
+// sent: one at a time for batches, the full grid for sprints and pairs.
 func (g *Game) show(tx *model.Tx, at int64, index int, what string) error {
 	item := g.Items[index]
 	ev := &ledger.Event{Actor: "me", TS: at, Verb: ledger.GameShown, SessionID: g.ID, RefID: g.Turn, CardID: item.Card, NoteID: item.Note}
@@ -102,7 +108,7 @@ func (g *Game) show(tx *model.Tx, at int64, index int, what string) error {
 }
 
 func (e *Engine) StartGame(deck, mode string) (string, error) {
-	if mode != "batch" && mode != "sprint" {
+	if mode != "batch" && mode != "sprint" && mode != "pairs" {
 		return "", ErrGameAction
 	}
 	id := ledger.NewID()
@@ -115,10 +121,16 @@ func (e *Engine) StartGame(deck, mode string) (string, error) {
 		g := Game{ID: id, Deck: d, Mode: mode, Items: items, Target: 2, Matcher: "fold/v1"}
 		g.Turn = id
 		g.Scores = make([]GameScore, len(items))
-		if mode == "sprint" {
+		display := "prompt"
+		switch mode {
+		case "pairs":
+			g.Target, g.Matcher = 1, "pairs/v1"
+			g.Order = e.Rand.Perm(len(items))
+			display = "pair-board"
+		case "sprint":
 			g.Target = 1
 			g.Deadline = now.Add(3 * time.Minute).UnixMilli()
-		} else {
+		case "batch":
 			g.NextNew = min(2, len(items))
 			for i := range g.NextNew {
 				g.Queue = append(g.Queue, i)
@@ -133,7 +145,7 @@ func (e *Engine) StartGame(deck, mode string) (string, error) {
 			return g.show(tx, ev.TS, 0, "copy")
 		}
 		for i := range items {
-			if err := g.show(tx, ev.TS, i, "prompt"); err != nil {
+			if err := g.show(tx, ev.TS, i, display); err != nil {
 				return err
 			}
 		}
@@ -162,7 +174,18 @@ func loadGame(x ledger.Execer, id string) (*Game, error) {
 	if err := ev.DataInto(&g); err != nil {
 		return nil, err
 	}
-	if g.Matcher != "fold/v1" || g.Target < 1 {
+	if g.Mode == "pairs" {
+		if g.Matcher != "pairs/v1" || g.Target != 1 || len(g.Order) != len(g.Items) || len(g.Items) < 2 || len(g.Items) > pairLimit {
+			return nil, errors.New("unsupported pair board")
+		}
+		seen := make([]bool, len(g.Items))
+		for _, i := range g.Order {
+			if i < 0 || i >= len(seen) || seen[i] {
+				return nil, errors.New("invalid pair order")
+			}
+			seen[i] = true
+		}
+	} else if g.Matcher != "fold/v1" || g.Target < 1 {
 		return nil, errors.New("unsupported game rules")
 	}
 	g.ID = id
@@ -234,6 +257,57 @@ func (e *Engine) batchStep(g *Game, hit bool) {
 	}
 }
 
+// Shared by typed turns and pair selection: never put a visible answer
+// on a board where it would also be accepted for a different prompt.
+func gameMatch(value string, accepted []string) bool {
+	match := exercise.FuzzyMatch(value, accepted)
+	return match == exercise.Exact || match == exercise.AccentsOnly
+}
+
+func compatiblePair(a, b GameItem) bool {
+	visible := func(it GameItem) exercise.Content {
+		p := it.Prompt
+		if p.Image == "" && p.Text == "" {
+			p.Text = it.Title
+		}
+		p.Text = strings.Join(strings.Fields(strings.ToLower(p.Text)), " ")
+		return p
+	}
+	return visible(a) != visible(b) && !gameMatch(a.Answers[0], b.Answers) && !gameMatch(b.Answers[0], a.Answers)
+}
+
+// checkMove validates only against the frozen board. A pair response is a
+// position in the answer column, never a client-supplied answer or hit.
+func (g *Game) checkMove(action string, index int, value string) (string, bool, error) {
+	if index < 0 || index >= len(g.Items) || g.Solved(index) || strings.TrimSpace(value) == "" || len(value) > 512 {
+		return "", false, ErrGameAction
+	}
+	if g.Mode == "pairs" {
+		pos, err := strconv.Atoi(value)
+		if action != "pair" || err != nil || pos < 0 || pos >= len(g.Order) || g.Solved(g.Order[pos]) {
+			return "", false, ErrGameAction
+		}
+		return "pair", g.Order[pos] == index, nil
+	}
+	if action != "guess" && !(action == "auto" && g.Mode == "sprint") || g.Mode == "batch" && g.Current() != index {
+		return "", false, ErrGameAction
+	}
+	accepted := g.Items[index].Answers
+	phase := "recall"
+	if g.Copying() {
+		phase = "copy"
+		accepted = accepted[:1]
+	} else if g.Mode == "sprint" {
+		phase = "unlimited"
+	}
+	hit := gameMatch(value, accepted)
+	// Pausing mid-word is not a failed attempt or evidence of a guess.
+	if action == "auto" && !hit {
+		return "", false, ErrIncompleteGuess
+	}
+	return phase, hit, nil
+}
+
 // PlayGame is the only write path for a running game. The expected turn,
 // server clock, grading and terminal transition share a single transaction.
 func (e *Engine) PlayGame(id, turn, action string, index int, value string) error {
@@ -252,26 +326,12 @@ func (e *Engine) PlayGame(id, turn, action string, index int, value string) erro
 		} else if action == "finish" {
 			g.End = "Stopped"
 		} else {
-			automatic := action == "auto" && g.Mode == "sprint"
-			if (!automatic && action != "guess") || index < 0 || index >= len(g.Items) || g.Solved(index) || g.Mode == "batch" && g.Current() != index || strings.TrimSpace(value) == "" || len(value) > 512 {
-				return ErrGameAction
+			phase, hit, err := g.checkMove(action, index, value)
+			if err != nil {
+				return err
 			}
 			item := g.Items[index]
 			s := &g.Scores[index]
-			accepted := item.Answers
-			phase := "recall"
-			if g.Copying() {
-				phase = "copy"
-				accepted = accepted[:1]
-			} else if g.Mode == "sprint" {
-				phase = "unlimited"
-			}
-			match := exercise.FuzzyMatch(value, accepted)
-			hit := match == exercise.Exact || match == exercise.AccentsOnly
-			// Pausing mid-word is not a failed attempt or evidence of a guess.
-			if automatic && !hit {
-				return ErrIncompleteGuess
-			}
 			if phase != "copy" {
 				s.Attempts++
 				if hit {
@@ -285,11 +345,16 @@ func (e *Engine) PlayGame(id, turn, action string, index int, value string) erro
 			}
 			if g.Mode == "batch" {
 				e.batchStep(g, hit)
+			} else if g.Mode == "pairs" {
+				g.Message = "Not a match. Try another pair."
+				if hit {
+					g.Message = "Right! Find another pair."
+				}
 			} else if !hit {
 				g.Message = "Not quite. Try again or pick another."
 			}
 			ev := &ledger.Event{Actor: "me", TS: at, Verb: ledger.GameTurn, SessionID: id, RefID: turn, CardID: item.Card, NoteID: item.Note, Response: value}
-			ev.SetData(gameMove{Automatic: automatic, Index: index, Phase: phase, Hit: hit, GameProgress: g.GameProgress})
+			ev.SetData(gameMove{Automatic: action == "auto", Index: index, Phase: phase, Hit: hit, GameProgress: g.GameProgress})
 			if err := tx.Emit(ev); err != nil {
 				return err
 			}

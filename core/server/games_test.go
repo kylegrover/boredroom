@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -77,6 +78,33 @@ func TestGamesPage(t *testing.T) {
 	}
 	if _, page, _ := get(t, ts, path); !strings.Contains(page, "Arland") || !strings.Contains(page, "2 guesses") || strings.Contains(page, `name="guess"`) {
 		t.Fatal("missing answer sheet")
+	}
+	path = start("pairs")
+	id = strings.TrimPrefix(path, "/games/")
+	if code, page, _ := get(t, ts, path); code != 200 || strings.Count(page, `type="radio"`) != 10 || !strings.Contains(page, "Arland") {
+		t.Fatal("expected five prompts and five answers", code)
+	}
+	pairs, err := e.Game(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for pos, i := range pairs.Order {
+		if pos == 1 {
+			if err := e.PlayGame(id, pairs.Turn, "pair", i, "0"); err == nil {
+				t.Fatal("reused a matched answer")
+			}
+		}
+		res := post(t, ts, path, url.Values{"turn": {pairs.Turn}, "index": {strconv.Itoa(i)}, "action": {"pair"}, "guess": {strconv.Itoa(pos)}})
+		if res.StatusCode != 303 {
+			t.Fatal(res.StatusCode)
+		}
+		pairs, err = e.Game(id)
+		if err != nil || pairs.Count() != pos+1 {
+			t.Fatal("pair not counted", err)
+		}
+	}
+	if _, page, _ := get(t, ts, path); !strings.Contains(page, "5 / 5 matched") || !strings.Contains(page, "Complete") || strings.Contains(page, "Two in a row") {
+		t.Fatal("missing pair results")
 	}
 	path = start("batch")
 	id = strings.TrimPrefix(path, "/games/")

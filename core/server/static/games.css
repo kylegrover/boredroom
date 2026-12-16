@@ -6,13 +6,14 @@
 .game-modes, .game-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); gap: .85rem; margin: 1rem 0; }
 .game-modes section { background: var(--sun); padding: var(--pad); border-radius: var(--radius); }
 .game-modes section + section { background: var(--sea); }
+.game-modes section:nth-child(3) { background: #ccefd9; color: #064f32; }
 .game-modes h2, .game-modes p, .deck h2 { margin: 0; }
 .game-modes p { margin-top: .6rem; }
 .deck, .game-stats, .guess { display: flex; align-items: center; gap: .65rem; }
 .game-stats, .deck { flex-wrap: wrap; justify-content: space-between; }
 .deck > :first-child { margin-right: auto; }
 .deck h2 { font-size: 1.45rem; }
-.deck-actions { display: flex; gap: .5rem; }
+.deck-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .deck-actions button { white-space: nowrap; }
 a.deck { text-decoration: none; }
 a.deck:hover { background: var(--sun); }
@@ -45,9 +46,27 @@ a.deck:hover { background: var(--sun); }
 #game-clock { font-size: 2rem; }
 #game .game-stats { flex: 1 1 auto; }
 .tile input { scroll-margin: 11rem 0 3rem; }
+#game[data-mode="pairs"] { max-width: 680px; margin: auto; }
+#game[data-mode="pairs"] .game-banner { padding: 1rem 1.25rem; }
+#game[data-mode="pairs"] h1 { font-size: 2rem; }
+#game[data-mode="pairs"] .game-message { display: block; margin: .5rem auto; padding: .25rem; font-size: 1rem; }
+.pairs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .55rem .9rem; }
+.pairs label { position: relative; display: flex; cursor: pointer; touch-action: manipulation; }
+@media (min-width: 650px) {
+  .pairs label::before { content: attr(data-pair-key); position: absolute; align-self: center; left: .65rem; font-size: .85rem; font-weight: 700; opacity: .65; }
+  .pairs label span { padding-inline: 2rem; }
+}
+.pairs input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pairs span { display: grid; place-items: center; width: 100%; min-height: 4.25rem; padding: .5rem; border: 2px solid var(--line); border-radius: .85rem; background: var(--card); text-align: center; font-weight: 700; overflow-wrap: anywhere; }
+.pairs img { max-width: 100%; height: 3rem; object-fit: contain; filter: drop-shadow(0 1px 2px #17151333); }
+.pairs input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+.pairs input:checked + span { background: var(--sun); border-color: var(--fg); }
+.pairs input:disabled + span { background: #ccefd9; border-color: transparent; color: #064f32; cursor: default; opacity: .55; }
+.pairs input:disabled + span::after { content: "✓"; position: absolute; right: .3rem; top: .1rem; }
 @media (max-width: 540px) {
   .deck-actions { flex: 1 0 100%; }
-  .deck-actions button { flex: 1; }
+  .deck-actions button { flex: 1; padding-inline: .5rem; }
+  .pairs { gap: .45rem; }
   .game-modes { gap: .6rem; }
   .game-modes section { padding: 1rem 1.1rem; }
   .game-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }

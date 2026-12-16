@@ -105,6 +105,9 @@ func (e *Engine) drawGame(x ledger.Execer, key, mode string) (Deck, []GameItem, 
 	cards := groups[key]
 	e.Rand.Shuffle(len(cards), func(i, j int) { cards[i], cards[j] = cards[j], cards[i] })
 	limit := 20
+	if mode == "pairs" {
+		limit = pairLimit
+	}
 	if mode == "batch" {
 		limit = 5
 		slices.SortStableFunc(cards, func(a, b *deckCard) int {
@@ -117,7 +120,7 @@ func (e *Engine) drawGame(x ledger.Execer, key, mode string) (Deck, []GameItem, 
 			return -1
 		})
 	}
-	var items []GameItem
+	var items, seeds []GameItem
 	for _, c := range cards {
 		l, err := exercise.Load(x, e.Cat, c.id)
 		if err != nil {
@@ -131,12 +134,30 @@ func (e *Engine) drawGame(x ledger.Execer, key, mode string) (Deck, []GameItem, 
 		if len(answers) == 0 || v.Title == "" && v.Prompt.Text == "" && v.Prompt.Image == "" {
 			continue
 		}
-		items = append(items, GameItem{c.id, l.Note.ID, l.Card.Concepts, v.Title, v.Prompt, answers})
+		item := GameItem{c.id, l.Note.ID, l.Card.Concepts, v.Title, v.Prompt, answers}
+		if mode == "pairs" {
+			// Find a compatible starting pair before committing to any card.
+			// A broad first answer might conflict with every other prompt.
+			if len(items) == 0 {
+				i := slices.IndexFunc(seeds, func(a GameItem) bool { return compatiblePair(a, item) })
+				if i < 0 {
+					seeds = append(seeds, item)
+					continue
+				}
+				items = append(items, seeds[i])
+			} else if slices.ContainsFunc(items, func(a GameItem) bool { return !compatiblePair(a, item) }) {
+				continue
+			}
+		}
+		items = append(items, item)
 		if len(items) == limit {
 			break
 		}
 	}
 	if len(items) == 0 {
+		if mode == "pairs" {
+			return Deck{}, nil, ErrNoPairs
+		}
 		return Deck{}, nil, ErrGameAction
 	}
 	return d, items, nil

@@ -7,15 +7,16 @@
 {{else}}
 <div class="arcade">
 <header class="game-banner"><div class="eyebrow">Practice · no grades</div><h1>Games</h1>
-<p>Meet something new or race the clock. Your scores stay here. Regular rounds check what stuck later.</p></header>
+<p>Meet something new, match pairs or race the clock. Your scores stay here. Regular rounds check what stuck later.</p></header>
 <div class="game-modes">
 <section><h2>Learn a batch</h2><p>Up to five items. Start with two. Recall one to meet another. Get each right twice in a row, with another look after a miss.</p></section>
+<section><h2>Match pairs</h2><p>Pick one tile on each side. Find up to five pairs in any order. No typing, no clock.</p></section>
 <section><h2>Sprint</h2><p>Up to 20 prompts. Three minutes, unlimited guesses. Answer in any order, then see the whole set.</p></section>
 </div>
 {{range .Decks}}<form class="panel deck" method="post" action="/games">
 <div><h2>{{.Title}}</h2><span class="hint">{{.Count}} available</span></div>
 <input type="hidden" name="deck" value="{{.ID}}">
-<div class="deck-actions"><button class="primary" name="mode" value="batch">Learn a batch</button><button name="mode" value="sprint">Sprint ↗</button></div>
+<div class="deck-actions"><button class="primary" name="mode" value="batch">Learn a batch</button>{{if ge .Count 2}}<button name="mode" value="pairs">Match pairs</button>{{end}}<button name="mode" value="sprint">Sprint ↗</button></div>
 </form>{{else}}<p class="hint">Install a pack with game decks to try these modes.</p>{{end}}
 <a class="panel deck" href="/maps"><div><h2>Map games</h2><span class="hint">Erase the map: click each country it names. Name every country: type them all.</span></div><span>Choose a region →</span></a>
 {{if .Recent}}<h2>Recent games</h2>{{range .Recent}}<a class="panel deck" href="/games/{{.ID}}"><strong>{{.Deck.Title}} · {{.Mode}}</strong><span>{{.Count}}/{{len .Items}} · {{if .End}}Results{{else}}Resume{{end}} →</span></a>{{end}}{{end}}
@@ -25,20 +26,30 @@
 {{define "game-prompt"}}{{if .Prompt.Image}}<img src="{{.Prompt.Image}}" alt="Picture to identify">{{end}}{{if .Prompt.Text}}<strong>{{.Prompt.Text}}</strong>{{else if not .Prompt.Image}}<strong>{{.Title}}</strong>{{end}}{{end}}
 
 {{define "game-run"}}
-{{$g := .Run}}{{$sprint := eq $g.Mode "sprint"}}
+{{$g := .Run}}{{$sprint := eq $g.Mode "sprint"}}{{$pairs := eq $g.Mode "pairs"}}
 <article id="game" data-remaining="{{.Remaining}}" data-mode="{{$g.Mode}}">
-<header class="game-banner"><div class="eyebrow">{{$g.Deck.Title}} · {{if $sprint}}Sprint{{else}}Learn a batch{{end}}</div>
-<h1>{{if $g.End}}{{$g.End}}{{else if $sprint}}<span id="game-clock">{{clock .Seconds}}</span>{{else if $g.Copying}}Look &amp; copy{{else}}From memory{{end}}</h1>
-<div class="game-stats"><b>{{$g.Count}} / {{len $g.Items}} {{if $sprint}}found{{else}}learned this round{{end}}</b><span>{{if not $g.End}}Streak {{$g.Streak}} · {{end}}Best {{$g.Best}}</span></div></header>
+<header class="game-banner"><div class="eyebrow">{{$g.Deck.Title}} · {{if $pairs}}Match pairs{{else if $sprint}}Sprint{{else}}Learn a batch{{end}}</div>
+<h1>{{if $g.End}}{{$g.End}}{{else if $pairs}}Find the pairs{{else if $sprint}}<span id="game-clock">{{clock .Seconds}}</span>{{else if $g.Copying}}Look &amp; copy{{else}}From memory{{end}}</h1>
+<div class="game-stats"><b>{{$g.Count}} / {{len $g.Items}} {{if $pairs}}matched{{else if $sprint}}found{{else}}learned this round{{end}}</b><span>{{if not $g.End}}Streak {{$g.Streak}} · {{end}}Best {{$g.Best}}</span></div></header>
 {{if $g.End}}
-<p>Practice only: scores here don’t grade you. Anything you’ve already learned and missed here comes back in a regular round for a real check.</p>
+<p>Practice only: scores here don’t grade you. {{if $pairs}}Both sides were visible, so misses won’t bring a review forward.{{else}}A missed guess on a learned card can bring it back sooner in a regular round.{{end}}</p>
+{{if $pairs}}<form method="post" action="/games"><input type="hidden" name="deck" value="{{$g.Deck.ID}}"><button class="primary" name="mode" value="pairs">Shuffle &amp; play again</button></form>{{end}}
 <div class="game-grid">{{range $i,$item := $g.Items}}{{$score := index $g.Scores $i}}
 <section class="tile {{if $g.Solved $i}}got{{else}}missed{{end}}">{{template "game-prompt" $item}}<b>{{index $item.Answers 0}}</b>
-<small>{{if $g.Solved $i}}✓ {{if $sprint}}Found{{else}}Two in a row{{end}}{{else}}Not finished{{end}} · {{$score.Attempts}} {{if eq $score.Attempts 1}}guess{{else}}guesses{{end}}</small></section>{{end}}</div>
+<small>{{if $g.Solved $i}}✓ {{if $pairs}}Matched{{else if $sprint}}Found{{else}}Two in a row{{end}}{{else}}Not finished{{end}} · {{$score.Attempts}} {{if eq $score.Attempts 1}}guess{{else}}guesses{{end}}</small></section>{{end}}</div>
 <div class="row"><a class="button primary" href="/games">Choose another game</a><a href="/">Home</a></div>
 {{else}}
-<p class="game-message{{with $g.Message}} said {{tone .}}{{end}}" role="status">{{if $g.Message}}{{$g.Message}}{{else if $sprint}}Type in any box. Matches fill in automatically.{{else if $g.Copying}}Type the answer shown below.{{else}}Two hits in a row per item.{{end}}</p>
-{{if $sprint}}
+<p class="game-message{{with $g.Message}} said {{tone .}}{{end}}" role="status">{{if $g.Message}}{{$g.Message}}{{else if $pairs}}Pick one tile on each side.{{else if $sprint}}Type in any box. Matches fill in automatically.{{else if $g.Copying}}Type the answer shown below.{{else}}Two hits in a row per item.{{end}}</p>
+{{if $pairs}}
+<form class="pairs" method="post" action="/games/{{$g.ID}}" data-slot="pairs">
+<input type="hidden" name="turn" value="{{$g.Turn}}"><input type="hidden" name="action" value="pair">
+{{range $i,$item := $g.Items}}{{$j := index $g.Order $i}}
+<label data-pair-key="{{inc $i}}"><input type="radio" name="index" value="{{$i}}" required {{if $g.Solved $i}}disabled{{end}}><span>{{template "game-prompt" $item}}</span></label>
+<label data-pair-key="{{slice "ABCDE" $i (inc $i)}}"><input type="radio" name="guess" value="{{$i}}" required {{if $g.Solved $j}}disabled{{end}}><span>{{index (index $g.Items $j).Answers 0}}</span></label>
+{{end}}
+<noscript><button class="primary">Check pair</button></noscript>
+</form>
+{{else if $sprint}}
 <div class="game-grid">{{range $i,$item := $g.Items}}
 {{if $g.Solved $i}}<section class="tile got">{{template "game-prompt" $item}}<b>✓ {{index $item.Answers 0}}</b></section>
 {{else}}<form class="tile" method="post" action="/games/{{$g.ID}}" data-slot="{{$i}}">

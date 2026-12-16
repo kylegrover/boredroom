@@ -75,6 +75,9 @@ func (s *Server) playGame(w http.ResponseWriter, r *http.Request) error {
 		}
 		err = s.E.PlayGame(id, r.PostForm.Get("turn"), action, index, r.PostForm.Get("guess"))
 	}
+	if errors.Is(err, engine.ErrNoPairs) {
+		return userError{err}
+	}
 	if errors.Is(err, engine.ErrIncompleteGuess) {
 		w.WriteHeader(http.StatusNoContent)
 		return nil
