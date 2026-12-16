@@ -327,7 +327,10 @@ the result. Games are private practice, not independent checks. They never
 write a grade, spend the new-card budget or reschedule a due item. Ordinary
 rounds defer the same note (including reverse cards) for two hours. A game
 opened during a check makes that answer practice. A small preference for a
-later new check expires after a week; only regular checks can earn intervals.
+later new check expires after a week. A missed Batch recall or explicit Sprint
+guess can also bring a learned card forward for a regular check within that
+week, after overdue cards. This applies only to the attempted direction, not
+the reverse. Only regular checks can earn intervals.
 
 ### Map games
 
@@ -398,7 +401,9 @@ and due time in Unix milliseconds when applicable. The inline profile has a
 SHA-256 ID. For FSRS it includes the exact implementation and effective
 parameters (including default weights). Daily cards pin the zone and next
 midnight; finishing a once-only card and leaving memory unchanged are
-distinct decisions.
+distinct decisions. Under scheduler policy srs/v2 a correct choice or map
+pick is capped at Hard (still a pass); srs/v1 decisions retain their original
+ratings.
 
 Rebuilds use the recorded inputs, not today's catalog, defaults or time zone.
 Voiding a review can change the current FSRS due date: the remaining reviews

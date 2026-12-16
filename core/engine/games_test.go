@@ -169,13 +169,26 @@ func TestSprintDeadlineAndOpenQuestion(t *testing.T) {
 // once the cooldown passes, even though it isn't due. The miss itself
 // writes nothing to memory; the check is what counts.
 func TestGameMissBringsCheckForward(t *testing.T) {
-	e := gameEngine(t)
-	var card string
-	if err := e.DB.QueryRow(`SELECT id FROM card LIMIT 1`).Scan(&card); err != nil {
+	e := open(t)
+	b := wordBatch()
+	tmpl := b.Kinds[0].Templates["recall"]
+	tmpl.GameDeck = "Colors"
+	b.Kinds[0].Templates["recall"] = tmpl
+	tmpl.Prompt, tmpl.Answer, tmpl.GameDeck = tmpl.Answer, tmpl.Prompt, ""
+	b.Kinds[0].Templates["reverse"] = tmpl
+	if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
+		t.Fatal(err)
+	}
+	var card, reverse string
+	if err := e.DB.QueryRow(`SELECT id FROM card WHERE template='recall'`).Scan(&card); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.DB.QueryRow(`SELECT id FROM card WHERE template='reverse'`).Scan(&reverse); err != nil {
 		t.Fatal(err)
 	}
 	start := e.Now()
 	review(t, e, card, start, 4) // Easy: days until due, not a learning step
+	review(t, e, reverse, start, 4)
 	before := dump(t, e)["d_card_memory"]
 
 	now := start.Add(time.Hour)
@@ -216,5 +229,5 @@ func TestGameMissBringsCheckForward(t *testing.T) {
 	}
 	answerRight(t, e, c)
 	// Once checked, the miss is used up: it doesn't keep returning.
-	nothingDue("miss already followed up")
+	nothingDue("miss should not bring the reverse direction forward")
 }
