@@ -30,6 +30,7 @@ type cand struct {
 	prior          float64
 	concepts       []catalog.ConceptRef
 	due            int64
+	last           int64 // last review, unix ms
 	hasMem         bool
 	done           bool
 	retr           float64
@@ -60,7 +61,7 @@ func ComputeLimits(x ledger.Execer, now time.Time) (Limits, error) {
 	day := DayStart(x, now)
 	endTomorrow := day.AddDate(0, 0, 2).UnixMilli()
 	if err := x.QueryRow(`SELECT count(*) FROM (SELECT card_id, min(ts) AS first FROM event
-		WHERE verb='answered' AND json_extract(data,'$.scheduler.profile.policy')='srs/v1'
+		WHERE verb='answered' AND json_extract(data,'$.scheduler.profile.policy') IN ('srs/v1','srs/v2')
     AND card_id IS NOT NULL AND `+ledger.Live+` GROUP BY card_id)
     WHERE first >= ? AND first < ?`, day.UnixMilli(), day.AddDate(0, 0, 1).UnixMilli()).Scan(&l.NewToday); err != nil {
 		return l, err
@@ -118,6 +119,10 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	rows.Close()
 
 	played, err := gamePractice(x, now)
+	if err != nil {
+		return nil, err
+	}
+	missed, err := gameMisses(x, now)
 	if err != nil {
 		return nil, err
 	}
@@ -219,6 +224,12 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 		switch {
 		case c.hasMem && c.due <= nowMS:
 			sc.score = float64(nowMS - c.due) // most overdue first
+			due = append(due, sc)
+		case c.hasMem && !c.done && c.schedule == "srs" && missed[c.id] > c.last:
+			// Missed in a game since its last review: check it for real now,
+			// behind anything actually overdue. This is a graded review, so
+			// it counts; the game miss itself never touched memory.
+			sc.score = -float64(nowMS - missed[c.id])
 			due = append(due, sc)
 		case c.schedule == "once" && !c.hasMem:
 			sc.score = w + rnd.Float64()*0.3
@@ -481,6 +492,9 @@ func loadCandidates(x ledger.Execer, now time.Time) (map[string]*cand, error) {
 				c.done = *state == fsrs.StateDone
 				if due != nil {
 					c.due = *due
+				}
+				if last != nil {
+					c.last = *last
 				}
 				if stab != nil && last != nil && *stab > 0 {
 					days := float64(now.UnixMilli()-*last) / 86400000

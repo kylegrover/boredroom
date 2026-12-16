@@ -8,6 +8,7 @@ import (
 
 	gofsrs "github.com/open-spaced-repetition/go-fsrs/v3"
 
+	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/config"
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/ledger"
@@ -89,7 +90,9 @@ func TestSchedulerReplayAfterDefaultChange(t *testing.T) {
 					t.Fatalf("unexpected FSRS decision: %+v", d)
 				}
 				// Changing this fixture requires reviewing the implementation and policy IDs.
-				if d.ProfileID != "28a5bdea790d2b903ba16d5e74f92085b0586f0ea487e890a662f6dfeff81aae" {
+				// srs/v2 (choice picks rate Hard) replaced the srs/v1 profile 28a5bdea…; old
+				// srs/v1 reviews keep their recorded ID and still validate.
+				if d.ProfileID != "3576f428e12206ddf6c433b0c4fe7606b772f8cacf7da1fbcb8742e254ef48a8" {
 					t.Fatalf("unexpected default FSRS profile: %s", d.ProfileID)
 				}
 			}
@@ -255,4 +258,86 @@ func TestSchedulerReserved(t *testing.T) {
 	if _, err := e.AppendEvent("me", ev); err == nil {
 		t.Error("client supplied a scheduler decision")
 	}
+}
+
+// srs/v2: a correct pick from shown options is a pass with a smaller
+// stability gain (Hard) than producing the answer (Good). A review written
+// under srs/v1 keeps its Good on replay.
+func TestSchedulerChoiceIsWeaker(t *testing.T) {
+	e := open(t)
+	b := wordBatch()
+	tmpl := b.Kinds[0].Templates["recall"]
+	tmpl.Formats = []string{"typed", "choice"}
+	tmpl.Options = &catalog.OptionsSpec{From: "word", N: 3}
+	b.Kinds[0].Templates["recall"] = tmpl
+	b.Notes = append(b.Notes, catalog.NoteIn{Key: "two", Kind: "helper/word", Fields: map[string]any{"word": "green", "meaning": "Color of grass"}})
+	if _, err := e.ApplyBatch("agent:helper", "agent:helper", b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.SetConfig("me", map[string]any{"formats": map[string]any{"demo": "choice"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	s, err := e.StartSession("me", false, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.Advance("me", s.ID)
+	if err != nil || c == nil || c.View.Exercise != "choice" {
+		t.Fatalf("want a choice card: %+v %v", c, err)
+	}
+	answerRight(t, e, c)
+	ev := onlyEvent(t, e, ledger.Answered)
+	d := decision(t, ev)
+	if d.Profile.Policy != "srs/v2" || d.Rating != gofsrs.Hard {
+		t.Fatalf("choice pass should be srs/v2 Hard: %+v", d)
+	}
+	hardDue := *d.DueMS
+
+	// The same review as recorded before srs/v2 existed: Good under srs/v1.
+	// It must validate and schedule as it always did.
+	var data map[string]any
+	if err := ev.DataInto(&data); err != nil {
+		t.Fatal(err)
+	}
+	sch := data["scheduler"].(map[string]any)
+	prof := sch["profile"].(map[string]any)
+	prof["policy"] = "srs/v1"
+	sch["rating"] = int(gofsrs.Good)
+	p := fsrs.Profile{Policy: "srs/v1", Implementation: d.Profile.Implementation, Parameters: d.Profile.Parameters}
+	id, err := p.ID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sch["profile_id"] = id
+	f := gofsrs.NewFSRS(*d.Profile.Parameters)
+	sch["due_ms"] = f.Next(gofsrs.NewCard(), ev.Time().UTC(), gofsrs.Good).Card.Due.UnixMilli()
+	// The ledger is append-only, so replay the old-style copy into a second
+	// instance holding the same content.
+	e2 := open(t)
+	if _, err := e2.ApplyBatch("agent:helper", "agent:helper", b); err != nil {
+		t.Fatal(err)
+	}
+	ev.ID, ev.Data = "", json.RawMessage(mustJSON(t, data))
+	if err := ledger.Append(e2.DB, ev); err != nil {
+		t.Fatal(err)
+	}
+	if err := e2.Runner.Rebuild("fsrs"); err != nil {
+		t.Fatalf("srs/v1 choice review no longer replays: %v", err)
+	}
+	var due int64
+	if err := e2.DB.QueryRow(`SELECT due FROM d_card_memory WHERE card_id=?`, c.View.CardID).Scan(&due); err != nil {
+		t.Fatal(err)
+	}
+	if due != sch["due_ms"].(int64) || due <= hardDue {
+		t.Fatalf("v1 replay due %d, want %d (later than v2 Hard %d)", due, sch["due_ms"], hardDue)
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

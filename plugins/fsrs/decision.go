@@ -27,7 +27,8 @@ type Profile struct {
 	Zone           string             `json:"zone,omitempty"`
 }
 
-func (p Profile) id() (string, error) {
+// ID is the checksum stored with each decision.
+func (p Profile) ID() (string, error) {
 	b, err := json.Marshal(p)
 	if err != nil {
 		return "", err
@@ -45,9 +46,28 @@ type Decision struct {
 	DueMS     *int64        `json:"due_ms,omitempty"`
 }
 
-// These policy versions cover event eligibility and the rating mapping,
-// separately from the version of the FSRS implementation.
+// Policy versions cover event eligibility and the rating mapping, separately
+// from the version of the FSRS implementation. New decisions use current;
+// replay checks each event against the version it recorded, so old reviews
+// keep their exact meaning.
+//
+//   - srs/v1: a correct answer is Good, a wrong one Again, in any format.
+//   - srs/v2: a correct pick from shown options (choice, map) is Hard: a pass
+//     with a smaller stability gain, because recognising an answer is weaker
+//     evidence than producing it (Rowland 2014). Typed answers stay Good.
+const currentSRS = "srs/v2"
+
 func policy(ev *ledger.Event, schedule string, evidence model.Evidence) (string, gofsrs.Rating) {
+	return policyFor(currentSRS, ev, schedule, evidence)
+}
+
+// IsSRS reports whether a recorded policy is a spaced-repetition review.
+func IsSRS(p string) bool { return p == "srs/v1" || p == "srs/v2" }
+
+// SRSPolicies lists every recorded spaced-repetition policy, for queries.
+var SRSPolicies = []string{"srs/v1", "srs/v2"}
+
+func policyFor(srs string, ev *ledger.Event, schedule string, evidence model.Evidence) (string, gofsrs.Rating) {
 	if evidence.Kind != "independent" && evidence.Kind != "engagement" && evidence.Kind != "exposure" || ev.Verb == ledger.Revealed {
 		return "none/v1", 0
 	}
@@ -61,9 +81,14 @@ func policy(ev *ledger.Event, schedule string, evidence model.Evidence) (string,
 			return "daily/v1", 0
 		}
 	case "srs":
-		if r := ratingFor(ev); r != 0 {
-			return "srs/v1", r
+		r := ratingFor(ev)
+		if r == 0 {
+			break
 		}
+		if srs == "srs/v2" && r > gofsrs.Hard && (evidence.Format == "choice" || evidence.Format == "map") {
+			r = gofsrs.Hard
+		}
+		return srs, r
 	}
 	return "none/v1", 0
 }
@@ -88,7 +113,7 @@ func Decide(x ledger.Execer, ev *ledger.Event, schedule string) (Decision, error
 			d.Profile.Zone = next.Format("MST -07:00")
 		}
 		d.DueMS = ledger.Int64(next.UnixMilli())
-	case "srs/v1":
+	case "srs/v1", "srs/v2":
 		p, err := params(x)
 		if err != nil {
 			return d, err
@@ -101,7 +126,7 @@ func Decide(x ledger.Execer, ev *ledger.Event, schedule string) (Decision, error
 		}
 		d.DueMS = ledger.Int64(c.Due.UnixMilli())
 	}
-	id, err := d.Profile.id()
+	id, err := d.Profile.ID()
 	d.ProfileID = id
 	return d, err
 }
@@ -112,21 +137,27 @@ func (d Decision) validate(ev *ledger.Event, schedule string) error {
 	if err != nil {
 		return err
 	}
-	want, rating := policy(ev, schedule, evidence)
+	// Recheck under the SRS version this decision recorded, so a review
+	// written under an older policy still validates on replay.
+	srs := currentSRS
+	if IsSRS(p.Policy) {
+		srs = p.Policy
+	}
+	want, rating := policyFor(srs, ev, schedule, evidence)
 	if p.Policy != want || d.Rating != rating {
 		return fmt.Errorf("unexpected scheduler policy %q or rating %d", p.Policy, d.Rating)
 	}
-	id, err := p.id()
+	id, err := p.ID()
 	if err != nil || id != d.ProfileID {
 		return errors.New("scheduler profile checksum mismatch")
 	}
-	if (d.DueMS != nil) != (want == "srs/v1" || want == "daily/v1") {
+	if (d.DueMS != nil) != (IsSRS(want) || want == "daily/v1") {
 		return errors.New("invalid scheduler due date")
 	}
 	if want == "daily/v1" && p.Zone == "" {
 		return errors.New("missing daily time zone")
 	}
-	if want == "srs/v1" {
+	if IsSRS(want) {
 		if p.Implementation != implementation {
 			return fmt.Errorf("unsupported scheduler %q", p.Implementation)
 		}

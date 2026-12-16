@@ -164,3 +164,57 @@ func TestSprintDeadlineAndOpenQuestion(t *testing.T) {
 		t.Fatal(d, err)
 	}
 }
+
+// A game miss on a learned card brings it back for a real graded check
+// once the cooldown passes, even though it isn't due. The miss itself
+// writes nothing to memory; the check is what counts.
+func TestGameMissBringsCheckForward(t *testing.T) {
+	e := gameEngine(t)
+	var card string
+	if err := e.DB.QueryRow(`SELECT id FROM card LIMIT 1`).Scan(&card); err != nil {
+		t.Fatal(err)
+	}
+	start := e.Now()
+	review(t, e, card, start, 4) // Easy: days until due, not a learning step
+	before := dump(t, e)["d_card_memory"]
+
+	now := start.Add(time.Hour)
+	e.Now = func() time.Time { return now }
+	nothingDue := func(why string) {
+		t.Helper()
+		s, err := e.StartSession("me", false, "test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c, err := e.Advance("me", s.ID); err != nil || c != nil {
+			t.Fatal(why, c, err)
+		}
+	}
+	nothingDue("card isn't due yet")
+
+	id, err := e.StartGame(testDeck, "sprint")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, _ := e.Game(id)
+	if err := e.PlayGame(id, g.Turn, "guess", 0, "wrong"); err != nil {
+		t.Fatal(err)
+	}
+	if dump(t, e)["d_card_memory"] != before {
+		t.Fatal("a game miss changed memory")
+	}
+	nothingDue("checked straight after the game (cooldown)")
+
+	now = now.Add(session.GameCooldown + time.Minute)
+	s, err := e.StartSession("me", false, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.Advance("me", s.ID)
+	if err != nil || c == nil || c.View.CardID != card || c.Pool != "due" {
+		t.Fatalf("missed card didn't come back for a check: %+v %v", c, err)
+	}
+	answerRight(t, e, c)
+	// Once checked, the miss is used up: it doesn't keep returning.
+	nothingDue("miss already followed up")
+}

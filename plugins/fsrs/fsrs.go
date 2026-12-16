@@ -94,7 +94,7 @@ func (m Model) Apply(tx *sql.Tx, ev *ledger.Event) error {
 			VALUES (?,?,0,0,0,1,1,0,2,?) ON CONFLICT(card_id) DO UPDATE SET due=excluded.due, reps=reps+1, last_review=excluded.last_review`,
 			card.ID, *d.DueMS, ev.TS)
 		return err
-	case "srs/v1":
+	case "srs/v1", "srs/v2":
 		c, err := d.next(tx, ev)
 		if err != nil {
 			return err
