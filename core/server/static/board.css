@@ -47,8 +47,9 @@
 .erase-game .board-map .land.place:hover { fill: #ffe995; }
 .erase-game .board-map .place.wrong { fill: #ff927c; }
 .erase-game .board-map .place.reveal { fill: #8fb0ff; stroke: #162eca; stroke-width: 2.5; }
-.erase-game .board-map .place.erased { fill: #deddd4; stroke: #adafa6; stroke-width: 1; cursor: default; }
-.erase-game .board-map .place.erased-missed { fill: #efd3cb; stroke: #adafa6; stroke-width: 1; cursor: default; }
+/* Erased places leave the map: the fill fades to the sea and only a faint
+   dashed ghost of the border stays, so the region keeps its shape. */
+.erase-game .board-map .place.erased, .erase-game .board-map .place.erased-missed { fill: transparent; stroke: #9db6b8; stroke-width: .6; stroke-dasharray: 2 2; cursor: default; pointer-events: none; transition: fill .45s, stroke .45s; }
 .erase-game .board-map .dot.place.erased, .erase-game .board-map .dot.place.erased-missed { opacity: 0; pointer-events: none; }
 .erase-game .board-map .place.missed { fill: #ff927c; stroke: #952a17; }
 .erase-game.finished .board-map .place { cursor: default; }
