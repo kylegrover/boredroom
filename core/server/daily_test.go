@@ -18,7 +18,12 @@ func TestOutlinePage(t *testing.T) {
 	}
 	before, _ := ledger.LastID(e.DB)
 	for _, path := range []string{"/", "/games"} {
-		if code, page, _ := get(t, ts, path); code != 200 || !strings.Contains(page, `action="/daily"`) {
+		code, page, _ := get(t, ts, path)
+		// The full-width banner must not split the two-column poster grid.
+		if thread := strings.Index(page, `action="/thread"`); path == "/" && thread >= 0 && strings.Index(page, `action="/daily"`) > thread {
+			t.Fatal("daily banner interrupts the question and round panels")
+		}
+		if code != 200 || !strings.Contains(page, `action="/daily"`) {
 			t.Fatal("launcher", path, code)
 		}
 	}
