@@ -352,6 +352,26 @@ guesses. A bonus puzzle is separate from the daily result. Opening a puzzle,
 requesting a hint and finishing it record exposure, never a grade. Reloads
 are read-only, and yesterday’s puzzle can still be finished after midnight.
 
+**Optional compass mode.** Add two files to the same pack:
+
+- `assets/outline-places.json` (up to 1 MiB): a JSON array of 2–1000 places,
+  e.g. `[{"name":"West","aliases":["W"],"lat":0,"lon":-5},{"name":"East","lat":0,"lon":5}]`.
+  Names must be unambiguous after case, accent and punctuation folding.
+  Include the display name of every supported target exactly as written,
+  plus valid guess-only places. The list supplies the game's aliases, not
+  the answers for graded cards. Keep any desired alternate names here too.
+- `assets/outline-world.svg`: an unlabeled 2:1 equirectangular map covering
+  longitude −180 to 180 and latitude 90 to −90. Use sourced map label
+  points in degrees, not screen coordinates or bounding-box centers.
+
+New puzzles with a matching target use `outline/v2`. Suggestions are the same
+for every target. Unknown names, shared aliases and repeat places cost no
+turn. Each miss gives approximate great-circle distance in km and an initial
+compass direction when defined. The result plots the guesses and answer.
+Starts pin the data revision; existing puzzles keep their original rules.
+Upgrade the engine before installing this data; older engines cannot replay
+revisions containing the new asset.
+
 ### Map games
 
 **Games → Map games** lists every region of any pack with a locate map grouped by region
@@ -510,7 +530,7 @@ Keep note keys stable: derive them from something that won't change, never
 from a position in a list. See
 [examples/packs/demo](examples/packs/demo) for every exercise type.
 
-Imports (pack event `v: 2`) store the manifest, full batch and image
+Imports (pack event `v: 2`) store the manifest, full batch and asset
 checksums in the ledger. Local images (SVG, PNG, JPEG or WebP, up to 32 MiB
 each) are stored once per SHA-256 digest in the same database. Image URLs
 include the pack revision, so replacing a file does not change a previously
@@ -518,7 +538,7 @@ issued URL. Importing, retiring or rebuilding a pack never deletes old images.
 External URLs are links, not archived copies.
 
 **Back up the database, not just the JSONL export.** Database snapshots
-include these images; ledger exports include their checksums but not the
+include these assets; ledger exports include their checksums but not the
 bytes. You don't need the original folder after a successful import. A missing
 image or checksum mismatch stops a catalog rebuild without replacing the
 working catalog or models.

@@ -6,6 +6,18 @@
 </section>
 {{end}}
 
+{{define "outline-map"}}
+{{with .OutlineMap}}
+<svg class="outline-map" viewBox="0 0 720 360" role="img" aria-label="{{.Answer.Name}} marked with a star and incorrect guesses numbered in order">
+<image id="world" x="{{.WorldX}}" y="{{.WorldY}}" width="{{.Width}}" height="{{.Height}}" href="/packs/{{$.Outline.Pack}}/assets/outline-world.svg?rev={{$.Outline.Revision}}"/>
+<use href="#world" x="-{{.Width}}"/><use href="#world" x="{{.Width}}"/>
+{{range .Guesses}}<line x1="{{.X}}" y1="{{.Y}}" x2="{{.LabelX}}" y2="{{.LabelY}}"/>{{end}}
+{{range .Guesses}}<g transform="translate({{.LabelX}} {{.LabelY}})"><title>{{.Name}}</title><circle r="17"/><text y="7" text-anchor="middle">{{.Number}}</text></g>{{end}}
+{{with .Answer}}<g transform="translate({{.X}} {{.Y}})"><title>{{.Name}}</title><path d="M0 -23 6 -7 23 -7 9 4 14 21 0 11 -14 21 -9 4 -23 -7 -6 -7Z"/></g>{{end}}
+</svg>
+{{end}}
+{{end}}
+
 {{define "outline"}}
 <link rel="stylesheet" href="/static/daily.css?v={{.Asset}}">
 <a href="/games">← All games</a>
@@ -13,25 +25,41 @@
 <article class="outline">
 <header><div class="eyebrow">{{if .Bonus}}Bonus outline{{else}}Daily outline{{end}} · {{.Day}}</div>
 <h1>{{if $p.End}}{{index .Answers 0}}{{else}}Which country is this?{{end}}</h1>
-<img src="/daily/{{.ID}}/picture" alt="Country silhouette">
+{{if $.OutlineMap}}{{template "outline-map" $}}{{else}}
+<img src="/daily/{{.ID}}/picture" alt="Country silhouette">{{end}}
 </header>
 <div class="outline-play">
 {{if $p.End}}
+{{if $.OutlineMap}}<img class="outline-thumb" src="/daily/{{.ID}}/picture" alt="Country silhouette">{{end}}
 <h2>{{$p.End}} · {{len $p.Guesses}}/6 guesses · {{$p.Hints}} {{if eq $p.Hints 1}}hint{{else}}hints{{end}}</h2>
 {{with .Extra}}<p>{{.}}</p>{{end}}
 <form method="post" action="/daily"><input type="hidden" name="after" value="{{.ID}}"><button class="primary">Play another outline ↗</button></form>
 {{else}}
-<div class="outline-status"><b>{{.Remaining}} {{if eq .Remaining 1}}guess{{else}}guesses{{end}} left</b><span>No timer · Just for fun</span></div>
+<div class="outline-status"><b>{{.Remaining}} {{if eq .Remaining 1}}guess{{else}}guesses{{end}} left</b>{{with $.OutlineTrend}}<b class="outline-trend">{{.}}</b>{{else}}<span>No timer · Just for fun</span>{{end}}</div>
 {{with $.Notice}}<p role="status">{{.}}</p>{{end}}
 {{range .VisibleClues}}<p class="outline-clue">{{.}}</p>{{end}}
 <form method="post" action="/daily/{{.ID}}">
 <input type="hidden" name="turn" value="{{$p.Turn}}">
-<div class="outline-input"><input name="guess" aria-label="Country name" placeholder="Country name" autocomplete="off" spellcheck="false" required maxlength="100" enterkeyhint="go" autofocus><button name="action" value="guess" class="primary">Guess</button></div>
+<div class="outline-input"><input name="guess" {{if $.OutlineNames}}list="outline-names"{{end}} aria-label="Country name" placeholder="Country name" autocomplete="off" spellcheck="false" required maxlength="100" enterkeyhint="go" autofocus><button name="action" value="guess" class="primary">Guess</button></div>
+{{with $.OutlineNames}}
+<datalist id="outline-names">{{range .}}<option value="{{.}}"></option>{{end}}</datalist>
+<div class="outline-picks" role="group" aria-label="Tap a country to guess"></div>
+<script src="/static/daily.js?v={{$.Asset}}" defer></script>
+{{end}}
 <div class="outline-tools">{{if lt $p.Hints (len .Clues)}}<button name="action" value="hint" formnovalidate>{{if $p.Hints}}Next hint{{else}}Get a hint{{end}}</button>{{end}}
 <details><summary>Give up?</summary><button name="action" value="reveal" formnovalidate>Show answer</button></details></div>
 </form>
 {{end}}
-{{if $p.Guesses}}<ol class="outline-guesses">{{range $i,$guess := $p.Guesses}}<li>{{if and (eq $p.End "Solved") (eq (inc $i) (len $p.Guesses))}}✓{{else}}×{{end}} {{$guess}}</li>{{end}}</ol>{{end}}
+{{if $p.Fixes}}
+<p class="outline-key">Arrows point toward the answer. Distances are approximate, between map label points.</p>
+<ol class="outline-fixes">
+{{range $i,$fix := $p.Fixes}}
+<li><span class="outline-number">{{inc $i}}</span><b>{{$fix.Name}}</b>
+{{if and (eq $p.End "Solved") (eq (inc $i) (len $p.Guesses))}}<strong>✓ Correct</strong>
+{{else}}<span>{{$fix.KM}} km</span><b class="outline-heading">{{with $fix.Direction}}<span class="heading-{{.}}" aria-hidden="true">↑</span> {{.}}{{else}}—{{end}}</b>{{end}}</li>
+{{end}}
+</ol>
+{{else if $p.Guesses}}<ol class="outline-guesses">{{range $i,$guess := $p.Guesses}}<li>{{if and (eq $p.End "Solved") (eq (inc $i) (len $p.Guesses))}}✓{{else}}×{{end}} {{$guess}}</li>{{end}}</ol>{{end}}
 </div></article>{{end}}
 {{if .RecentOutlines}}<section class="outline-log"><h2>Recent daily puzzles</h2>
 {{range .RecentOutlines}}<a href="/daily/{{.ID}}"><span>{{.Day}}</span><b>{{if .Progress.End}}{{.Progress.End}}{{else}}Resume{{end}} · {{len .Progress.Guesses}}/6</b></a>{{end}}

@@ -246,6 +246,9 @@ type pageData struct {
 	Intakes                map[string]engine.Intake
 	Intake                 *engine.Intake
 	Outline                *engine.Outline
+	OutlineNames           []string
+	OutlineTrend           string
+	OutlineMap             *outlineMap
 	RecentOutlines         []*engine.Outline
 	Games                  *gamesData
 	Boards                 *boardsData

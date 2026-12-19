@@ -2,11 +2,62 @@ package server_test
 
 import (
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/kylegrover/boredroom/core/ledger"
 )
+
+func TestCompassPage(t *testing.T) {
+	e, ts := setup(t)
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS("../../examples/packs/demo")); err != nil {
+		t.Fatal(err)
+	}
+	for file, body := range map[string]string{
+		"outline-world.svg":   "<svg/>",
+		"outline-places.json": `[{"name":"Circle","lat":0,"lon":1},{"name":"Hexagon","lat":0,"lon":1},{"name":"Square","lat":0,"lon":1},{"name":"Triangle","lat":0,"lon":1},{"name":"West","lat":0,"lon":0}]`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, "assets", file), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := e.InstallPack(dir, "me"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.SetConfigValue("me", "games.daily_outline", "demo/shape#name-it"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := e.StartOutline("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/daily/" + id
+	guess := func(turn, name string) string {
+		res := post(t, ts, path, url.Values{"turn": {turn}, "action": {"guess"}, "guess": {name}})
+		return res.Header.Get("Location")
+	}
+	if guess(id, "not a place") != path+"?notice=place" || guess(id, "West") != path {
+		t.Fatal("guess handling")
+	}
+	_, page, _ := get(t, ts, path)
+	if strings.Count(page, "<option value=") != 5 || !strings.Contains(page, "111 km") || !strings.Contains(page, "heading-E") || strings.Contains(page, "outline-world.svg") {
+		t.Fatal("missing compass or early map")
+	}
+	p, err := e.Outline(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if guess(p.Progress.Turn, p.Answers[0]) != path {
+		t.Fatal("solve")
+	}
+	_, page, _ = get(t, ts, path)
+	if !strings.Contains(page, "outline-world.svg?rev="+p.Revision) || !strings.Contains(page, "Solved · 2/6") || strings.Contains(page, "ZgotmplZ") {
+		t.Fatal("missing result map or invalid template output")
+	}
+}
 
 func TestOutlinePage(t *testing.T) {
 	e, ts := setup(t)

@@ -13,4 +13,28 @@
 .outline-clue { margin: .65rem 0 0; font-weight: 700; color: var(--blue); }
 .outline-guesses { display: flex; flex-wrap: wrap; list-style: none; gap: .45rem; padding: 0; margin-bottom: 0; }
 .outline-guesses li { padding: .4rem .8rem; background: var(--bg); border-radius: 1rem; }
+.outline-picks:not(:empty) { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .7rem; }
+.outline-picks button { background: var(--bg); color: var(--blue); padding: .55rem .72rem; max-width: 100%; }
+.outline-picks button:hover, .outline-picks button:focus { background: var(--sun); }
+.outline-trend { color: var(--blue); }
+.outline .outline-thumb { float: right; width: 26%; max-width: 115px; height: auto; margin: 0 0 .5rem .5rem; border-radius: 8px; }
+.outline-map { display: block; width: 100%; max-width: 620px; margin: auto; border-radius: 12px; background: var(--sea); }
+.outline-map line { stroke: var(--blue); stroke-width: 3; stroke-linecap: round; }
+.outline-map circle { fill: var(--blue); stroke: white; stroke-width: 3; }
+.outline-map text { fill: white; font: bold 21px Outfit, sans-serif; }
+.outline-map path { fill: var(--sun); stroke: var(--fg); stroke-width: 3; stroke-linejoin: round; }
+.outline-key { clear: both; margin: 1rem 0 .45rem; color: var(--muted); font-size: .92rem; }
+.outline-fixes { list-style: none; margin: 0; padding: 0; font-variant-numeric: tabular-nums; }
+.outline-fixes li { display: grid; align-items: center; grid-template-columns: auto 1fr auto 4rem; gap: .6rem; padding: .55rem 0; border-top: 1px solid var(--line); }
+.outline-number { background: var(--blue); color: white; font-weight: 700; text-align: center; width: 1.55rem; line-height: 1.55rem; border-radius: 50%; }
+.outline-fixes strong { grid-column: 3 / -1; color: var(--green); text-align: right; }
+.outline-heading { color: var(--blue); display: flex; gap: .4rem; justify-content: center; align-items: center; }
+.outline-heading span { display: inline-block; width: 1.4rem; font: bold 1.45rem/1 sans-serif; vertical-align: middle; }
+.heading-NE { transform: rotate(45deg); }
+.heading-E { transform: rotate(90deg); }
+.heading-SE { transform: rotate(135deg); }
+.heading-S { transform: rotate(180deg); }
+.heading-SW { transform: rotate(225deg); }
+.heading-W { transform: rotate(270deg); }
+.heading-NW { transform: rotate(315deg); }
 .outline-log a { border-top: 1px solid var(--line); padding: .8rem .25rem; text-decoration: none; }
