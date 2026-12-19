@@ -3,12 +3,90 @@ package engine_test
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/kylegrover/boredroom/core/engine"
 	"github.com/kylegrover/boredroom/core/ledger"
 )
+
+func TestCompassOutline(t *testing.T) {
+	e := open(t)
+	dir := copyDemo(t)
+	const places = "assets/outline-places.json"
+	const index = `[
+ {"name":"Circle","lat":0,"lon":-179,"aliases":["round","shared"]},
+ {"name":"Hexagon","lat":0,"lon":-179,"aliases":["shared"]},
+ {"name":"Triangle","lat":0,"lon":-179},
+ {"name":"Square","lat":0,"lon":-179},
+ {"name":"Isle","lat":0,"lon":179,"aliases":["îlet"]}]`
+	writePackFile(t, dir, places, index)
+	if _, _, err := e.InstallPack(dir, "me"); err == nil {
+		t.Fatal("missing base map")
+	}
+	writePackFile(t, dir, "assets/outline-world.svg", "<svg/>")
+	install := func(data string) {
+		t.Helper()
+		writePackFile(t, dir, places, data)
+		if _, _, err := e.InstallPack(dir, "me"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	install(index)
+	if _, err := e.SetConfigValue("me", "games.daily_outline", "demo/shape#name-it"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := e.StartOutline("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := e.Outline(id)
+	if err != nil || p.Rules != "outline/v2" || p.Target.Name != p.Answers[0] {
+		t.Fatal(p, err)
+	}
+	if _, err := e.PackImage(p.Pack, p.Revision, places); err == nil {
+		t.Fatal("served private data as image")
+	}
+	install(strings.ReplaceAll(index, "Isle", "Island"))
+	if _, err := e.RemovePack("demo", "me"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.RebuildCatalog(); err != nil {
+		t.Fatal(err)
+	}
+	names, err := e.OutlineNames(p)
+	if err != nil || !slices.Contains(names, "Isle") || slices.Contains(names, "Island") {
+		t.Fatal(names, err)
+	}
+	for _, guess := range []string{"shared", "Island", "typo"} {
+		if err := e.PlayOutline(id, id, "guess", guess); !errors.Is(err, engine.ErrUnknownPlace) {
+			t.Fatal(guess, err)
+		}
+	}
+	if err := e.PlayOutline(id, id, "guess", "Ilet!"); err != nil {
+		t.Fatal(err)
+	}
+	p, err = e.Outline(id)
+	if err != nil || len(p.Progress.Fixes) != 1 || p.Progress.Guesses[0] != "Ilet!" {
+		t.Fatal(p, err)
+	}
+	fix := p.Progress.Fixes[0]
+	if fix.Name != "Isle" || fix.Direction != "E" || fix.KM != 222 {
+		t.Fatal(fix)
+	}
+	if err := e.PlayOutline(id, p.Progress.Turn, "guess", "Isle"); !errors.Is(err, engine.ErrRepeatedGuess) {
+		t.Fatal(err)
+	}
+	if err := e.PlayOutline(id, p.Progress.Turn, "guess", p.Answers[0]); err != nil {
+		t.Fatal(err)
+	}
+	p, err = e.Outline(id)
+	if err != nil || p.Progress.End != "Solved" || p.Remaining() != 4 || p.Progress.Fixes[0] != fix || p.Progress.Fixes[1].KM != 0 {
+		t.Fatal(p, err)
+	}
+}
 
 func TestDailyOutline(t *testing.T) {
 	e := open(t)

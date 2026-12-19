@@ -108,7 +108,7 @@ type ProposedData struct {
 	Batch    *catalog.NoteBatch `json:"batch,omitempty"`
 	Stats    *catalog.Stats     `json:"stats,omitempty"`
 	Manifest *catalog.Manifest  `json:"manifest,omitempty"`
-	Assets   map[string]string  `json:"assets,omitempty"` // relative image path -> SHA-256
+	Assets   map[string]string  `json:"assets,omitempty"` // relative asset path -> SHA-256
 }
 
 // RemovePack retires all of a pack's notes. History stays.

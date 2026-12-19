@@ -60,8 +60,11 @@ func (e *Engine) InstallPackWith(dir, actor string, o InstallOptions) (*catalog.
 	}
 	d := ProposedData{Kind: "pack", Manifest: &p.Manifest, Batch: &p.Batch, Assets: make(map[string]string)}
 	err = e.Runner.Write(func(tx *model.Tx) error {
-		if err := importImages(tx, f, d.Assets); err != nil {
+		if err := importAssets(tx, f, d.Assets); err != nil {
 			return err
+		}
+		if d.Assets[outlinePlaces] != "" && d.Assets[outlineWorld] == "" {
+			return fmt.Errorf("%s requires %s", outlinePlaces, outlineWorld)
 		}
 		var err error
 		d.Hash, err = d.revision()
@@ -95,8 +98,8 @@ func digest(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// Read one image at a time. Only import files that the image route serves.
-func importImages(x ledger.Execer, f fs.FS, assets map[string]string) error {
+// The optional outline index is revision-pinned but never served as an image.
+func importAssets(x ledger.Execer, f fs.FS, assets map[string]string) error {
 	return fs.WalkDir(f, "assets", func(name string, entry fs.DirEntry, err error) error {
 		if name == "assets" && entry == nil && errors.Is(err, fs.ErrNotExist) {
 			return nil // no assets directory
@@ -107,7 +110,7 @@ func importImages(x ledger.Execer, f fs.FS, assets map[string]string) error {
 		if entry.Type()&fs.ModeSymlink != 0 {
 			return fmt.Errorf("pack asset %q is a symlink", name)
 		}
-		if entry.IsDir() || !validImage(name) {
+		if entry.IsDir() || (name != outlinePlaces && !validImage(name)) {
 			return nil
 		}
 		if !entry.Type().IsRegular() {
@@ -118,13 +121,21 @@ func importImages(x ledger.Execer, f fs.FS, assets map[string]string) error {
 			return err
 		}
 		defer file.Close()
-		const maxSize = 32 << 20
+		maxSize := int64(32 << 20)
+		if name == outlinePlaces {
+			maxSize = 1 << 20
+		}
 		b, err := io.ReadAll(io.LimitReader(file, maxSize+1))
 		if err != nil {
 			return err
 		}
-		if len(b) > maxSize {
-			return fmt.Errorf("pack image %q exceeds 32 MiB", name)
+		if int64(len(b)) > maxSize {
+			return fmt.Errorf("pack asset %q exceeds %d MiB", name, maxSize>>20)
+		}
+		if name == outlinePlaces {
+			if _, err := parsePlaces(b); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
 		}
 		assets[name] = digest(b)
 		_, err = x.Exec(`INSERT INTO pack_blob(sha256, data) VALUES (?, ?) ON CONFLICT(sha256) DO NOTHING`, assets[name], b)
@@ -145,15 +156,19 @@ func (e *Engine) applyRevision(x ledger.Execer, d ProposedData, at int64) (catal
 		return st, fmt.Errorf("pack %q %s: revision checksum mismatch", id, d.Manifest.Version)
 	}
 	for name, sum := range d.Assets {
-		if !validImage(name) {
-			return st, fmt.Errorf("invalid pack image path %q", name)
+		if name != outlinePlaces && !validImage(name) {
+			return st, fmt.Errorf("invalid pack asset path %q", name)
+		}
+		kind := "image"
+		if name == outlinePlaces {
+			kind = "place index"
 		}
 		var b []byte
 		if err := x.QueryRow(`SELECT data FROM pack_blob WHERE sha256=?`, sum).Scan(&b); err != nil {
-			return st, fmt.Errorf("pack %q image %q (%s): %w", id, name, sum, err)
+			return st, fmt.Errorf("pack %q %s %q (%s): %w", id, kind, name, sum, err)
 		}
 		if digest(b) != sum {
-			return st, fmt.Errorf("pack %q image %q: checksum mismatch", id, name)
+			return st, fmt.Errorf("pack %q %s %q: checksum mismatch", id, kind, name)
 		}
 		if _, err := x.Exec(`INSERT INTO pack_asset(pack, revision, path, sha256) VALUES (?,?,?,?)
 			ON CONFLICT(pack, revision, path) DO NOTHING`, id, hash, name, sum); err != nil {
@@ -189,7 +204,7 @@ func (e *Engine) validateImages(x ledger.Execer, d ProposedData) error {
 				continue
 			}
 			name, relative := catalog.PackImagePath(catalog.FieldString(v))
-			if relative && d.Assets[name] == "" {
+			if relative && (!validImage(name) || d.Assets[name] == "") {
 				return fmt.Errorf("pack %q: missing or unsupported image %q", d.Manifest.ID, name)
 			}
 		}
@@ -202,8 +217,12 @@ func (e *Engine) PackImage(id, revision, name string) ([]byte, error) {
 	if id == "" || catalog.Slug(id) != id || revision == "" || !validImage(name) {
 		return nil, fs.ErrNotExist
 	}
+	return packAsset(e.DB, id, revision, name)
+}
+
+func packAsset(x ledger.Execer, id, revision, name string) ([]byte, error) {
 	var b []byte
-	err := e.DB.QueryRow(`SELECT b.data FROM pack_asset a JOIN pack_blob b ON b.sha256=a.sha256
+	err := x.QueryRow(`SELECT b.data FROM pack_asset a JOIN pack_blob b ON b.sha256=a.sha256
 		WHERE a.pack=? AND a.revision=? AND a.path=?`, id, revision, name).Scan(&b)
 	return b, err
 }

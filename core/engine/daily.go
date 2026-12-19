@@ -31,15 +31,17 @@ type Outline struct {
 	Answers    []string        `json:"answers"`
 	Clues      []string        `json:"clues"`
 	Extra      string          `json:"extra"`
+	Target     *OutlinePoint   `json:"target,omitempty"`
 	Progress   OutlineProgress `json:"-"`
 }
 
 // Each turn stores the resulting cursor, so resume never regrades guesses.
 type OutlineProgress struct {
-	Turn    string   `json:"-"`
-	Guesses []string `json:"guesses"`
-	Hints   int      `json:"hints"`
-	End     string   `json:"end,omitempty"`
+	Turn    string       `json:"-"`
+	Guesses []string     `json:"guesses"`
+	Fixes   []OutlineFix `json:"fixes,omitempty"`
+	Hints   int          `json:"hints"`
+	End     string       `json:"end,omitempty"`
 }
 
 func (p *Outline) VisibleClues() []string { return p.Clues[:p.Progress.Hints] }
@@ -194,6 +196,9 @@ func (e *Engine) StartOutline(after string) (string, error) {
 		if err != nil {
 			return err
 		}
+		if err := p.enableCompass(tx); err != nil {
+			return err
+		}
 		p.Day, p.Bonus = day, after != ""
 		id = ledger.NewID()
 		ev := &ledger.Event{ID: id, Actor: "me", Verb: ledger.DailyStarted, SessionID: id, RefID: after, CardID: p.card, NoteID: p.note, TS: now.UnixMilli()}
@@ -224,7 +229,7 @@ func loadOutline(x ledger.Execer, id string) (*Outline, *ledger.Event, error) {
 	if err := ev.DataInto(&p); err != nil {
 		return nil, nil, err
 	}
-	if p.Rules != "outline/v1" {
+	if !(p.Rules == "outline/v1" && p.Target == nil || p.Rules == "outline/v2" && p.Target != nil) {
 		return nil, nil, errors.New("unknown outline rules")
 	}
 	p.ID, p.Progress.Turn = id, id
@@ -279,11 +284,20 @@ func (e *Engine) PlayOutline(id, turn, action, guess string) error {
 			if len(guess) > 256 || !gameMatch(guess, []string{guess}) {
 				return ErrGameAction
 			}
-			if gameMatch(guess, s.Guesses) {
-				return ErrRepeatedGuess
+			var solved bool
+			if p.Target != nil {
+				solved, err = p.compassGuess(tx, guess)
+				if err != nil {
+					return err
+				}
+			} else {
+				if gameMatch(guess, s.Guesses) {
+					return ErrRepeatedGuess
+				}
+				solved = gameMatch(guess, p.Answers)
 			}
 			s.Guesses = append(s.Guesses, guess)
-			if gameMatch(guess, p.Answers) {
+			if solved {
 				s.End = "Solved"
 			} else if p.Remaining() == 0 {
 				s.End = "Out of guesses"

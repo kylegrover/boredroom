@@ -4,8 +4,6 @@ import (
 	"strings"
 	"unicode"
 
-	"golang.org/x/text/runes"
-	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -43,17 +41,19 @@ func normalize(s string) string {
 	return strings.TrimSpace(b.String())
 }
 
-var stripMarks = transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
-
 // fold removes accents: "Bogotá" -> "bogota". Hangul and other scripts that
 // decompose under NFD are recomposed, so only combining marks go.
 func fold(s string) string {
-	out, _, err := transform.String(stripMarks, s)
-	if err != nil {
-		return s
-	}
-	return out
+	return norm.NFC.String(strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(s)))
 }
+
+// AnswerKey indexes exact or accent-only matches without accepting typos.
+func AnswerKey(s string) string { return fold(normalize(norm.NFC.String(s))) }
 
 // FuzzyMatch compares a typed answer with the accepted alternatives.
 func FuzzyMatch(given string, accepted []string) Match {
