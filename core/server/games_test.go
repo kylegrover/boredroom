@@ -10,6 +10,57 @@ import (
 	"github.com/kylegrover/boredroom/core/ledger"
 )
 
+func TestArcade(t *testing.T) {
+	e, ts := setup(t)
+	b := boardBatch()
+	k := &b.Kinds[0]
+	k.Templates["name"] = catalog.TemplateSpec{GameDeck: "Names", Exercise: "typed", Prompt: "{{key}}", Answer: "{{name}}", Concepts: []catalog.ConceptRef{{ID: "test.names", Weight: 1}}}
+	if _, err := e.ApplyBatch("me", "agent:test", b); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := ledger.LastID(e.DB)
+	for _, path := range []string{"/", "/play"} {
+		_, page, _ := get(t, ts, path)
+		if !strings.Contains(page, "Quick games") || !strings.Contains(page, `value="test/land#name"`) || !strings.Contains(page, "Surprise me") {
+			t.Fatal(path, "lacks the arcade strip")
+		}
+	}
+	_, page, _ := get(t, ts, "/")
+	// The least-played mode comes first: nothing played yet, so Sprint.
+	if !strings.Contains(page, `value="sprint"`) {
+		t.Fatal("expected sprint suggestion")
+	}
+	if after, _ := ledger.LastID(e.DB); after != before {
+		t.Fatal("showing the arcade wrote history")
+	}
+	if res := post(t, ts, "/games", url.Values{"deck": {"test/land#name"}, "mode": {"sprint"}}); res.StatusCode != 303 {
+		t.Fatal(res.StatusCode)
+	}
+	if _, page, _ = get(t, ts, "/"); !strings.Contains(page, `value="pairs"`) {
+		t.Fatal("a played mode should give way to another")
+	}
+	seen := map[string]bool{}
+	for range 40 {
+		res := post(t, ts, "/surprise", nil)
+		if res.StatusCode != 303 {
+			t.Fatal("surprise", res.StatusCode)
+		}
+		to := res.Header.Get("Location")
+		switch {
+		case to == "/play", strings.HasPrefix(to, "/games/"), strings.HasPrefix(to, "/maps/") && strings.HasSuffix(to, "/erase"):
+		default:
+			t.Fatal("surprise went to", to)
+		}
+		seen[strings.SplitN(to, "/", 3)[1]] = true
+		if code, _, _ := get(t, ts, to); code != 200 {
+			t.Fatal(to, code)
+		}
+	}
+	if len(seen) != 3 {
+		t.Fatal("surprise should reach rounds, games and maps", seen)
+	}
+}
+
 func TestGamesPage(t *testing.T) {
 	e, ts := setup(t)
 	b := boardBatch()

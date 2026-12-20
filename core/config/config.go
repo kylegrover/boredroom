@@ -37,7 +37,7 @@ var Defaults = map[string]any{
 	"judge.enabled":            true,
 	"judge.model":              "claude-haiku-5-5",
 	"games.daily_outline":      "",
-	"home.panels":              []any{"continue", "daily", "thread", "start", "topics", "today", "fact", "browse", "saved"},
+	"home.panels":              []any{"continue", "daily", "thread", "start", "arcade", "topics", "today", "fact", "browse", "saved"},
 }
 
 // MapKeys are keys whose value is a whole map, set in one event. Their map

@@ -38,7 +38,7 @@
 <div class="game-grid">{{range $i,$item := $g.Items}}{{$score := index $g.Scores $i}}
 <section class="tile {{if $g.Solved $i}}got{{else}}missed{{end}}">{{template "game-prompt" $item}}<b>{{index $item.Answers 0}}</b>
 <small>{{if $g.Solved $i}}✓ {{if $pairs}}Matched{{else if $sprint}}Found{{else}}Two in a row{{end}}{{else}}Not finished{{end}} · {{$score.Attempts}} {{if eq $score.Attempts 1}}guess{{else}}guesses{{end}}</small></section>{{end}}</div>
-<div class="row"><a class="button primary" href="/games">Choose another game</a><a href="/">Home</a></div>
+<div class="row">{{if not $pairs}}<form method="post" action="/games"><input type="hidden" name="deck" value="{{$g.Deck.ID}}"><button class="primary" name="mode" value="{{$g.Mode}}">Play again</button></form>{{end}}<form method="post" action="/surprise"><button class="secondary">Surprise me ✦</button></form><a class="button quiet" href="/games">All games</a><a class="button quiet" href="/">Home</a></div>
 {{else}}
 <p class="game-message{{with $g.Message}} said {{tone .}}{{end}}" role="status">{{if $g.Message}}{{$g.Message}}{{else if $pairs}}Pick one tile on each side.{{else if $sprint}}Type in any box. Matches fill in automatically.{{else if $g.Copying}}Type the answer shown below.{{else}}Two hits in a row per item.{{end}}</p>
 {{if $pairs}}

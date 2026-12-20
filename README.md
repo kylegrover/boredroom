@@ -20,7 +20,7 @@ your packs and settings. There is no pre-release history conversion.
 ## What it does
 
 - **A home page made of panels.** Pick up a round, start a mixed round or one
-  on a single topic, see today's numbers, read one of your facts, browse your
+  on a single topic, jump into a suggested quick game or press Surprise me, see today's numbers, read one of your facts, browse your
   notes or open what you saved. The `home.panels` setting chooses which panels
   show and in what order.
 - **Short, finite sessions.** Five cards by default, then a closing screen.
@@ -381,6 +381,10 @@ revisions containing the new asset.
   it leaves the map, until the map is empty. Three wrong clicks ring the place
   and count it missed; Skip sends it to the back of the line.
 - **Name every country** asks you to type every place in the region.
+
+Both maps zoom up to 8× with + and −; drag to pan once zoomed, and Reset
+returns to the whole region. Tiny places get a dot sized for a finger that
+never overlaps a close neighbour.
 
  Use `map.groups` to combine existing regions into larger
 boards, e.g. `groups: {Coast: [North, South]}`. Full names fill in as you

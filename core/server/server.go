@@ -106,6 +106,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /intake/{id}", s.page(s.handleIntake))
 	m.HandleFunc("POST /intake/{id}", s.page(s.saveIntake))
 	m.HandleFunc("GET /play", s.page(s.handlePlay))
+	m.HandleFunc("POST /surprise", s.page(s.handleSurprise))
 	m.HandleFunc("GET /browse", s.page(s.handleBrowse))
 	m.HandleFunc("GET /browse/{topic}", s.page(s.handleBrowse))
 	m.HandleFunc("POST /session", s.page(s.handleNewSession))
@@ -437,7 +438,7 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) error {
 		}
 	} else {
 		// No round open: Play is a launcher, so offer real choices.
-		d.Panels = s.panelsNamed("start", "topics")
+		d.Panels = s.panelsNamed("daily", "start", "arcade", "topics")
 	}
 	return s.render(w, "layout", d)
 }

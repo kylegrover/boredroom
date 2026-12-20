@@ -26,6 +26,16 @@
 </section>
 {{end}}
 
+{{define "panel-arcade"}}
+<section class="panel hub-panel arcade" aria-label="Quick games">
+<div class="arcade-head"><p class="hub-title">Quick games</p>
+<form method="post" action="/surprise"><button class="secondary">Surprise me <span aria-hidden="true">✦</span></button></form></div>
+<div class="arcade-tiles">{{range .}}{{if .Href}}<a class="arcade-tile" href="{{.Href}}"><b>{{.Title}}</b><span>{{.Detail}}</span></a>
+{{else}}<form method="post" action="/games"><input type="hidden" name="deck" value="{{.Deck}}"><button class="arcade-tile" name="mode" value="{{.Mode}}"><b>{{.Title}}</b><span>{{.Detail}}</span></button></form>{{end}}{{end}}</div>
+<a class="quiet" href="/games">All games →</a>
+</section>
+{{end}}
+
 {{define "panel-start"}}
 <section class="panel hub-panel mix ink">
 <div class="eyebrow">Mixed round</div>

@@ -88,6 +88,15 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 .fact-text { margin: .45rem 0 0; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; font-size: clamp(1rem, 1.55vw, 1.3rem); }
 .continue { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; background: var(--green); color: var(--bg); }
 .hub .continue { padding-block: .85rem; }
+.arcade { gap: .6rem; }
+.arcade-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.arcade-head .hub-title { margin: 0; }
+.arcade-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: .55rem; }
+.arcade-tiles form { display: contents; }
+.arcade-tile { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; width: 100%; min-height: 4.4rem; padding: .7rem .85rem; border: 2px solid var(--fg); border-radius: 12px; background: var(--card); color: var(--fg); text-align: left; text-decoration: none; font: inherit; }
+.arcade-tile b { font-size: 1.08rem; }
+.arcade-tile span { color: var(--muted); font-size: .88rem; }
+.arcade-tile:hover, .arcade-tile:focus-visible { background: var(--sun); }
 .panel.daily-link { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding-block: 1rem; background: var(--sun); }
 .daily-link .hub-title { margin: .15rem 0 0; }
 .daily-link .eyebrow { color: var(--fg); }
