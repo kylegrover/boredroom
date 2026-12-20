@@ -44,9 +44,10 @@
     return Math.max(box[2] / (size.width || 700), box[3] / (size.height || 440));
   }
   function point(p) {
+    if (map.viewport) map.viewport.locate(p);
     ring.setAttribute("cx", p.x);
     ring.setAttribute("cy", p.y);
-    ring.setAttribute("r", unit() * 15);
+    ring.setAttribute("r", unit() * 15 / (map.viewport ? map.viewport.zoom : 1));
   }
   function unpoint() { ring.setAttribute("r", 0); }
 

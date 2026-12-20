@@ -68,10 +68,11 @@
   }
   function point(p) {
     unpoint();
+    if (map.viewport) map.viewport.locate(p);
     shapes(p.id).forEach(function (el) { el.classList.add("located"); });
     ring.setAttribute("cx", p.x);
     ring.setAttribute("cy", p.y);
-    ring.setAttribute("r", unit() * 15);
+    ring.setAttribute("r", unit() * 15 / (map.viewport ? map.viewport.zoom : 1));
     if (map.getBoundingClientRect().bottom < 0 || map.getBoundingClientRect().top < -40) map.scrollIntoView({block:"center"});
   }
   function svg(tag, attrs) {
@@ -83,7 +84,7 @@
   // Try the centre first, then nearby callouts. Never cover a neighbour's
   // marker or clip a name at the edge. Every name also has a locator below.
   function layout() {
-    var size = unit() * 13;
+    var size = unit() * 13 / (map.viewport ? map.viewport.zoom : 1);
     labels.replaceChildren();
     labels.setAttribute("font-size", size);
     var placed = [];
@@ -124,6 +125,7 @@
   }
   if (document.fonts) document.fonts.ready.then(layout);
   window.addEventListener("resize", layout);
+  map.addEventListener("zoom", layout);
 
   function reveal(p, cls) {
     p.done = cls === "found";

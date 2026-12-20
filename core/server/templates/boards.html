@@ -1,6 +1,15 @@
+{{define "map-zoom"}}
+<div class="map-zoom" role="group" aria-label="Map zoom">
+  <button type="button" aria-label="Zoom out" disabled>−</button>
+  <button type="button" aria-label="Zoom in">+</button>
+  <button type="button" disabled>Reset</button>
+  <span class="hint" role="status">Zoom in to drag the map</span>
+</div>
+{{end}}
+
 {{define "boards"}}
 <link rel="stylesheet" href="/static/board.css?v={{.Asset}}">
-{{$b := .Boards}}{{if $b.Game}}<a href="/maps">← All maps</a>{{else}}<a href="/games">← All games</a>{{end}}
+{{$b := .Boards}}{{if $b.Game}}<script src="/static/viewport.js?v={{.Asset}}" defer></script><a href="/maps">← All maps</a>{{else}}<a href="/games">← All games</a>{{end}}
 {{if $b.Game}}{{$g := $b.Game}}{{if $b.Erase}}
 <section class="panel board-game erase-game" id="erase" data-slug="{{$g.Slug}}">
   <div class="board-intro"><h1>Erase {{$g.Title}}</h1>
@@ -16,6 +25,7 @@
     <span class="board-clock" id="board-clock">0:00</span></span>
   </div>
   <div class="board-tools"><span id="board-message" role="status"></span></div>
+  {{template "map-zoom"}}
   </div>
   <svg class="map board-map" viewBox="{{$g.Map.ViewBox}}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of {{$g.Title}}">
     <g transform="scale({{$g.Map.ScaleX}},1)">{{range $g.Map.Shapes}}<path d="{{.D}}" class="{{.Class}}"{{if .Value}} data-place="{{.Value}}"{{end}}></path>{{end}}</g>
@@ -48,6 +58,7 @@
     <span class="board-clock" id="board-clock">0:00</span></span>
   </div>
   <div class="board-tools"><button type="button" id="board-locate">Point to a missing country</button> <span id="board-message" role="status"></span></div>
+  {{template "map-zoom"}}
   </div>
   <svg class="map board-map" viewBox="{{$g.Map.ViewBox}}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of {{$g.Title}}">
     <g transform="scale({{$g.Map.ScaleX}},1)">{{range $g.Map.Shapes}}<path d="{{.D}}" class="{{.Class}}"{{if .Value}} data-place="{{.Value}}"{{end}}></path>{{end}}</g>

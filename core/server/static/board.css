@@ -17,7 +17,13 @@
 .board-clock { font-variant-numeric: tabular-nums; color: var(--muted); }
 .board-tools button, .board-key button { font-size: .95rem; padding: .4rem .7rem; }
 #board-message { font-weight: 700; }
-.map.board-map { width: 100%; height: auto; max-height: calc(100vh - 9.5rem); background: var(--sea); border-radius: 14px; }
+.map.board-map { width: 100%; height: auto; max-height: calc(100svh - 13rem); background: var(--sea); border-radius: 14px; }
+.map-zoom { display: flex; align-items: center; gap: .35rem; margin: .4rem 0; }
+.map-zoom button { min-width: 42px; height: 42px; padding: .2rem .65rem; }
+.map-zoom button:nth-child(-n+2) { font-size: 1.45rem; line-height: 1; }
+.map-zoom span { font-size: .85rem; margin-left: .25rem; }
+.map.board-map.zoomed { touch-action: none; user-select: none; cursor: grab; }
+.map.board-map.dragging, .map.board-map.dragging .land { cursor: grabbing; }
 .board-play { position: sticky; top: 0; z-index: 3; background: var(--card); padding: .15rem 0; box-shadow: 0 10px 12px -12px #0003; }
 .board-score { display: inline-flex; align-items: baseline; gap: .5rem; white-space: nowrap; }
 .board-play .board-bar, .board-play .board-tools { margin: .45rem 0; }
@@ -58,7 +64,7 @@
 @media (max-width: 620px) {
   .board-game { padding: .65rem; }
   .board-bar input { flex-basis: 55%; font-size: 1.05rem; }
-  .map.board-map { max-height: calc(100vh - 12rem); }
+  .map.board-map { max-height: max(220px, calc(100svh - 15rem)); }
   .board-bar .board-count { margin-left: auto; }
   .erase-ask { font-size: 1.15rem; flex-basis: 100%; }
   .erase-bar .board-score { margin-left: auto; }
