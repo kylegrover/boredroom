@@ -57,6 +57,8 @@
    dashed ghost of the border stays, so the region keeps its shape. */
 .erase-game .board-map .place.erased, .erase-game .board-map .place.erased-missed { fill: transparent; stroke: #9db6b8; stroke-width: .6; stroke-dasharray: 2 2; cursor: default; pointer-events: none; transition: fill .45s, stroke .45s; }
 .erase-game .board-map .dot.place.erased, .erase-game .board-map .dot.place.erased-missed { opacity: 0; pointer-events: none; }
+/* Hold the message line open so the first message cannot move the map. */
+.erase-game .board-tools { min-height: 1.6em; }
 .erase-game .board-map .place.missed { fill: #ff927c; stroke: #952a17; }
 .erase-game.finished .board-map .place { cursor: default; }
 .board-key button.missed { background: #ffd1c5; }

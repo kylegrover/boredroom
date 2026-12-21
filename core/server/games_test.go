@@ -10,6 +10,23 @@ import (
 	"github.com/kylegrover/boredroom/core/ledger"
 )
 
+// Two decks side by side suggest two different games.
+func TestArcadeTilesVary(t *testing.T) {
+	e, ts := setup(t)
+	b := boardBatch()
+	k := &b.Kinds[0]
+	for id, title := range map[string]string{"name": "Names", "again": "Names again"} {
+		k.Templates[id] = catalog.TemplateSpec{GameDeck: title, Exercise: "typed", Prompt: "{{key}}", Answer: "{{name}}", Concepts: []catalog.ConceptRef{{ID: "test.names", Weight: 1}}}
+	}
+	if _, err := e.ApplyBatch("me", "agent:test", b); err != nil {
+		t.Fatal(err)
+	}
+	_, page, _ := get(t, ts, "/")
+	if strings.Count(page, `name="mode" value="sprint"`) != 1 || strings.Count(page, `name="mode" value="pairs"`) != 1 {
+		t.Fatal("expected one Sprint and one Match pairs tile")
+	}
+}
+
 func TestArcade(t *testing.T) {
 	e, ts := setup(t)
 	b := boardBatch()

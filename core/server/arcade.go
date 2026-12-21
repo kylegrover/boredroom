@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math/rand/v2"
 	"net/http"
+	"slices"
 	"sort"
 
 	"github.com/kylegrover/boredroom/core/engine"
@@ -45,8 +46,8 @@ func (s *Server) deckPlays() (map[string]int, error) {
 	return out, nil
 }
 
-// arcadeTiles suggests up to two deck games, each in its least-played mode,
-// and the big map erased least often.
+// arcadeTiles suggests up to two deck games, each in its least-played mode
+// and never the same mode twice, and the big map erased least often.
 func (s *Server) arcadeTiles() ([]arcadeTile, error) {
 	decks, err := s.E.GameDecks()
 	if err != nil {
@@ -67,17 +68,19 @@ func (s *Server) arcadeTiles() ([]arcadeTile, error) {
 		return ids[i] < ids[j]
 	})
 	var out []arcadeTile
+	used := map[string]bool{}
 	for _, id := range ids[:min(2, len(ids))] {
 		d := decks[id]
 		best := ""
 		for _, m := range gameModes {
-			if m.ID == "pairs" && d.Count < 2 {
+			if used[m.ID] || m.ID == "pairs" && d.Count < 2 {
 				continue
 			}
 			if best == "" || plays[id+"#"+m.ID] < plays[id+"#"+best] {
 				best = m.ID
 			}
 		}
+		used[best] = true
 		out = append(out, arcadeTile{Title: modeTitle(best), Detail: d.Title, Deck: id, Mode: best})
 	}
 	boards, err := s.E.Boards()
@@ -170,9 +173,14 @@ func (s *Server) handleSurprise(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if b := leastErased(boards); b != nil {
-		kinds = append(kinds, []pick{func() (string, error) { return "/maps/" + b.Slug + "/erase", nil }})
+	big := slices.ContainsFunc(boards, func(b engine.BoardInfo) bool { return len(b.Regions) > 0 })
+	var maps []pick
+	for _, b := range boards {
+		if big == (len(b.Regions) > 0) { // the big maps, when there are any
+			maps = append(maps, func() (string, error) { return "/maps/" + b.Slug + "/erase", nil })
+		}
 	}
+	kinds = append(kinds, maps)
 	// A deck that can't deal (say, no pairs) falls through to the next.
 	for _, k := range rand.Perm(len(kinds)) {
 		for _, i := range rand.Perm(len(kinds[k])) {
