@@ -122,16 +122,30 @@ func init() {
 	}})
 }
 
-// surprise starts something at random: a mixed round, a deck game or a
+var errNothingToAsk = errors.New("no cards to ask right now")
+
+// handleSurprise starts something at random: a mixed round, a deck game or a
 // map. It only offers what this instance can actually play.
 func (s *Server) handleSurprise(w http.ResponseWriter, r *http.Request) error {
 	type pick func() (string, error)
 	// One kind at a time (round, deck game, map), so the many deck and mode
 	// combinations don't crowd out the rest.
 	var kinds [][]pick
-	if s.E.HasContent() {
+	open, err := s.E.OpenSession()
+	if err != nil {
+		return err
+	}
+	// A round already in progress stays put: never replace it by surprise.
+	if open == nil && s.E.HasContent() {
 		kinds = append(kinds, []pick{func() (string, error) {
-			_, err := s.E.StartSessionWith("me", engine.StartOptions{ReplaceOpen: true, Via: "page"})
+			st, err := s.E.StartSessionWith("me", engine.StartOptions{ReplaceOpen: true, Via: "page"})
+			if err != nil {
+				return "", err
+			}
+			card, err := s.E.Advance("me", st.ID)
+			if err == nil && card == nil {
+				err = errNothingToAsk
+			}
 			return "/play", err
 		}})
 	}
@@ -167,11 +181,11 @@ func (s *Server) handleSurprise(w http.ResponseWriter, r *http.Request) error {
 				http.Redirect(w, r, to, http.StatusSeeOther)
 				return nil
 			}
-			if !errors.Is(err, engine.ErrNoPairs) && !errors.Is(err, engine.ErrGameAction) && !errors.Is(err, sql.ErrNoRows) {
+			if !errors.Is(err, errNothingToAsk) && !errors.Is(err, engine.ErrNoPairs) && !errors.Is(err, engine.ErrGameAction) && !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
 		}
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/play", http.StatusSeeOther)
 	return nil
 }

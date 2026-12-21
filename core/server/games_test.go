@@ -41,6 +41,14 @@ func TestArcade(t *testing.T) {
 	}
 	seen := map[string]bool{}
 	for range 40 {
+		// An open round takes rounds out of the draw, so close it each time.
+		if s, err := e.OpenSession(); err != nil {
+			t.Fatal(err)
+		} else if s != nil {
+			if err := e.EndSession("me", s.ID, "test"); err != nil {
+				t.Fatal(err)
+			}
+		}
 		res := post(t, ts, "/surprise", nil)
 		if res.StatusCode != 303 {
 			t.Fatal("surprise", res.StatusCode)
@@ -58,6 +66,29 @@ func TestArcade(t *testing.T) {
 	}
 	if len(seen) != 3 {
 		t.Fatal("surprise should reach rounds, games and maps", seen)
+	}
+}
+
+// Surprise me lands on a real question, and never throws away an open round.
+func TestSurpriseRound(t *testing.T) {
+	e, ts := setup(t)
+	for range 100 { // the demo map can come up too
+		if post(t, ts, "/surprise", nil).Header.Get("Location") == "/play" {
+			break
+		}
+	}
+	open, err := e.OpenSession()
+	if err != nil || open == nil {
+		t.Fatal(open, err)
+	}
+	if _, page, _ := get(t, ts, "/play"); !strings.Contains(page, "name=\"attempt_id\"") {
+		t.Error("a surprise round should open on its first card")
+	}
+	for range 20 {
+		post(t, ts, "/surprise", nil)
+	}
+	if again, _ := e.OpenSession(); again == nil || again.ID != open.ID {
+		t.Error("surprise replaced a round in progress")
 	}
 }
 
