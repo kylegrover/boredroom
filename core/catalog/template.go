@@ -54,6 +54,22 @@ func Expand(tmpl string, fields map[string]any) string {
 	})
 }
 
+// ExpandText fills placeholders for reading rather than matching: inside a
+// sentence, a field listing alternatives ("A | B") shows only the first. A
+// template that is just one field is the author's own text and stays whole.
+func ExpandText(tmpl string, fields map[string]any) string {
+	if _, ok := SoleField(tmpl); ok {
+		return Expand(tmpl, fields)
+	}
+	return placeholderRE.ReplaceAllStringFunc(tmpl, func(m string) string {
+		v := FieldString(fields[placeholderRE.FindStringSubmatch(m)[1]])
+		if strings.Contains(v, "|") {
+			return First(v)
+		}
+		return v
+	})
+}
+
 // SoleField returns the field name when tmpl is exactly one placeholder.
 func SoleField(tmpl string) (string, bool) {
 	m := placeholderRE.FindStringSubmatch(strings.TrimSpace(tmpl))

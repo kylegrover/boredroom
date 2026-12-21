@@ -158,7 +158,7 @@ func (e *Engine) AnswerOffer(actor, key, answer string, reveal bool) (*Thread, e
 		if err := e.resolve(tx, actor, p, a, judgeResult{}, out); err != nil {
 			return err
 		}
-		result = Thread{ID: ledger.NewID(), State: "feedback", Prompt: q.Prompt, Answer: out.Result.Expected, Explanation: catalog.Expand(l.T.Extra, l.Note.Fields), Correct: out.Result.Correct, Detour: catalog.FieldString(l.Note.Fields["detour"]), Reading: catalog.FieldString(l.Note.Fields["reading"]), Practice: p.data.Pool == "detour"}
+		result = Thread{ID: ledger.NewID(), State: "feedback", Prompt: q.Prompt, Answer: out.Result.Expected, Explanation: catalog.ExpandText(l.T.Extra, l.Note.Fields), Correct: out.Result.Correct, Detour: catalog.FieldString(l.Note.Fields["detour"]), Reading: catalog.FieldString(l.Note.Fields["reading"]), Practice: p.data.Pool == "detour"}
 		if reveal {
 			result.Correct = nil
 		}

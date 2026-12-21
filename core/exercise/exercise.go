@@ -367,7 +367,7 @@ func Render(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented) (*Vi
 		Exercise:  ex,
 		Title:     catalog.Expand(t.Title, l.Note.Fields),
 		Hint:      catalog.Expand(t.Hint, l.Note.Fields),
-		Extra:     catalog.Expand(t.Extra, l.Note.Fields),
+		Extra:     catalog.ExpandText(t.Extra, l.Note.Fields),
 	}
 	if t.Prompt != "" {
 		v.Prompt = content(l, l.Note, l.Kind, t.Prompt)
@@ -471,7 +471,7 @@ func splitCloze(s string) (before, gap, hint, after string) {
 // Grade grades a response against what was presented.
 func Grade(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented, r Response) (Result, error) {
 	t := l.T
-	res := Result{Given: r.Value, Extra: catalog.Expand(t.Extra, l.Note.Fields)}
+	res := Result{Given: r.Value, Extra: catalog.ExpandText(t.Extra, l.Note.Fields)}
 	ex := p.exercise(t)
 	if t.GradingFor(ex) == "none" {
 		return res, nil
