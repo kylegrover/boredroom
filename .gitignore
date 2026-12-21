@@ -9,6 +9,8 @@
 *.db-wal
 *.db-shm
 *.db.tmp
+# Frozen synthetic history that the tests must keep rebuilding.
+!core/engine/testdata/history/**/ledger.db
 /data/
 /backups/
 /exports/

@@ -31,6 +31,11 @@ jobs:
       - name: test
         if: runner.os == 'Windows'
         run: go test ./...
+      - name: page scripts
+        if: runner.os == 'Linux'
+        run: |
+          for f in core/server/static/*.js; do node --check "$f" || exit 1; done
+          node --test core/server/*.cjs
       - name: build
         if: runner.os == 'Linux'
         run: make build
