@@ -9,6 +9,13 @@
   const panel = root.querySelector(".world-place");
   const states = Object.keys(data.labels);
 
+  function link(id, text) {
+    const a = document.createElement("a");
+    a.href = "/world/" + encodeURIComponent(id);
+    a.textContent = text;
+    return a;
+  }
+
   function show(id) {
     const layer = data.layers.find(l => l.ID === id);
     if (!layer) return;
@@ -23,12 +30,8 @@
     }
     for (const el of root.querySelectorAll("[data-count]")) el.textContent = layer.Counts[el.dataset.count] || 0;
     for (const list of root.querySelectorAll("[data-list]")) {
-      const names = Object.values(data.places).filter(p => p.states[id] === list.dataset.list).map(p => p.name).sort((a, b) => a.localeCompare(b));
-      list.querySelector("p").replaceChildren(...names.flatMap(name => {
-        const span = document.createElement("span");
-        span.textContent = name;
-        return [span, " "];
-      }));
+      const found = Object.entries(data.places).filter(([, p]) => p.states[id] === list.dataset.list).sort(([, a], [, b]) => a.name.localeCompare(b.name));
+      list.querySelector("p").replaceChildren(...found.flatMap(([key, p]) => [link(key, p.name), " "]));
     }
     root.querySelector('input[name="topic"]').value = id;
     root.querySelector(".world-title").textContent = layer.Title;
@@ -56,7 +59,7 @@
       list.append(li);
     }
     if (!list.children.length) list.append("No cards about this one yet.");
-    panel.replaceChildren(title, list);
+    panel.replaceChildren(title, list, link(id, "More about " + place.name + " →"));
   });
 
   // Tiny countries get a dot that keeps its size on screen.

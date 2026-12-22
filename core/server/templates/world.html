@@ -17,7 +17,7 @@
 </svg>
 <div class="world-place" role="status"><p class="hint">Tap a country to see every subject for it.</p></div>
 <form method="post" action="/session"><input type="hidden" name="topic" value="{{$l.ID}}"><button class="primary">Practise <span class="world-title">{{$l.Title}}</span> ↗</button></form>
-{{$places := .Places}}<div class="world-lists">{{range .States}}{{$s := .ID}}<details data-list="{{$s}}"><summary>{{.Label}} (<span data-count="{{$s}}">{{index $l.Counts $s}}</span>)</summary><p>{{range $places}}{{if eq (index .States $l.ID) $s}}<span>{{.Name}}</span> {{end}}{{end}}</p></details>{{end}}</div>
+{{$places := .Places}}<div class="world-lists">{{range .States}}{{$s := .ID}}<details data-list="{{$s}}"><summary>{{.Label}} (<span data-count="{{$s}}">{{index $l.Counts $s}}</span>)</summary><p>{{range $places}}{{if eq (index .States $l.ID) $s}}<a href="/world/{{.ID}}">{{.Name}}</a> {{end}}{{end}}</p></details>{{end}}</div>
 <p class="hint">Only independent answers in rounds count as right or missed. Games, copied answers and reveals count as met. A country with several cards shows the one that needs most attention.</p>
 <script type="application/json" id="world-data">{{.Data}}</script>
 <script src="/static/world.js?v={{$.Asset}}" defer></script>

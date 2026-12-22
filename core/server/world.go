@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"html/template"
 	"net/http"
 
@@ -54,5 +55,23 @@ func (s *Server) handleWorld(w http.ResponseWriter, r *http.Request) error {
 	p.Data = template.JS(b)
 	d := s.base("world")
 	d.World = p
+	return s.render(w, "layout", d)
+}
+
+type placePage struct{ *engine.PlacePage }
+
+func (p *placePage) Label(layer string) string { return worldLabels[p.Place.States[layer]] }
+
+func (s *Server) handlePlace(w http.ResponseWriter, r *http.Request) error {
+	p, err := s.E.PlacePage(r.PathValue("id"))
+	if errors.Is(err, engine.ErrNoPlace) {
+		http.NotFound(w, r)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	d := s.base("place")
+	d.Place = &placePage{p}
 	return s.render(w, "layout", d)
 }

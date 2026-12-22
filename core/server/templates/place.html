@@ -1,0 +1,16 @@
+{{define "place"}}
+<link rel="stylesheet" href="/static/world.css?v={{.Asset}}">
+<a href="/world">← Your world</a>
+{{with .Place}}{{$p := .}}
+<article class="panel place-page">
+<h1>{{.Place.Name}}</h1>
+<ul class="world-key">{{range .Layers}}{{$s := index $p.Place.States .ID}}{{if $s}}<li><i class="{{$s}}"></i><b>{{.Title}}:</b> {{$p.Label .ID}}</li>{{end}}{{end}}</ul>
+{{if .Topic}}<form class="place-quiz" method="post" action="/session"><input type="hidden" name="topic" value="{{.Topic}}"><button class="primary">Quiz me first ↗</button></form>{{end}}
+{{if or .Images .Fields}}<details class="place-facts"{{if not .Topic}} open{{end}}><summary>Show the facts</summary>
+<div class="place-pictures">{{range .Images}}<img src="{{.}}" alt="" loading="lazy">{{end}}</div>
+<dl>{{range .Fields}}<div><dt>{{.Name}}</dt><dd>{{if .URL}}{{linkify .Value}}{{else}}{{.Value}}{{end}}</dd></div>{{end}}</dl>
+</details>{{else}}<p class="hint">Nothing about this place yet.</p>{{end}}
+{{with .Borders}}<h2>Neighbours</h2><p class="place-links">{{range .}}<a href="/world/{{.ID}}">{{.Name}}</a> {{end}}</p>{{end}}
+{{with .Related}}<h2>Comes up in</h2><ul class="place-related">{{range .}}<li><b>{{.Title}}</b>{{if .Seen}}<details><summary>Read it again</summary>{{range .Fields}}<p><small>{{.Name}}</small><br>{{if .URL}}{{linkify .Value}}{{else}}{{.Value}}{{end}}</p>{{end}}</details>{{else}} <small>Not asked yet</small>{{end}}</li>{{end}}</ul>{{end}}
+</article>
+{{end}}{{end}}

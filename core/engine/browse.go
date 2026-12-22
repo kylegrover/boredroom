@@ -207,7 +207,8 @@ func groupDigits(s string) string {
 	if len(digits) < 5 || strings.Trim(digits, "0123456789") != "" {
 		return s
 	}
-	for i := len(s) - 3; i > len(s)-len(digits); i -= 3 {
+	sign := len(s) - len(digits) // fixed before commas lengthen s
+	for i := len(s) - 3; i > sign; i -= 3 {
 		s = s[:i] + "," + s[i:]
 	}
 	return s

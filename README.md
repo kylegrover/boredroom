@@ -390,6 +390,12 @@ answers count as right or missed. Finished map games mark the places found as
 met; their `missed` list includes places never touched, so it is not read as
 a mistake. Viewing the map records nothing.
 
+`/world/{note id}` is a page for one place: its standing in each layer, the
+facts from its notes (folded, since they are answers), land neighbours when a
+pack lists them, and other notes that name it. A note nobody has answered yet
+shows only its question, and only when the question itself names the place.
+**Quiz me first** appears when the place's cards share a concept of their own.
+
 ### Border chain
 
 **Border chain** connects two countries by naming one land neighbour at a

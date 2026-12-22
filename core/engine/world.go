@@ -34,6 +34,7 @@ type WorldPlace struct {
 	X, Y            float64           // middle of its box
 	Small           bool              // hard to see at world scale
 	States          map[string]string // by layer; absent when it has no card there
+	Notes           []string          // its notes in the kinds that make up the layers
 }
 
 type World struct {
@@ -109,6 +110,11 @@ func (e *Engine) World() (*World, error) {
 		}
 		if len(place)*2 < len(notes) || len(place) < 2 {
 			continue
+		}
+		for _, n := range notes {
+			if i, ok := place[n.ID]; ok {
+				w.Places[i].Notes = append(w.Places[i].Notes, n.ID)
+			}
 		}
 		rows, err := e.DB.Query(`SELECT c.id,c.note_id,coalesce(m.due,0),coalesce(m.state,0),
  (SELECT concept_id FROM card_concept WHERE card_id=c.id ORDER BY weight DESC,concept_id LIMIT 1)

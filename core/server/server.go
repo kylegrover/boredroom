@@ -135,6 +135,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /games", s.page(s.playGame))
 	m.HandleFunc("POST /games/{id}", s.page(s.playGame))
 	m.HandleFunc("GET /world", s.page(s.handleWorld))
+	m.HandleFunc("GET /world/{id}", s.page(s.handlePlace))
 	m.HandleFunc("GET /maps", s.page(s.handleBoards))
 	m.HandleFunc("GET /maps/{slug}", s.page(s.handleBoard))
 	m.HandleFunc("GET /maps/{slug}/erase", s.page(s.handleErase))
@@ -263,6 +264,7 @@ type pageData struct {
 	Chain                  *chainPage
 	Higher                 *higherPage
 	World                  *worldPage
+	Place                  *placePage
 	Boards                 *boardsData
 	Topics                 []string
 	Saved                  []engine.SavedItem
