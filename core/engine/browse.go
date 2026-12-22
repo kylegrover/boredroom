@@ -96,6 +96,9 @@ func (e *Engine) View(n *catalog.Note) (*NoteView, error) {
 				if f.Type == "list" {
 					val = strings.Join(catalog.Alternatives(val), ", ")
 				}
+				if f.Type == "number" {
+					val = groupDigits(val)
+				}
 				v.Fields = append(v.Fields, FieldView{Name: catalog.Humanize(name), Value: val, URL: f.Type == "url", Long: len(val) > 220})
 			}
 		}
@@ -195,4 +198,17 @@ func (e *Engine) RandomFact() (*Fact, error) {
 		f.Topic = c.Concepts[0].ID
 	}
 	return f, nil
+}
+
+// groupDigits puts commas in whole numbers of five digits or more. Shorter
+// ones may be years.
+func groupDigits(s string) string {
+	digits := strings.TrimPrefix(s, "-")
+	if len(digits) < 5 || strings.Trim(digits, "0123456789") != "" {
+		return s
+	}
+	for i := len(s) - 3; i > len(s)-len(digits); i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
