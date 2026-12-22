@@ -221,14 +221,15 @@ func TestRoundMisses(t *testing.T) {
 			break
 		}
 		switch {
-		case i%3 == 0:
-			answerRight(t, e, c)
-			right++
-		case c.View.Exercise == "typed" && i%3 == 1:
+		// The deal is random: miss the first typed card wherever it lands.
+		case c.View.Exercise == "typed" && wrong == 0:
 			if _, err := e.Respond("me", s.ID, c.Session.AttemptID, engine.Action{Kind: "answer", Response: exercise.Response{Value: "definitely wrong"}}); err != nil {
 				t.Fatal(err)
 			}
 			wrong++
+		case right == 0 || i%3 == 0:
+			answerRight(t, e, c)
+			right++
 		default:
 			if _, err := e.Respond("me", s.ID, c.Session.AttemptID, engine.Action{Kind: "reveal"}); err != nil {
 				if _, err := e.Respond("me", s.ID, c.Session.AttemptID, engine.Action{Kind: "skip"}); err != nil {
