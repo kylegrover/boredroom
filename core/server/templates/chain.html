@@ -1,0 +1,46 @@
+{{define "chain-link"}}
+<section class="panel daily-link chain-link">
+<div><span class="eyebrow">Border chain</span><h2 class="hub-title">{{with .Open}}{{.From}} → {{.To}}{{else}}Country to country, border by border{{end}}</h2></div>
+{{with .Open}}<a class="button primary" href="/chain/{{.ID}}">Resume ↗</a>{{else}}<form method="post" action="/chain"><button class="primary">Play ↗</button></form>{{end}}
+</section>
+{{end}}
+
+{{define "chain"}}
+<link rel="stylesheet" href="/static/daily.css?v={{.Asset}}">
+<a href="/games">← All games</a>
+{{with .Chain}}{{$c := .Run}}{{$p := $c.Progress}}
+<article class="outline chain">
+<header><div class="eyebrow">Border chain</div>
+<h1>{{$c.From}} → {{$c.To}}</h1>
+{{with .Map}}<svg class="chain-map" viewBox="{{.Box}}" role="img" aria-label="Map of the countries named so far">
+{{$m := .}}{{range .Shapes}}<path class="{{.Class}}" transform="scale({{$m.Squash}} 1)" d="{{.Path}}"><title>{{.Name}}</title></path>{{end}}
+{{range .Shapes}}{{if .Label}}<text x="{{.X}}" y="{{.Y}}" font-size="{{$m.Font}}" stroke-width="{{$m.Pixel}}">{{.Name}}</text>{{end}}{{end}}
+</svg>{{end}}
+</header>
+<div class="outline-play">
+{{if $p.End}}
+<h2>{{if $c.Solved}}{{if and (eq $c.Between $c.Shortest) (not $p.Hints)}}Shortest route!{{else}}Connected{{end}}{{else}}{{$p.End}}{{end}}</h2>
+<p>{{if $c.Solved}}{{$c.Between}} in between{{if gt $c.Between $c.Shortest}}; the shortest route has {{$c.Shortest}}{{end}}.{{else}}The shortest route has {{$c.Shortest}} in between.{{end}}
+{{len $p.Misses}} {{if eq (len $p.Misses) 1}}miss{{else}}misses{{end}}, {{$p.Hints}} {{if eq $p.Hints 1}}hint{{else}}hints{{end}}.</p>
+<ol class="chain-path">{{range $p.Path}}<li>{{.}}</li>{{end}}{{if not $c.Solved}}<li class="chain-gap">…</li><li class="goal">{{$c.To}}</li>{{end}}</ol>
+{{if or (not $c.Solved) (gt $c.Between $c.Shortest)}}<p class="hint">{{if $c.Solved}}A shortest route{{else}}One way there{{end}}:</p>
+<ol class="chain-path route">{{range .View.Route}}<li>{{.}}</li>{{end}}</ol>{{end}}
+<div class="row"><form method="post" action="/chain"><button class="primary" autofocus>Play again</button></form><form method="post" action="/surprise"><button class="secondary">Surprise me ✦</button></form><a class="button quiet" href="/games">All games</a></div>
+{{else}}
+<div class="outline-status"><b>{{$c.Remaining}} {{if eq $c.Remaining 1}}try{{else}}tries{{end}} left</b><span>Shortest route: {{$c.Shortest}} in between</span></div>
+<ol class="chain-path">{{range $p.Path}}<li>{{.}}</li>{{end}}<li class="chain-gap">…</li><li class="goal">{{$c.To}}</li></ol>
+<p class="chain-ask" role="status">{{with $.Notice}}{{.}} {{end}}<b>Which country borders {{$c.Current}}?</b></p>
+<form method="post" action="/chain/{{$c.ID}}">
+<input type="hidden" name="turn" value="{{$p.Turn}}">
+<div class="outline-input"><input name="guess" list="outline-names" aria-label="Country bordering {{$c.Current}}" placeholder="A neighbour of {{$c.Current}}" autocomplete="off" spellcheck="false" required maxlength="100" enterkeyhint="go" autofocus><button name="action" value="guess" class="primary">Go</button></div>
+<datalist id="outline-names">{{range .View.Names}}<option value="{{.}}"></option>{{end}}</datalist>
+<div class="outline-picks" role="group" aria-label="Tap a country to choose it"></div>
+<script src="/static/daily.js?v={{$.Asset}}" defer></script>
+{{with .Missed}}<p class="hint">Not neighbours of {{$c.Current}}: {{range $i,$n := .}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
+<div class="outline-tools"><button name="action" value="hint" formnovalidate>Hint</button>{{if gt (len $p.Path) 1}}<button name="action" value="back" formnovalidate>Step back</button>{{end}}
+<details><summary>Give up?</summary><button name="action" value="reveal" formnovalidate>Show a route</button></details></div>
+</form>
+{{end}}
+</div></article>
+<p class="hint">Land borders only: no sea crossings, bridges or overseas territories. Disputed borders count, as playable links rather than claims.</p>
+{{end}}{{end}}

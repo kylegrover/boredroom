@@ -119,6 +119,9 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /assert", s.page(s.handleAssert))
 	m.HandleFunc("POST /add", s.page(s.handleAdd))
 	m.HandleFunc("GET /saved", s.page(s.handleSaved))
+	m.HandleFunc("POST /chain", s.page(s.startChain))
+	m.HandleFunc("GET /chain/{id}", s.page(s.chainPage))
+	m.HandleFunc("POST /chain/{id}", s.page(s.chainPage))
 	m.HandleFunc("POST /daily", s.page(s.startOutline))
 	m.HandleFunc("GET /daily/{id}", s.page(s.outlinePage))
 	m.HandleFunc("GET /daily/{id}/picture", s.outlinePicture)
@@ -252,6 +255,7 @@ type pageData struct {
 	OutlineMap             *outlineMap
 	RecentOutlines         []*engine.Outline
 	Games                  *gamesData
+	Chain                  *chainPage
 	Boards                 *boardsData
 	Topics                 []string
 	Saved                  []engine.SavedItem

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -37,14 +38,30 @@ type OutlineFix struct {
 type placeIndex struct {
 	names []string
 	byKey map[string]OutlinePoint
+	lands map[string]Land            // places that list land borders
+	pairs func() map[int][][2]string // chainPairs, worked out once
 }
+
+// Land is the optional part of a place that border chains use. Shape and Box
+// share the world map's units: longitude, and latitude negated.
+type Land struct {
+	Lat, Lon float64
+	Borders  []string
+	Shape    string
+	Box      []float64 // left, top, right, bottom
+}
+
+var landShape = regexp.MustCompile(`^M[MLZ0-9. -]+$`)
 
 func parsePlaces(b []byte) (*placeIndex, error) {
 	var rows []struct {
-		Name    string   `json:"name"`
-		Aliases []string `json:"aliases"`
-		Lat     *float64 `json:"lat"`
-		Lon     *float64 `json:"lon"`
+		Name    string    `json:"name"`
+		Aliases []string  `json:"aliases"`
+		Lat     *float64  `json:"lat"`
+		Lon     *float64  `json:"lon"`
+		Borders []string  `json:"borders"`
+		Shape   string    `json:"shape"`
+		Box     []float64 `json:"box"`
 	}
 	if err := json.Unmarshal(b, &rows); err != nil {
 		return nil, err
@@ -52,7 +69,7 @@ func parsePlaces(b []byte) (*placeIndex, error) {
 	if len(rows) < 2 || len(rows) > 1000 {
 		return nil, errors.New("expected 2 to 1000 places")
 	}
-	idx := &placeIndex{byKey: make(map[string]OutlinePoint)}
+	idx := &placeIndex{byKey: make(map[string]OutlinePoint), lands: make(map[string]Land)}
 	for _, r := range rows {
 		if r.Lat == nil || r.Lon == nil || math.Abs(*r.Lat) > 90 || math.Abs(*r.Lon) > 180 {
 			return nil, fmt.Errorf("invalid coordinates for %q", r.Name)
@@ -62,6 +79,12 @@ func parsePlaces(b []byte) (*placeIndex, error) {
 		}
 		point := OutlinePoint{r.Name, *r.Lat, *r.Lon}
 		idx.names = append(idx.names, r.Name)
+		if len(r.Borders) > 0 {
+			if !landShape.MatchString(r.Shape) || len(r.Box) != 4 || r.Box[0] >= r.Box[2] || r.Box[1] >= r.Box[3] {
+				return nil, fmt.Errorf("%q lists borders without a valid shape and box", r.Name)
+			}
+			idx.lands[r.Name] = Land{*r.Lat, *r.Lon, r.Borders, r.Shape, r.Box}
+		}
 		for _, name := range append(r.Aliases, r.Name) {
 			key := exercise.AnswerKey(name)
 			if key == "" {
@@ -79,6 +102,13 @@ func parsePlaces(b []byte) (*placeIndex, error) {
 			return nil, fmt.Errorf("ambiguous display name %q", name)
 		}
 	}
+	for name, land := range idx.lands {
+		for i, other := range land.Borders {
+			if other == name || slices.Contains(land.Borders[:i], other) || !slices.Contains(idx.lands[other].Borders, name) {
+				return nil, fmt.Errorf("border %q – %q must be listed once on both sides", name, other)
+			}
+		}
+	}
 	slices.Sort(idx.names)
 	return idx, nil
 }
@@ -88,11 +118,7 @@ func (idx *placeIndex) resolve(name string) OutlinePoint {
 }
 
 func (p *Outline) places(x ledger.Execer) (*placeIndex, error) {
-	b, err := packAsset(x, p.Pack, p.Revision, outlinePlaces)
-	if err != nil {
-		return nil, err
-	}
-	return parsePlaces(b)
+	return loadPlaces(x, p.Pack, p.Revision)
 }
 
 // A pack without the optional index, or a card outside it, still supports

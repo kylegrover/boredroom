@@ -379,6 +379,24 @@ Starts pin the data revision; existing puzzles keep their original rules.
 Upgrade the engine before installing this data; older engines cannot replay
 revisions containing the new asset.
 
+### Border chain
+
+**Border chain** connects two countries by naming one land neighbour at a
+time, with two to four countries in between on the shortest route. It needs
+no setting: any installed pack whose `outline-places.json` lists borders
+offers it on Games, in the quick games strip and through Surprise me. Give a
+place these three fields together:
+
+- `borders`: display names of its neighbours, listed on both sides.
+- `shape`: an SVG path of absolute M, L and Z commands in the world map's
+  units (longitude, and latitude negated).
+- `box`: `[left, top, right, bottom]` in the same units, used for framing.
+
+Five wrong neighbours end a run. Unknown and repeated names cost nothing, a
+hint takes the next step of a shortest route, and you can step back. The map
+only shows countries already named. `x.chain.started` pins the pack revision
+and `x.chain.turn` records each move; nothing here is graded or scheduled.
+
 ### Map games
 
 **Games → Map games** lists every region of any pack with a locate map grouped by region

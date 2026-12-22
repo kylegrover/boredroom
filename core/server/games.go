@@ -12,6 +12,7 @@ import (
 
 type gamesData struct {
 	Decks     map[string]engine.Deck
+	Chain     *chainLauncher
 	Recent    []*engine.Game
 	Run       *engine.Game
 	Remaining int64
@@ -45,6 +46,9 @@ func (s *Server) handleGames(w http.ResponseWriter, r *http.Request) error {
 		g.Decks = decks
 		d.Outline, err = s.E.TodayOutline()
 		if err != nil {
+			return err
+		}
+		if g.Chain, err = s.chainLauncher(); err != nil {
 			return err
 		}
 		starts, err := ledger.List(s.E.DB, ledger.Filter{Verb: ledger.GameStarted, Desc: true, Limit: 5})

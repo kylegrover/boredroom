@@ -21,6 +21,7 @@ type arcadeTile struct {
 	// A deck game starts with POST /games; a map is a plain link.
 	Deck, Mode string
 	Href       string
+	Post       string // starts with a plain POST
 }
 
 var gameModes = []struct{ ID, Title string }{{"sprint", "Sprint"}, {"pairs", "Match pairs"}, {"batch", "Learn a batch"}}
@@ -99,6 +100,17 @@ func (s *Server) arcadeTiles() ([]arcadeTile, error) {
 	if b := leastErased(boards); b != nil {
 		out = append(out, arcadeTile{Title: "Erase the map", Detail: b.Title, Href: "/maps/" + b.Slug + "/erase"})
 	}
+	chain, err := s.chainLauncher()
+	if err != nil {
+		return nil, err
+	}
+	if chain != nil {
+		tile := arcadeTile{Title: "Border chain", Detail: "Cross the map by land", Post: "/chain"}
+		if c := chain.Open; c != nil {
+			tile.Detail, tile.Href = c.From+" → "+c.To, "/chain/"+c.ID
+		}
+		out = append(out, tile)
+	}
 	return out, nil
 }
 
@@ -136,11 +148,11 @@ func init() {
 
 var errNothingToAsk = errors.New("no cards to ask right now")
 
-// handleSurprise starts something at random: a mixed round, a deck game or a
-// map. It only offers what this instance can actually play.
+// handleSurprise starts something at random: a mixed round, a deck game, a
+// map or a border chain. It only offers what this instance can actually play.
 func (s *Server) handleSurprise(w http.ResponseWriter, r *http.Request) error {
 	type pick func() (string, error)
-	// One kind at a time (round, deck game, map), so the many deck and mode
+	// One kind at a time (round, deck game, map, chain), so the many deck and mode
 	// combinations don't crowd out the rest.
 	var kinds [][]pick
 	open, err := s.E.OpenSession()
@@ -190,6 +202,19 @@ func (s *Server) handleSurprise(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	kinds = append(kinds, maps)
+	chain, err := s.chainLauncher()
+	if err != nil {
+		return err
+	}
+	if chain != nil {
+		kinds = append(kinds, []pick{func() (string, error) {
+			if chain.Open != nil {
+				return "/chain/" + chain.Open.ID, nil
+			}
+			id, err := s.E.StartChain()
+			return "/chain/" + id, err
+		}})
+	}
 	// A deck that can't deal (say, no pairs) falls through to the next.
 	for _, k := range rand.Perm(len(kinds)) {
 		for _, i := range rand.Perm(len(kinds[k])) {

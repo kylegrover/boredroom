@@ -597,7 +597,7 @@ func validateDirect(tx *model.Tx, ev *ledger.Event) error {
 
 // AppendEvent writes an event for an API client, as that client's actor.
 func (e *Engine) AppendEvent(actor string, ev *ledger.Event) (string, error) {
-	if !appendable[ev.Verb] && !strings.HasPrefix(ev.Verb, "x.") {
+	if !appendable[ev.Verb] && !strings.HasPrefix(ev.Verb, "x.") || strings.HasPrefix(ev.Verb, "x.chain.") {
 		return "", fmt.Errorf("verb %q can't be written directly", ev.Verb)
 	}
 	copyEvent := *ev
