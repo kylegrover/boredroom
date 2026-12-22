@@ -397,6 +397,22 @@ hint takes the next step of a shortest route, and you can step back. The map
 only shows countries already named. `x.chain.started` pins the pack revision
 and `x.chain.turn` records each move; nothing here is graded or scheduled.
 
+### Higher or lower
+
+Set `games.higher_lower` to a template (`kind#template`) whose answer is a
+plain positive number, for at least four notes. The game shows two of them and
+asks whether the second is higher or lower; three misses end a run.
+
+- `title` names the measure with its unit and year, e.g. `Population, 2025`.
+- `extra` credits the source, and is shown on every page of the game.
+- A `prompt` that is one image field adds a picture.
+- Use `schedule: never` so the numbers don't also become review cards.
+
+Values are rounded to three figures. Early pairs differ at least threefold,
+later ones by at least 15%, so a rough estimate never decides an answer.
+`x.higher.started` pins the items and values and `x.higher.turn` records each
+guess. Nothing is graded or scheduled.
+
 ### Map games
 
 **Games → Map games** lists every region of any pack with a locate map grouped by region

@@ -64,6 +64,7 @@ func New(e *engine.Engine, logger *log.Logger) (*Server, error) {
 		"pct":     func(a, b int) int { return int(float64(a)/float64(max(b, 1))*100 + 0.5) },
 		"pct1":    func(f float64) int { return int(f*100 + 0.5) },
 		"clock":   clock,
+		"roughly": roughly,
 		"gapsize": func(h string) int { return max(8, len([]rune(h))+2) },
 		"when":    func(ms int64) string { return humanTime(e.Now(), time.UnixMilli(ms)) },
 		"linkify": linkify,
@@ -122,6 +123,9 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /chain", s.page(s.startChain))
 	m.HandleFunc("GET /chain/{id}", s.page(s.chainPage))
 	m.HandleFunc("POST /chain/{id}", s.page(s.chainPage))
+	m.HandleFunc("POST /higher", s.page(s.startHigher))
+	m.HandleFunc("GET /higher/{id}", s.page(s.higherPage))
+	m.HandleFunc("POST /higher/{id}", s.page(s.higherPage))
 	m.HandleFunc("POST /daily", s.page(s.startOutline))
 	m.HandleFunc("GET /daily/{id}", s.page(s.outlinePage))
 	m.HandleFunc("GET /daily/{id}/picture", s.outlinePicture)
@@ -256,6 +260,7 @@ type pageData struct {
 	RecentOutlines         []*engine.Outline
 	Games                  *gamesData
 	Chain                  *chainPage
+	Higher                 *higherPage
 	Boards                 *boardsData
 	Topics                 []string
 	Saved                  []engine.SavedItem

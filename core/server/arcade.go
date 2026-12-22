@@ -111,6 +111,17 @@ func (s *Server) arcadeTiles() ([]arcadeTile, error) {
 		}
 		out = append(out, tile)
 	}
+	higher, err := s.higherLauncher()
+	if err != nil {
+		return nil, err
+	}
+	if higher != nil {
+		tile := arcadeTile{Title: "Higher or lower", Detail: higher.Offer.Measure, Post: "/higher"}
+		if h := higher.Open; h != nil {
+			tile.Href = "/higher/" + h.ID
+		}
+		out = append(out, tile)
+	}
 	return out, nil
 }
 
@@ -149,10 +160,10 @@ func init() {
 var errNothingToAsk = errors.New("no cards to ask right now")
 
 // handleSurprise starts something at random: a mixed round, a deck game, a
-// map or a border chain. It only offers what this instance can actually play.
+// map, a border chain or higher or lower. It only offers what this instance can actually play.
 func (s *Server) handleSurprise(w http.ResponseWriter, r *http.Request) error {
 	type pick func() (string, error)
-	// One kind at a time (round, deck game, map, chain), so the many deck and mode
+	// One kind at a time (round, deck game, map, …), so the many deck and mode
 	// combinations don't crowd out the rest.
 	var kinds [][]pick
 	open, err := s.E.OpenSession()
@@ -213,6 +224,19 @@ func (s *Server) handleSurprise(w http.ResponseWriter, r *http.Request) error {
 			}
 			id, err := s.E.StartChain()
 			return "/chain/" + id, err
+		}})
+	}
+	higher, err := s.higherLauncher()
+	if err != nil {
+		return err
+	}
+	if higher != nil {
+		kinds = append(kinds, []pick{func() (string, error) {
+			if higher.Open != nil {
+				return "/higher/" + higher.Open.ID, nil
+			}
+			id, err := s.E.StartHigher()
+			return "/higher/" + id, err
 		}})
 	}
 	// A deck that can't deal (say, no pairs) falls through to the next.

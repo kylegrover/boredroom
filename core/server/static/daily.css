@@ -56,3 +56,22 @@
 .chain-path.route li { background: #dbe5fb; }
 .chain-ask { margin: .4rem 0; }
 .chain-ask b { display: block; font-size: 1.15rem; }
+.panel.higher-link { background: #d9ccff; }
+.higher-link .hint { color: var(--fg); }
+.higher-said { min-height: 1.6em; margin: .7rem 0; font-weight: 700; }
+.higher-said.hit { color: var(--green); }
+.higher-said.miss { color: #952a17; }
+.higher-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.higher-card { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: .6rem; min-width: 0; padding: 1rem .7rem; border: 2px solid var(--line); border-radius: 1rem; text-align: center; }
+.higher-card.next { border-color: var(--blue); }
+.outline .higher-card img { width: 100%; height: clamp(70px, 14svh, 130px); object-fit: contain; filter: drop-shadow(0 1px 2px #17151333); }
+.higher-card strong { font-size: 1.2rem; overflow-wrap: anywhere; }
+.higher-value { font-size: clamp(1.3rem, 5vw, 2rem); color: var(--blue); }
+.higher-buttons { display: grid; gap: .45rem; width: 100%; max-width: 15rem; }
+.higher-buttons button { padding: .75rem .5rem; }
+.higher-seen { list-style: none; margin: 1.2rem 0 0; padding: 0; columns: 2 17rem; column-gap: 1.5rem; font-variant-numeric: tabular-nums; }
+.higher-seen li { display: flex; align-items: center; gap: .6rem; padding: .4rem 0; border-top: 1px solid var(--line); break-inside: avoid; }
+.outline .higher-seen img { width: 2.2rem; height: 1.5rem; margin: 0; }
+.higher-seen b { margin-left: auto; }
+.higher-seen .missed { color: #952a17; }
+.higher-source { margin-bottom: 0; }

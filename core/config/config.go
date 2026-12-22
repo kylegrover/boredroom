@@ -38,6 +38,7 @@ var Defaults = map[string]any{
 	"judge.enabled":            true,
 	"judge.model":              "claude-haiku-5-5",
 	"games.daily_outline":      "",
+	"games.higher_lower":       "",
 	"home.panels":              []any{"continue", "daily", "thread", "start", "arcade", "topics", "today", "fact", "browse", "saved"},
 }
 
@@ -66,6 +67,7 @@ var Help = map[string]string{
 	"formats":                  "concept prefix to answer formats in order of preference (typed, choice, map, mix), e.g. music.chords: typed",
 	"judge.enabled":            "let an AI judge accept other names for typed answers, when an API key is set",
 	"judge.model":              "model the AI judge uses",
+	"games.higher_lower":       "template with a number as its answer (kind#template); empty disables the game",
 	"games.daily_outline":      "country outline picture template (kind#template); empty disables new puzzles",
 	"home.panels":              "home page panels in order; leave one out to hide it",
 }

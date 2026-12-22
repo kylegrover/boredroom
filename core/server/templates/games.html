@@ -11,6 +11,7 @@
 <p>Meet something new, match pairs or race the clock. Your scores stay here. Regular rounds check what stuck later.</p></header>
 {{with $.Outline}}{{template "panel-daily" .}}{{end}}
 {{with .Chain}}{{template "chain-link" .}}{{end}}
+{{with .Higher}}{{template "higher-link" .}}{{end}}
 <div class="game-modes">
 <section><h2>Learn a batch</h2><p>Up to five items. Start with two. Recall one to meet another. Get each right twice in a row, with another look after a miss.</p></section>
 <section><h2>Match pairs</h2><p>Pick one tile on each side. Find up to five pairs in any order. No typing, no clock.</p></section>

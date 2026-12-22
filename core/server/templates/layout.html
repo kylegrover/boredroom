@@ -19,7 +19,7 @@
 <body class="page-{{.Page}}" data-view="{{if .Compact}}list{{else}}poster{{end}}" hx-headers='{"X-Requested-By": "page"}'>
 <header class="top">
   <a class="brand" href="/">{{.AppName}}<svg viewBox="0 0 32 46" aria-hidden="true"><path d="M4 14L17 3M9 23L28 20M6 33L19 42" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>{{if .Env}} <span class="env env-{{.Env}}">{{.Env}}</span>{{end}}</a>
-  <nav><a href="/"{{if eq .Page "home"}} aria-current="page"{{end}}>Home</a><a href="/play"{{if eq .Page "learn"}} aria-current="page"{{end}}>Play</a><a href="/games"{{if or (eq .Page "games") (eq .Page "boards") (eq .Page "daily") (eq .Page "chain")}} aria-current="page"{{end}}>Games</a><a href="/browse"{{if eq .Page "browse"}} aria-current="page"{{end}}>Browse</a><a href="/me"{{if eq .Page "me"}} aria-current="page"{{end}}>Progress</a><a href="/saved"{{if eq .Page "saved"}} aria-current="page"{{end}}>Saved</a><a href="/settings"{{if eq .Page "settings"}} aria-current="page"{{end}} aria-label="Settings" title="Settings"><svg class="settings-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 6h3m6 0h11M2 18h11m6 0h3"/><circle cx="8" cy="6" r="3"/><circle cx="16" cy="18" r="3"/></svg></a></nav>
+  <nav><a href="/"{{if eq .Page "home"}} aria-current="page"{{end}}>Home</a><a href="/play"{{if eq .Page "learn"}} aria-current="page"{{end}}>Play</a><a href="/games"{{if or (eq .Page "games") (eq .Page "boards") (eq .Page "daily") (eq .Page "chain") (eq .Page "higher")}} aria-current="page"{{end}}>Games</a><a href="/browse"{{if eq .Page "browse"}} aria-current="page"{{end}}>Browse</a><a href="/me"{{if eq .Page "me"}} aria-current="page"{{end}}>Progress</a><a href="/saved"{{if eq .Page "saved"}} aria-current="page"{{end}}>Saved</a><a href="/settings"{{if eq .Page "settings"}} aria-current="page"{{end}} aria-label="Settings" title="Settings"><svg class="settings-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 6h3m6 0h11M2 18h11m6 0h3"/><circle cx="8" cy="6" r="3"/><circle cx="16" cy="18" r="3"/></svg></a></nav>
 </header>
 <main>
 {{if eq .Page "learn"}}{{if .Panels}}{{template "play-launch" .}}{{else}}{{template "stage" .Stage}}{{end}}
@@ -31,6 +31,7 @@
 {{else if eq .Page "intake"}}{{template "intake" .}}
 {{else if eq .Page "daily"}}{{template "outline" .}}
 {{else if eq .Page "chain"}}{{template "chain" .}}
+{{else if eq .Page "higher"}}{{template "higher" .}}
 {{else if eq .Page "games"}}{{template "games" .}}
 {{else if eq .Page "boards"}}{{template "boards" .}}
 {{else if eq .Page "settings"}}{{template "settings" .}}

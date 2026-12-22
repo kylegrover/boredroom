@@ -416,7 +416,7 @@ func (e *Engine) LearnerSummary() (*Summary, error) {
 	rows, err := e.DB.Query(`SELECT c.id, cc.concept_id, m.state, m.due, m.stability FROM card c
 		JOIN card_concept cc ON cc.card_id=c.id
 		LEFT JOIN d_card_memory m ON m.card_id=c.id
-		WHERE c.status='active' ORDER BY c.id, cc.weight DESC, cc.concept_id`)
+		WHERE c.status='active' AND c.schedule<>'never' ORDER BY c.id, cc.weight DESC, cc.concept_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -597,7 +597,7 @@ func validateDirect(tx *model.Tx, ev *ledger.Event) error {
 
 // AppendEvent writes an event for an API client, as that client's actor.
 func (e *Engine) AppendEvent(actor string, ev *ledger.Event) (string, error) {
-	if !appendable[ev.Verb] && !strings.HasPrefix(ev.Verb, "x.") || strings.HasPrefix(ev.Verb, "x.chain.") {
+	if !appendable[ev.Verb] && !strings.HasPrefix(ev.Verb, "x.") || strings.HasPrefix(ev.Verb, "x.chain.") || strings.HasPrefix(ev.Verb, "x.higher.") {
 		return "", fmt.Errorf("verb %q can't be written directly", ev.Verb)
 	}
 	copyEvent := *ev

@@ -1,0 +1,32 @@
+{{define "higher-link"}}
+<section class="panel daily-link higher-link">
+<div><span class="eyebrow">Higher or lower · {{.Offer.Measure}}</span><h2 class="hub-title">{{if .Open}}{{.Open.Progress.Right}} right so far{{else}}Which one is bigger?{{end}}</h2>{{if .Best}}<span class="hint">Best run: {{.Best}}</span>{{end}}</div>
+{{with .Open}}<a class="button primary" href="/higher/{{.ID}}">Resume ↗</a>{{else}}<form method="post" action="/higher"><button class="primary">Play ↗</button></form>{{end}}
+</section>
+{{end}}
+
+{{define "higher"}}
+<link rel="stylesheet" href="/static/daily.css?v={{.Asset}}">
+<a href="/games">← All games</a>
+{{with .Higher}}{{$h := .Run}}{{$p := $h.Progress}}
+<article class="outline higher">
+<header><div class="eyebrow">Higher or lower</div><h1>{{$h.Measure}}</h1></header>
+<div class="outline-play">
+<div class="outline-status"><b>{{$p.Right}} right{{if gt $p.Streak 2}} · {{$p.Streak}} in a row{{end}}</b><span>{{if $p.End}}Best run: {{.Best}}{{else}}{{$h.Remaining}} {{if eq $h.Remaining 1}}miss{{else}}misses{{end}} left · Best {{.Best}}{{end}}</span></div>
+<p class="higher-said {{if $p.Guess}}{{if $p.Hit}}hit{{else}}miss{{end}}{{end}}" role="status">{{if $p.Guess}}{{if $p.Hit}}Right!{{else}}Not this time.{{end}} {{$h.Known.Name}}: {{roughly $h.Known.Value}}.{{else}}Is the second one higher or lower?{{end}}</p>
+{{if $p.End}}
+<h2>{{$p.End}}</h2>
+<div class="row"><form method="post" action="/higher"><button class="primary" autofocus>Play again</button></form><form method="post" action="/surprise"><button class="secondary">Surprise me ✦</button></form><a class="button quiet" href="/games">All games</a></div>
+<ol class="higher-seen">{{range $i,$it := $h.Seen}}<li{{if $h.Missed $i}} class="missed"{{end}}>{{with $it.Image}}<img src="{{.}}" alt="" loading="lazy">{{end}}<span>{{$it.Name}}</span><b>{{roughly $it.Value}}</b></li>{{end}}</ol>
+{{else}}
+<form method="post" action="/higher/{{$h.ID}}" class="higher-pair">
+<input type="hidden" name="turn" value="{{$p.Turn}}">
+{{with $h.Known}}<section class="higher-card">{{with .Image}}<img src="{{.}}" alt="">{{end}}<strong>{{.Name}}</strong><b class="higher-value">{{roughly .Value}}</b></section>{{end}}
+{{with $h.Next}}<section class="higher-card next">{{with .Image}}<img src="{{.}}" alt="">{{end}}<strong>{{.Name}}</strong>
+<div class="higher-buttons"><button name="guess" value="higher" class="primary" data-key="ArrowUp">▲ Higher</button><button name="guess" value="lower" class="primary" data-key="ArrowDown">▼ Lower</button></div></section>{{end}}
+</form>
+<script src="/static/higher.js?v={{$.Asset}}" defer></script>
+{{end}}
+{{with $h.Source}}<p class="hint higher-source">{{.}} Rounded.</p>{{end}}
+</div></article>
+{{end}}{{end}}
