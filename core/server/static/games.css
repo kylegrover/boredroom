@@ -30,6 +30,9 @@ a.deck:hover { background: var(--sun); }
 .tile .guess button { padding: .5rem .75rem; }
 .batch { max-width: 620px; margin-inline: auto; text-align: center; }
 .batch img { height: min(22vh, 12rem); margin-block: 1rem; }
+/* Photos need more room than flags and icons. */
+.tile img:is([src*=".jpg"], [src*=".jpeg"], [src*=".webp"]) { height: 9rem; }
+.batch img:is([src*=".jpg"], [src*=".jpeg"], [src*=".webp"]) { height: min(27vh, 16rem); }
 .batch strong, .copy-key { display: block; font-size: clamp(1.5rem, 5vw, 2.3rem); margin: .4em 0; }
 .copy-key { background: var(--sun); padding: .3em; border-radius: .45em; font-weight: 750; }
 .batch .guess { font-size: 1.15rem; margin-top: 1rem; }
@@ -59,6 +62,7 @@ a.deck:hover { background: var(--sun); }
 .pairs input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .pairs span { display: grid; place-items: center; width: 100%; min-height: 4.25rem; padding: .5rem; border: 2px solid var(--line); border-radius: .85rem; background: var(--card); text-align: center; font-weight: 700; overflow-wrap: anywhere; }
 .pairs img { max-width: 100%; height: 3rem; object-fit: contain; filter: drop-shadow(0 1px 2px #17151333); }
+.pairs img:is([src*=".jpg"], [src*=".jpeg"], [src*=".webp"]) { height: 4.75rem; }
 .pairs input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
 .pairs input:checked + span { background: var(--sun); border-color: var(--fg); }
 .pairs input:disabled + span { background: #ccefd9; border-color: transparent; color: #064f32; cursor: default; opacity: .55; }
