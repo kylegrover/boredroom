@@ -3,6 +3,7 @@ package session
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -122,6 +123,13 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	if err != nil {
 		return nil, err
 	}
+	learnFirst := config.Strings(x, "session.learn_first")
+	var met map[string]bool
+	if len(learnFirst) > 0 {
+		if met, err = Met(x); err != nil {
+			return nil, err
+		}
+	}
 	missed, err := gameMisses(x, now)
 	if err != nil {
 		return nil, err
@@ -235,6 +243,10 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 			sc.score = w + rnd.Float64()*0.3
 			light = append(light, sc)
 		case !c.hasMem:
+			// Taught before tested: Learn a batch introduces these.
+			if tmpl.GameDeck != "" && c.schedule == "srs" && !met[c.id] && slices.ContainsFunc(learnFirst, c.under) {
+				continue
+			}
 			if !prereqsMet(c, prereqs, skill) {
 				continue
 			}

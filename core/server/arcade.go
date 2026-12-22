@@ -69,7 +69,16 @@ func (s *Server) arcadeTiles() ([]arcadeTile, error) {
 	})
 	var out []arcadeTile
 	used := map[string]bool{}
-	for _, id := range ids[:min(2, len(ids))] {
+	learn, err := s.E.LearnNext("")
+	if err != nil {
+		return nil, err
+	}
+	if learn != nil {
+		used["batch"] = true
+		out = append(out, arcadeTile{Title: "Learn something new", Detail: learn.Title, Deck: learn.ID, Mode: "batch"})
+		ids = slices.DeleteFunc(ids, func(id string) bool { return id == learn.ID })
+	}
+	for _, id := range ids[:min(2-len(out), len(ids))] {
 		d := decks[id]
 		best := ""
 		for _, m := range gameModes {

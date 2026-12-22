@@ -303,6 +303,7 @@ type closing struct {
 	// Misses are this round's wrong answers and reveals, for a quick look back.
 	Misses []engine.RoundMiss
 	More   int
+	Learn  *engine.Deck // a deck with something new to teach first
 }
 
 func (s *Server) render(w http.ResponseWriter, name string, data any) error {
@@ -384,6 +385,12 @@ func (s *Server) closingFor(sid string) (*stageData, error) {
 		if sum.Limits.DueNow == 0 && sum.Limits.AllowedNew == 0 {
 			c.Message = "You're caught up for today. Anything more would be ahead of schedule."
 		}
+	}
+	if c.Learn, err = s.E.LearnNext(st.Topic); err != nil {
+		return nil, err
+	}
+	if c.Learn != nil && c.Answered == 0 && (st.Reason == "empty" || st.Reason == "caught-up") {
+		c.Message = "Nothing to check yet. Meet a few first, and a later round will ask what stuck."
 	}
 	switch st.Reason {
 	case "empty":

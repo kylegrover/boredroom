@@ -136,6 +136,7 @@
 </ul>{{if $c.More}}<p class="hint">…and {{$c.More}} more. They'll come back around.</p>{{else}}<p class="hint">They'll come back around soon.</p>{{end}}</details>{{end}}
 {{if $c.Message}}<p class="hint">{{$c.Message}}</p>{{end}}
 <div class="row">
+{{with $c.Learn}}<form method="post" action="/games"><input type="hidden" name="deck" value="{{.ID}}"><button class="primary" name="mode" value="batch">Learn a few new ones: {{.Title}}</button></form>{{end}}
 <button class="secondary" hx-post="/session" hx-vals='{"extra":"1","topic":"{{$c.Topic}}"}' hx-target="#stage" hx-swap="outerHTML">One more round</button>
 <a class="button quiet" href="/">Home</a>
 <a class="button quiet" href="/me">See your progress</a>

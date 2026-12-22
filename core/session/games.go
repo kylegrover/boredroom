@@ -36,6 +36,27 @@ func gameMisses(x ledger.Execer, now time.Time) (map[string]int64, error) {
 	return out, rows.Err()
 }
 
+// Met lists the cards whose note has been taught or tried: copied in Learn a
+// batch, answered or revealed, in any direction and at any time.
+func Met(x ledger.Execer) (map[string]bool, error) {
+	rows, err := x.Query(`SELECT DISTINCT c.id FROM event e JOIN card c ON e.note_id=c.note_id
+ WHERE e.verb IN (?,?) OR (e.verb=? AND json_extract(e.data,'$.display')='copy')`,
+		ledger.Answered, ledger.Revealed, ledger.GameShown)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 func gamePractice(x ledger.Execer, now time.Time) (map[string]int64, error) {
 	rows, err := x.Query(`SELECT c.id,max(e.ts) FROM event e JOIN card c ON e.note_id=c.note_id
  WHERE e.verb IN (?,?) AND e.ts>=? GROUP BY c.id`, ledger.GameShown, ledger.GameTurn, now.AddDate(0, 0, -7).UnixMilli())

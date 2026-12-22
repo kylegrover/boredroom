@@ -316,6 +316,7 @@ case, punctuation and accents, not arbitrary typos. Keep directions separate.
 - Learn a batch: copy two items, then alternate recall with introductions
   up to five. A miss brings back the copy step before another try. Two
   consecutive recalls of an item finish it.
+  Cards you haven't met yet are dealt first.
 - Match pairs: two to five prompts and shuffled answers, no clock. Only
   distinct prompts with unambiguous displayed answers play together. The
   board order is pinned at start. Pair turns record the selected answer
@@ -335,6 +336,12 @@ later new check expires after a week. A missed Batch recall or explicit Sprint
 guess can also bring a learned card forward for a regular check within that
 week, after overdue cards. This applies only to the attempted direction, not
 the reverse. Only regular checks can earn intervals.
+
+To teach before testing, list topics in `session.learn_first`. New game-deck
+cards there stay out of rounds until Learn a batch, an answer or a reveal
+has introduced the note in either direction. Home and the end of a round
+offer the next batch, in the order the topics are listed. The first regular
+check comes after the usual cooldown.
 
 ### Daily outline
 

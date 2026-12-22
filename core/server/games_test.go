@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"io"
 	"net/url"
 	"strconv"
 	"strings"
@@ -233,5 +234,33 @@ func TestGamesPage(t *testing.T) {
 	}
 	if _, page, _ := get(t, ts, path); !strings.Contains(page, "5 / 5") || !strings.Contains(page, "Best 10") {
 		t.Fatal("missing streak or score")
+	}
+}
+
+// With a learn-first topic, Home and the end of a round offer the next batch.
+func TestLearnFirstOffers(t *testing.T) {
+	e, ts := setup(t)
+	b := boardBatch()
+	b.Kinds[0].Templates["name"] = catalog.TemplateSpec{GameDeck: "Names", Exercise: "typed", Prompt: "{{key}}", Answer: "{{name}}", Concepts: []catalog.ConceptRef{{ID: "test.names", Weight: 1}}}
+	if _, err := e.ApplyBatch("me", "agent:test", b); err != nil {
+		t.Fatal(err)
+	}
+	if _, page, _ := get(t, ts, "/"); strings.Contains(page, "Learn something new") {
+		t.Fatal("lesson offered with no topics set")
+	}
+	if _, err := e.SetConfig("me", map[string]any{"session.learn_first": []any{"test.names"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, page, _ := get(t, ts, "/"); strings.Count(page, "Learn something new") != 1 {
+		t.Fatal("no lesson tile on Home")
+	}
+	res, err := ts.Client().PostForm(ts.URL+"/session", url.Values{"topic": {"test.names"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	page, _ := io.ReadAll(res.Body)
+	if !strings.Contains(string(page), "Learn a few new ones: Names") || !strings.Contains(string(page), "Meet a few first") {
+		t.Fatalf("an empty round didn't offer the lesson: %d %.300s", res.StatusCode, page)
 	}
 }

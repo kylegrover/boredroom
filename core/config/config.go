@@ -26,6 +26,7 @@ var Defaults = map[string]any{
 	"session.daily_due_target": 40.0,
 	"session.new_per_day":      20.0,
 	"session.target_success":   []any{0.70, 0.85},
+	"session.learn_first":      []any{},
 	"session.resume_minutes":   30.0,
 	"session.default_interest": 0.5,
 	"memory.desired_retention": 0.90,
@@ -54,6 +55,7 @@ var Help = map[string]string{
 	"session.daily_due_target": "keep tomorrow's predicted due count under this before adding new cards",
 	"session.new_per_day":      "most new cards to introduce in one day",
 	"session.target_success":   "predicted success band for new and frontier cards",
+	"session.learn_first":      "topics whose new game-deck cards wait for Learn a batch before rounds ask them, e.g. [music.chords]",
 	"session.resume_minutes":   "reopening the page within this many minutes continues the last session",
 	"session.default_interest": "weight for subjects not listed under interests",
 	"memory.desired_retention": "FSRS target recall probability",
@@ -299,10 +301,10 @@ func Validate(key string, v any) error {
 		if !ok {
 			return fmt.Errorf("%s must be a list", key)
 		}
-		if key == "home.panels" {
+		if key == "home.panels" || key == "session.learn_first" {
 			for _, e := range l {
 				if s, ok := e.(string); !ok || s == "" {
-					return fmt.Errorf("home.panels must be a list of panel names")
+					return fmt.Errorf("%s must be a list of names", key)
 				}
 			}
 		}

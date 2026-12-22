@@ -5,8 +5,10 @@ import (
 	"strings"
 
 	"github.com/kylegrover/boredroom/core/catalog"
+	"github.com/kylegrover/boredroom/core/config"
 	"github.com/kylegrover/boredroom/core/exercise"
 	"github.com/kylegrover/boredroom/core/ledger"
+	"github.com/kylegrover/boredroom/core/session"
 	"github.com/kylegrover/boredroom/plugins/interest"
 )
 
@@ -30,7 +32,8 @@ type GameItem struct {
 
 type deckCard struct {
 	id       string
-	played   bool
+	met      bool
+	prior    float64
 	concepts []catalog.ConceptRef
 }
 
@@ -39,8 +42,11 @@ func (e *Engine) decks(x ledger.Execer) (map[string]Deck, map[string][]*deckCard
 	if err != nil {
 		return nil, nil, err
 	}
-	rows, err := x.Query(`SELECT n.kind_id,c.template,c.id,cc.concept_id,cc.weight,
- EXISTS(SELECT 1 FROM event WHERE card_id=c.id AND verb IN ('presented','game.shown'))
+	met, err := session.Met(x)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err := x.Query(`SELECT n.kind_id,c.template,c.id,cc.concept_id,cc.weight,coalesce(c.difficulty_prior,0)
  FROM card c JOIN note n ON n.id=c.note_id JOIN card_concept cc ON cc.card_id=c.id
  WHERE c.status='active' AND n.status='active' AND c.schedule='srs' AND c.exercise IN ('typed','reveal')
  ORDER BY c.id,cc.concept_id`)
@@ -52,14 +58,14 @@ func (e *Engine) decks(x ledger.Execer) (map[string]Deck, map[string][]*deckCard
 	for rows.Next() {
 		var kind, name, id string
 		var r catalog.ConceptRef
-		var played bool
-		if err := rows.Scan(&kind, &name, &id, &r.ID, &r.Weight, &played); err != nil {
+		var prior float64
+		if err := rows.Scan(&kind, &name, &id, &r.ID, &r.Weight, &prior); err != nil {
 			return nil, nil, err
 		}
 		key := kind + "#" + name
 		g := groups[key]
 		if len(g) == 0 || g[len(g)-1].id != id {
-			g = append(g, &deckCard{id: id, played: played})
+			g = append(g, &deckCard{id: id, met: met[id], prior: prior})
 			groups[key] = g
 		}
 		c := g[len(g)-1]
@@ -93,6 +99,48 @@ func (e *Engine) GameDecks() (map[string]Deck, error) {
 	return d, err
 }
 
+// LearnNext suggests the deck to learn from next: one with cards not met yet
+// under session.learn_first (and under topic, if given), in the order topics
+// are listed there, easiest direction first. Count is how many are waiting.
+// Nil means there is nothing to teach.
+func (e *Engine) LearnNext(topic string) (*Deck, error) {
+	first := config.Strings(e.DB, "session.learn_first")
+	if len(first) == 0 {
+		return nil, nil
+	}
+	decks, groups, err := e.decks(e.DB)
+	if err != nil {
+		return nil, err
+	}
+	var best *Deck
+	var bestPrior float64
+	bestRank := len(first)
+	for key, d := range decks {
+		var waiting int
+		var prior float64
+		rank := len(first)
+		for _, c := range groups[key] {
+			under := func(t string) bool {
+				return slices.ContainsFunc(c.concepts, func(r catalog.ConceptRef) bool { return r.ID == t || strings.HasPrefix(r.ID, t+".") })
+			}
+			at := slices.IndexFunc(first, under)
+			if !c.met && at >= 0 && (topic == "" || under(topic)) {
+				waiting++
+				rank = min(rank, at)
+				prior += c.prior
+			}
+		}
+		if waiting == 0 {
+			continue
+		}
+		prior /= float64(waiting)
+		if best == nil || rank < bestRank || rank == bestRank && (prior < bestPrior || prior == bestPrior && key < best.ID) {
+			best, bestPrior, bestRank = &Deck{key, d.Title, waiting}, prior, rank
+		}
+	}
+	return best, nil
+}
+
 func (e *Engine) drawGame(x ledger.Execer, key, mode string) (Deck, []GameItem, error) {
 	decks, groups, err := e.decks(x)
 	if err != nil {
@@ -111,10 +159,10 @@ func (e *Engine) drawGame(x ledger.Execer, key, mode string) (Deck, []GameItem, 
 	if mode == "batch" {
 		limit = 5
 		slices.SortStableFunc(cards, func(a, b *deckCard) int {
-			if a.played == b.played {
+			if a.met == b.met {
 				return 0
 			}
-			if a.played {
+			if a.met {
 				return 1
 			}
 			return -1
