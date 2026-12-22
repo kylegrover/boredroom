@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/kylegrover/boredroom/core/engine"
+	"github.com/kylegrover/boredroom/core/ledger"
 )
 
 // Map games on the same regions: name every place by typing it, or erase
@@ -23,6 +24,8 @@ type boardsData struct {
 	Erase bool
 	// Places is the game's answer list for the page script.
 	Places template.JS
+	// Run identifies this deal, so saving it twice records it once.
+	Run string
 }
 
 func (s *Server) handleBoards(w http.ResponseWriter, r *http.Request) error {
@@ -65,23 +68,22 @@ func (s *Server) boardPage(w http.ResponseWriter, r *http.Request, erase bool) e
 		return err
 	}
 	d := s.base("boards")
-	d.Boards = &boardsData{Game: g, Places: template.JS(places), Erase: erase}
+	d.Boards = &boardsData{Game: g, Places: template.JS(places), Erase: erase, Run: ledger.NewID()}
 	return s.render(w, "layout", d)
 }
 
 func (s *Server) handleBoardFinish(w http.ResponseWriter, r *http.Request) error {
 	slug := r.PathValue("slug")
 	secs, _ := strconv.Atoi(r.FormValue("seconds"))
-	var found []string
-	if f := strings.TrimSpace(r.FormValue("found")); f != "" {
-		found = strings.Split(f, ",")
+	mode := r.FormValue("mode")
+	run := engine.BoardRun{Run: r.FormValue("run"), Board: slug, Mode: mode, Seconds: secs, GaveUp: r.FormValue("gave_up") == "1"}
+	if f := r.FormValue("places"); f != "" {
+		run.Places = strings.Split(f, ",")
 	}
-	mode := engine.BoardName
-	if r.FormValue("mode") == engine.BoardErase {
-		mode = engine.BoardErase
+	if err := json.Unmarshal([]byte(r.FormValue("turns")), &run.Turns); err != nil {
+		return userError{errors.New("this map game can't be saved; reload the page")}
 	}
-	wrong, _ := strconv.Atoi(r.FormValue("wrong"))
-	sc, err := s.E.FinishBoard("me", slug, mode, found, secs, wrong, r.FormValue("gave_up") == "1")
+	sc, err := s.E.FinishBoard("me", run)
 	if errors.Is(err, engine.ErrNoBoard) {
 		http.NotFound(w, r)
 		return nil

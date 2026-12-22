@@ -29,6 +29,7 @@ func openAt(t *testing.T, dir string) *engine.Engine {
 	clock := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	e.Now = func() time.Time { clock = clock.Add(7 * time.Second); return clock }
 	e.Rand = rand.New(rand.NewPCG(1, 2))
+	e.Runner.OnCommit = knownEvents(t)
 	return e
 }
 

@@ -53,7 +53,8 @@ func TestWorldMap(t *testing.T) {
 	for _, p := range w.Places {
 		ids[p.Name] = p.ID
 	}
-	if _, err := e.FinishBoard("me", "inner-sea", engine.BoardName, []string{ids["Arland"]}, 9, 0, true); err != nil {
+	if _, err := e.FinishBoard("me", engine.BoardRun{Run: ledger.NewID(), Board: "inner-sea", Mode: engine.BoardName, GaveUp: true,
+		Places: []string{ids["Arland"], ids["Bovaria"], ids["Côte Caldera"]}, Turns: []engine.BoardTurn{{Do: "name", Place: ids["Arland"]}}}); err != nil {
 		t.Fatal(err)
 	}
 	place := w.Layers[0].ID
@@ -62,7 +63,11 @@ func TestWorldMap(t *testing.T) {
 	// Games saved before "got" existed say the same thing.
 	old := &ledger.Event{Verb: engine.BoardFinished}
 	old.SetData(map[string]any{"board": "far-reaches", "found": 1, "total": 2, "missed": []string{ids["Yon"]}})
-	if _, err := e.AppendEvent("me", old); err != nil {
+	if _, err := e.AppendEvent("me", old); err == nil {
+		t.Fatal("a client forged a map game")
+	}
+	old.Actor, old.TS = "me", e.Now().UnixMilli()
+	if err := ledger.Append(e.DB, old); err != nil {
 		t.Fatal(err)
 	}
 	want("Zed", place, engine.WorldMet)

@@ -167,6 +167,9 @@ func (e *Engine) ApplyBatch(actor, sourceID string, b catalog.NoteBatch) (catalo
 }
 
 func (e *Engine) publish(tx *model.Tx, actor, source string, b catalog.NoteBatch, draftID string) (catalog.Stats, error) {
+	if err := b.Validate(); err != nil {
+		return catalog.Stats{}, err
+	}
 	ev := &ledger.Event{Actor: actor, Verb: ledger.Proposed, TS: e.Now().UnixMilli(), RefID: draftID}
 	if err := e.Cat.EnsureSource(tx, source, batchSourceType(source), "", "", ev.TS); err != nil {
 		return catalog.Stats{}, err
@@ -208,7 +211,11 @@ func (e *Engine) replayCatalog(tx *sql.Tx) error {
 				if ev.V != 2 {
 					return fmt.Errorf("unsupported pack event version %d", ev.V)
 				}
-				_, err := e.applyRevision(tx, d, ev.TS)
+				hash, err := recordedRevision(ev.Data)
+				if err != nil {
+					return err
+				}
+				_, err = e.applyRevision(tx, d, hash, ev.TS)
 				return err
 			case "batch":
 				if d.Batch == nil || d.Source == "" {

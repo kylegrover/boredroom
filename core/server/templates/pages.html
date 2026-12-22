@@ -114,6 +114,11 @@
 {{range .Defaults}}<tr><td><code>{{.Key}}</code></td><td><code>{{.Value}}</code></td><td>{{.Help}}</td></tr>{{end}}
 </tbody></table>
 </details>
+<h2>Your data</h2>
+<ul class="your-data">
+<li><a href="/data/copy.db" download>Download everything</a> <span class="hint">One file with your history, content, pictures and settings. <code>{{.AppName}} restore</code> turns it back into a working copy. Keep it private.</span></li>
+<li><a href="/data/history.jsonl" download>Download your history as text</a> <span class="hint">Every answer and change, one per line, to read or use in another program. It can’t be restored.</span></li>
+</ul>
 <h2>Content</h2>
 <ul class="sources">{{range .Sources}}<li><b>{{.ID}}</b> {{.Version}}: {{.Notes}} notes</li>{{end}}</ul>
 <p class="hint">Install or remove packs on the server with <code>{{.AppName}} pack</code>.</p>

@@ -34,14 +34,14 @@ function game(names) {
   root.querySelectorAll = sel => shapes.filter(s => sel.includes('"' + s['data-place'] + '"'));
   vm.runInNewContext(script, {
     document: {getElementById}, CSS: {escape: String}, Math: Object.assign(Object.create(Math), {random: () => 0.999}),
-    setInterval() {}, clearInterval() {}, setTimeout() {},
+    window: {}, setInterval() {}, clearInterval() {}, setTimeout() {},
   });
   return {
     get target() { return fields['erase-target'].textContent; },
     get count() { return Number(fields['board-found'].textContent); },
     get wrong() { return Number(fields['erase-wrong'].textContent || 0); },
     get message() { return fields['board-message'].textContent; },
-    get saved() { return fields['board-found-ids'].value; },
+    get turns() { return JSON.parse(fields['board-turns'].value).map(t => [t.do, names[t.place], names[t.got]].filter(Boolean).join(' ')); },
     get done() { return !fields['board-done'].hidden; },
     click(name) { const i = names.indexOf(name); map.click({target: shapes[i]}); },
     skip() { fields['erase-skip'].click(); },
@@ -87,6 +87,22 @@ test('skip sends the place to the back; clearing everything finishes', () => {
   g.click(first);
   assert.ok(g.done);
   assert.equal(g.count, 2);
-  assert.equal(g.saved.split(',').length, 2);
+  const second = names.find(n => n !== first);
+  assert.deepEqual(g.turns, [`skip ${first}`, `pick ${second} ${second}`, `pick ${first} ${first}`]);
   assert.match(g.message, /Map erased/);
+});
+
+test('a place already shown keeps its ring after a skip', () => {
+  const names = ['Arland', 'Bovaria'];
+  const g = game(names);
+  const first = g.target, other = names.find(n => n !== first);
+  g.click(other); g.click(other); g.click(other);
+  g.skip();
+  assert.ok(!g.ringed());
+  g.click(other);
+  assert.equal(g.target, first);
+  assert.ok(g.ringed());
+  g.click(first);
+  assert.ok(g.done);
+  assert.deepEqual(g.turns.slice(3), [`skip ${first}`, `pick ${other} ${other}`, `pick ${first} ${first}`]);
 });

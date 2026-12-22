@@ -228,6 +228,7 @@ type Filter struct {
 	CardID    string
 	ConceptID string
 	SessionID string
+	Live      bool // leave out voided events
 	Limit     int
 	Desc      bool
 }
@@ -237,6 +238,9 @@ func List(x Execer, f Filter) ([]*Event, error) {
 	q := `SELECT ` + cols + ` FROM event WHERE 1=1`
 	var args []any
 	add := func(cond string, v ...any) { q += " AND " + cond; args = append(args, v...) }
+	if f.Live {
+		add(Live)
+	}
 	if f.After != "" {
 		add("id > ?", f.After)
 	}

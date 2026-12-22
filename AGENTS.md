@@ -41,6 +41,10 @@ API and the code layout.
   (`core/ledger`, no UPDATE or DELETE). Derived state lives in projections
   that `boredroom rebuild` recomputes from events. New state needs an event
   type and a projection, not a mutable table.
+- Old events must stay readable forever. To change a payload, add a version to
+  `EventVersions` (`core/engine/doctor.go`), keep reading the old one, and add
+  a new fixture under `core/engine/testdata/history`. Never edit an existing one.
+  Put stricter authoring checks in `Validate`, which replay doesn't call.
 - Content (kinds, concepts, notes) arrives at runtime through the page, the API
   (`PUT /api/v1/catalog/{source}`) or a pack import, and is stored as events.
 - Keep `gofmt` clean. Line endings are LF (`.gitattributes`); `.ps1` files are CRLF.

@@ -68,6 +68,8 @@ func usage() string {
   token list | token revoke <id>
   backup                     write a separate, timestamped database snapshot
   restore <snapshot.db> --data <new-folder>   verify and restore into a new instance
+  doctor [snapshot.db]       check that all history still reads the same with this build;
+                             works on a private copy and changes nothing
   export [folder]            write the whole ledger as JSONL
   rebuild [catalog]          rebuild projections (with catalog: the catalog too) from the ledger
   unit                       print a systemd unit for this install
@@ -135,6 +137,9 @@ func run(args []string) error {
 		}
 		fmt.Printf("restored and rebuilt in %s; use --data to select this instance\n", *dataDir)
 		return nil
+	}
+	if cmd == "doctor" {
+		return cmdDoctor(words, *dataDir)
 	}
 	if cmd == "init" {
 		if err := os.MkdirAll(*dataDir, 0o750); err != nil {

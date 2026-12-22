@@ -132,6 +132,7 @@ boredroom config show|export|import|set|edit
 boredroom token create|list|revoke
 boredroom backup                write a separate timestamped database snapshot
 boredroom restore <snapshot.db> --data <new-folder>  restore and verify a new instance
+boredroom doctor [snapshot.db]  check that all history still reads the same
 boredroom export                write the ledger as JSONL
 boredroom rebuild [catalog]     recompute everything from the ledger
 boredroom unit                  print the systemd unit
@@ -155,6 +156,17 @@ binary, environment file, secrets and external resources separately.
   Manual and `pre-migrate-*.db` copies are never pruned automatically.
   Snapshots use a temporary file and a hard link to publish without
   overwriting an earlier copy. Use a local filesystem supporting hard links.
+
+- **Settings → Your data** downloads the same kind of snapshot from the page,
+  and the JSONL history for reading elsewhere. Anyone who can reach the page
+  can download them.
+
+**Check that nothing broke.** `boredroom doctor` takes a snapshot, rebuilds a
+private copy from the ledger alone with the current binary, and compares every
+derived table. It also follows the links events hold to cards, notes, sessions,
+places and topics, and lists event versions this build can't read. It exits 1
+on a problem and never changes the instance. Run a new binary's `doctor` on a
+snapshot before upgrading.
 
 **Restore drill.** Use a trusted standalone snapshot and a new folder under
 an existing parent. Do not run `init` there first. For example, after copying
@@ -386,9 +398,9 @@ by what the ledger shows. The map's own cards are one layer; any other kind
 adds layers, one per subject, when at least half its notes are named after
 places on the map. Each place is one of: right last time, right but due again,
 missed last time, met but not checked, or not tried yet. Only independent
-answers count as right or missed. Finished map games mark the places found as
-met; their `missed` list includes places never touched, so it is not read as
-a mistake. Viewing the map records nothing.
+answers count as right or missed. Finished map games mark places found, shown
+or pointed out as met, and places not reached stay untried. Viewing the map
+records nothing.
 
 `/world/{note id}` is a page for one place: its standing in each layer, the
 facts from its notes (folded, since they are answers), land neighbours when a
@@ -448,10 +460,14 @@ never overlaps a close neighbour.
 boards, e.g. `groups: {Coast: [North, South]}`. Full names fill in as you
 type. For spelling variants or a name that starts another, press Enter or
 Check. A kind's `aliases` field adds alternative names. Giving up shows the
-rest. A finished game is saved as an unscored `x.board.finished` event with
-the places found and missed and the time (erasing adds `mode: erase` and the
-wrong clicks; best results are kept per mode); it never touches answers, skill or
-the review schedule. Looking at a map writes nothing.
+rest. A game is saved once, when it ends, as an unscored `x.board.finished`
+event (`v: 2`): the places on the map, every move in order (picks with the
+place clicked, skips, names, wrong guesses, hints) and the result. `got` was
+found, `missed` was asked for and shown after three wrong clicks, `hinted` was
+pointed out, and `left` was not reached, skipped or not named. Version 1 events
+have only a summary whose `missed` mixes the last three. Best results are kept
+per mode. Games never touch answers, skill or the review schedule. Looking at
+a map, or leaving before the end, writes nothing.
 
 ### Card notes
 
@@ -573,7 +589,7 @@ A pack defines content as files: a folder with `manifest.yaml`,
 `notes.jsonl` (required; an empty file means no notes) and optional images
 under `assets/`. Run `boredroom pack add <folder>` to import it. Run it again
 to update changed notes. An import that would retire notes the folder no
-longer has is refused unless you pass `--allow-retire`, so a broken build
+longer has, or cards whose template is gone, is refused unless you pass `--allow-retire`, so a broken build
 can't quietly take a subject out of play. Starting the server does not import
 changes.
 

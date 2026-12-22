@@ -141,6 +141,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /maps/{slug}/erase", s.page(s.handleErase))
 	m.HandleFunc("POST /maps/{slug}", s.page(s.handleBoardFinish))
 	m.HandleFunc("GET /settings", s.page(s.handleSettings))
+	m.HandleFunc("GET /data/copy.db", s.page(s.downloadCopy))
+	m.HandleFunc("GET /data/history.jsonl", s.page(s.downloadHistory))
 	m.HandleFunc("POST /settings", s.page(s.handleSettingsSave))
 	m.HandleFunc("POST /settings/quick", s.page(s.handleQuickSettings))
 	m.HandleFunc("GET /packs/{pack}/{file...}", s.handlePackAsset)

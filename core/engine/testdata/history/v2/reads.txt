@@ -1,0 +1,486 @@
+== boards
+[
+ {
+  "slug": "island",
+  "title": "island",
+  "concept": "demo.map",
+  "places": 5,
+  "best": {
+   "found": 4,
+   "total": 5,
+   "seconds": 40,
+   "at": 1772442560000
+  },
+  "plays": 2,
+  "erase_best": {
+   "found": 1,
+   "total": 5,
+   "seconds": 30,
+   "wrong": 1,
+   "at": 1772442588000
+  },
+  "erase_plays": 2
+ }
+]
+== world
+{
+ "Layers": [
+  {
+   "ID": "demo.map",
+   "Title": "Compass",
+   "Counts": {
+    "met": 5
+   }
+  }
+ ],
+ "Places": [
+  {
+   "ID": "demo:gull-rock",
+   "Name": "Islet",
+   "Shape": "M21 -2L22 -4L24 -3L23 -1Z",
+   "X": 22.5,
+   "Y": -2.5,
+   "Small": false,
+   "States": {
+    "demo.map": "met"
+   },
+   "Notes": [
+    "demo:gull-rock"
+   ]
+  },
+  {
+   "ID": "demo:eastvale",
+   "Name": "Northeast",
+   "Shape": "M10 -10L14 -9L15 -7L18 -8L20 -6L16 -5L14 -6L10 -5L9 -7Z",
+   "X": 14.5,
+   "Y": -7.5,
+   "Small": false,
+   "States": {
+    "demo.map": "met"
+   },
+   "Notes": [
+    "demo:eastvale"
+   ]
+  },
+  {
+   "ID": "demo:highmoor",
+   "Name": "Northwest",
+   "Shape": "M0 -6L2 -8L3 -7L5 -10L8 -9L10 -10L9 -7L10 -5L6 -4L4 -5Z",
+   "X": 5,
+   "Y": -7,
+   "Small": false,
+   "States": {
+    "demo.map": "met"
+   },
+   "Notes": [
+    "demo:highmoor"
+   ]
+  },
+  {
+   "ID": "demo:saltmarsh",
+   "Name": "Southeast",
+   "Shape": "M10 -5L14 -6L16 -5L20 -6L18 -4L19 -3L16 -1L14 -2L12 0L10 0L9 -2Z",
+   "X": 14.5,
+   "Y": -3,
+   "Small": false,
+   "States": {
+    "demo.map": "met"
+   },
+   "Notes": [
+    "demo:saltmarsh"
+   ]
+  },
+  {
+   "ID": "demo:lowfield",
+   "Name": "Southwest",
+   "Shape": "M0 -6L4 -5L6 -4L10 -5L9 -2L10 0L7 -1L5 0L4 -2L2 -2Z",
+   "X": 5,
+   "Y": -3,
+   "Small": false,
+   "States": {
+    "demo.map": "met"
+   },
+   "Notes": [
+    "demo:lowfield"
+   ]
+  }
+ ]
+}
+== saved
+[
+ {
+  "card_id": "demo:saturn#from-clue",
+  "title": "Saturn",
+  "detail": "Saturn | ",
+  "url": "",
+  "at": "2026-03-02T09:02:55Z"
+ }
+]
+== intakes
+{
+ "sample": {
+  "id": "sample",
+  "subject": "Sample",
+  "sections": [
+   {
+    "title": "Start",
+    "intro": "",
+    "questions": [
+     {
+      "id": "goal",
+      "prompt": "What for?"
+     }
+    ]
+   }
+  ],
+  "answers": {
+   "goal": [
+    "fun"
+   ]
+  },
+  "step": 1,
+  "finished": false
+ }
+}
+== summary
+{
+ "now": "2026-04-01T12:00:00Z",
+ "limits": {
+  "new_today": 0,
+  "new_per_day": 40,
+  "tomorrow_due": 3,
+  "due_target": 40,
+  "allowed_new": 37,
+  "due_now": 3
+ },
+ "session_today": 0,
+ "answered_day": 0,
+ "correct_day": 0,
+ "streak": 0,
+ "subjects": [
+  {
+   "id": "demo",
+   "title": "Demo",
+   "cards": 1,
+   "seen": 0,
+   "mature": 0,
+   "due": 0,
+   "ability": 0.5851465468716072,
+   "attempts": 3,
+   "interest": 0.5,
+   "off": false
+  },
+  {
+   "id": "demo.colors",
+   "title": "Colors",
+   "cards": 1,
+   "seen": 0,
+   "mature": 0,
+   "due": 0,
+   "ability": 0.5,
+   "attempts": 0,
+   "interest": 0.5,
+   "off": false
+  },
+  {
+   "id": "demo.map",
+   "title": "Compass",
+   "cards": 10,
+   "seen": 0,
+   "mature": 0,
+   "due": 0,
+   "ability": 0.5,
+   "attempts": 0,
+   "interest": 0.5,
+   "off": false
+  },
+  {
+   "id": "demo.planets",
+   "title": "Planets",
+   "cards": 10,
+   "seen": 3,
+   "mature": 0,
+   "due": 3,
+   "ability": 0.5851465468716072,
+   "attempts": 3,
+   "interest": 0.65,
+   "off": false
+  },
+  {
+   "id": "demo.shapes",
+   "title": "Shape demo",
+   "cards": 4,
+   "seen": 0,
+   "mature": 0,
+   "due": 0,
+   "ability": 0.5,
+   "attempts": 0,
+   "interest": 0.5,
+   "off": false
+  },
+  {
+   "id": "words.colors",
+   "title": "words.colors",
+   "cards": 1,
+   "seen": 0,
+   "mature": 0,
+   "due": 0,
+   "ability": 0.5,
+   "attempts": 0,
+   "interest": 0.5,
+   "off": false
+  }
+ ],
+ "recent": [
+  {
+   "id": "01MAFSWR9TRRKYE88S6VJWFYAJ",
+   "started": 1772442147000,
+   "ended": 1772442406000,
+   "size": 40,
+   "extra": true,
+   "shown": 8,
+   "answered": 3,
+   "correct": 2,
+   "skipped": 1,
+   "last_at": 1772442406000,
+   "reason": "caught-up"
+  }
+ ]
+}
+== higher best
+1
+== thread_started 01MAFSWR9R2SHZJBA988NG0EGR
+{
+ "id": "01MAFSWR9R2SHZJBA988NG0EGR",
+ "state": "finished",
+ "prompt": "Which planet is hot enough to melt lead at midnight?",
+ "answer": "Venus",
+ "explanation": "Mercury is closer to the Sun, but it barely has an atmosphere. On Venus, a runaway greenhouse effect left a thick blanket of carbon dioxide. Even at night the surface is hot enough to melt lead.",
+ "detour": "Could you have two birthdays in a single day?",
+ "practice": false
+}
+== thread_started 01MAFSWR9S3748AH1ZM6A4GP94
+{
+ "id": "01MAFSWR9S3748AH1ZM6A4GP94",
+ "state": "saved",
+ "prompt": "Which planet has a volcano more than twice as tall as Everest?",
+ "answer": "Mars",
+ "explanation": "Olympus Mons rises more than 20 kilometres above the surrounding plains. Its slopes are so gradual that from the ground you might not realise you were standing on a volcano.",
+ "detour": "Why didn’t it turn into a chain of islands?",
+ "practice": false
+}
+== session_started 01MAFSWR9TRRKYE88S6W09R4GC
+[
+ {
+  "prompt": "Which planet?: The planet best known for its wide rings.",
+  "expected": "Saturn",
+  "given": "definitely wrong"
+ },
+ {
+  "prompt": "Color of a clear sky",
+  "expected": "blue",
+  "revealed": true
+ }
+]
+== game.started 01MAFSWRAH17TYYGM4RFPZ77T1
+{
+ "deck": {
+  "id": "helper/word#recall",
+  "title": "Colors",
+  "count": 1
+ },
+ "mode": "sprint",
+ "target": 1,
+ "matcher": "fold/v1",
+ "items": [
+  {
+   "card": "helper:one#recall",
+   "note": "helper:one",
+   "concepts": [
+    {
+     "id": "demo.colors",
+     "weight": 1
+    }
+   ],
+   "title": "",
+   "prompt": {
+    "text": "Color of a clear sky",
+    "image": ""
+   },
+   "answers": [
+    "blue"
+   ]
+  }
+ ],
+ "deadline": 1772442600000,
+ "scores": [
+  {
+   "attempts": 1,
+   "hits": 1
+  }
+ ],
+ "streak": 1,
+ "best": 1,
+ "end": "Complete"
+}
+== daily.started 01MAFSWRAKQCTE1HNAMTF0YZ4W
+{
+ "day": "2026-03-02",
+ "bonus": false,
+ "rules": "outline/v1",
+ "pack": "demo",
+ "revision": "d9807e8028abd0b86d623f22d176ec2976b5cc9d53c3890a341a96c996782fda",
+ "file": "assets/circle.svg",
+ "answers": [
+  "Circle"
+ ],
+ "clues": [
+  "C•••••"
+ ],
+ "extra": ""
+}
+== x.chain.started 01MAFSWRAKQCTE1HNAN2E6N698
+{
+ "rules": "chain/v1",
+ "pack": "demo",
+ "revision": "d9807e8028abd0b86d623f22d176ec2976b5cc9d53c3890a341a96c996782fda",
+ "from": "Bee",
+ "to": "Elk",
+ "shortest": 2
+}
+== x.higher.started 01MAFSWRANWXYJHDCXFV36QSDQ
+{
+ "rules": "higher/v1",
+ "measure": "Size",
+ "source": "Survey, 2020.",
+ "items": [
+  {
+   "note": "test:lake-8",
+   "name": "lake-8",
+   "value": 21.43588810000001
+  },
+  {
+   "note": "test:lake-2",
+   "name": "lake-2",
+   "value": 12.100000000000001
+  },
+  {
+   "note": "test:lake-0",
+   "name": "lake-0",
+   "value": 10
+  },
+  {
+   "note": "test:lake-11",
+   "name": "lake-11",
+   "value": 28.53116706110002
+  },
+  {
+   "note": "test:lake-1",
+   "name": "lake-1",
+   "value": 11
+  },
+  {
+   "note": "test:lake-10",
+   "name": "lake-10",
+   "value": 25.937424601000018
+  },
+  {
+   "note": "test:lake-3",
+   "name": "lake-3",
+   "value": 13.310000000000002
+  },
+  {
+   "note": "test:lake-9",
+   "name": "lake-9",
+   "value": 23.579476910000015
+  },
+  {
+   "note": "test:lake-4",
+   "name": "lake-4",
+   "value": 14.641000000000004
+  },
+  {
+   "note": "test:lake-6",
+   "name": "lake-6",
+   "value": 17.715610000000005
+  }
+ ]
+}
+== drafted 01MAFSWRARR81K2YF32FATR88B
+{
+ "notes": [
+  {
+   "id": "tutor:draft-0",
+   "key": "draft-0",
+   "kind": "me/term",
+   "fields": {
+    "answer": "green",
+    "prompt": "Color of grass",
+    "topic": "words.colors"
+   }
+  }
+ ],
+ "provenance": {
+  "reference": "example:revision-1",
+  "reason": "Review colors",
+  "method": "manual"
+ },
+ "id": "01MAFSWRARR81K2YF32FATR88B",
+ "source": "agent:tutor",
+ "status": "rejected",
+ "kind_hashes": {
+  "me/term": "d203d1b9e58e1b1fc75fc872db0ebad519eb10b5f8506cec7272450f25789b07"
+ }
+}
+== drafted 01MAFSWRARR81K2YF32J8EB6TS
+{
+ "notes": [
+  {
+   "id": "tutor:draft-1",
+   "key": "draft-1",
+   "kind": "me/term",
+   "fields": {
+    "answer": "green",
+    "prompt": "Color of grass",
+    "topic": "words.colors"
+   }
+  }
+ ],
+ "provenance": {
+  "reference": "example:revision-1",
+  "reason": "Review colors",
+  "method": "manual"
+ },
+ "id": "01MAFSWRARR81K2YF32J8EB6TS",
+ "source": "agent:tutor",
+ "status": "withdrawn",
+ "kind_hashes": {
+  "me/term": "d203d1b9e58e1b1fc75fc872db0ebad519eb10b5f8506cec7272450f25789b07"
+ }
+}
+== drafted 01MAFSWRASZGA52AAFSNEG3YMK
+{
+ "notes": [
+  {
+   "id": "tutor:draft-2",
+   "key": "draft-2",
+   "kind": "me/term",
+   "fields": {
+    "answer": "green",
+    "prompt": "Color of grass",
+    "topic": "words.colors"
+   }
+  }
+ ],
+ "provenance": {
+  "reference": "example:revision-1",
+  "reason": "Review colors",
+  "method": "manual"
+ },
+ "id": "01MAFSWRASZGA52AAFSNEG3YMK",
+ "source": "agent:tutor",
+ "status": "accepted",
+ "kind_hashes": {
+  "me/term": "d203d1b9e58e1b1fc75fc872db0ebad519eb10b5f8506cec7272450f25789b07"
+ }
+}

@@ -3,12 +3,14 @@ package engine
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/kylegrover/boredroom/core/app"
@@ -24,6 +26,20 @@ func (d ProposedData) revision() (string, error) {
 		Manifest *catalog.Manifest
 		Batch    *catalog.NoteBatch
 		Assets   map[string]string `json:",omitempty"`
+	}{d.Manifest, d.Batch, d.Assets})
+}
+
+// recordedRevision recomputes a pack event's hash from its stored JSON. It
+// doesn't go through today's Go types, so adding a field to them can't make
+// an untouched old revision look damaged.
+func recordedRevision(data json.RawMessage) (string, error) {
+	var d struct{ Manifest, Batch, Assets json.RawMessage }
+	if err := json.Unmarshal(data, &d); err != nil {
+		return "", err
+	}
+	return fingerprint(struct {
+		Manifest, Batch json.RawMessage
+		Assets          json.RawMessage `json:",omitempty"`
 	}{d.Manifest, d.Batch, d.Assets})
 }
 
@@ -72,12 +88,26 @@ func (e *Engine) InstallPackWith(dir, actor string, o InstallOptions) (*catalog.
 			return err
 		}
 		ev := &ledger.Event{Actor: actor, Verb: ledger.Proposed, V: 2, TS: e.Now().UnixMilli()}
-		st, err = e.applyRevision(tx, d, ev.TS)
+		had, err := outlineIDs(tx, `SELECT c.id FROM card c JOIN note n ON n.id=c.note_id WHERE n.source_id=? AND c.status<>'retired'`, "pack:"+p.Manifest.ID)
+		if err != nil {
+			return err
+		}
+		st, err = e.applyRevision(tx, d, d.Hash, ev.TS)
 		if err != nil {
 			return err
 		}
 		if st.Retired > 0 && !o.AllowRetire {
 			return fmt.Errorf("%w: pack %s would retire %d of its notes; check the folder, then rerun with --allow-retire if that's intended", ErrWouldRetire, p.Manifest.ID, st.Retired)
+		}
+		if !o.AllowRetire {
+			gone, err := outlineIDs(tx, `SELECT c.id FROM card c JOIN note n ON n.id=c.note_id WHERE n.source_id=? AND c.status='retired' ORDER BY c.id`, "pack:"+p.Manifest.ID)
+			if err != nil {
+				return err
+			}
+			gone = slices.DeleteFunc(gone, func(id string) bool { return !slices.Contains(had, id) })
+			if len(gone) > 0 {
+				return fmt.Errorf("%w: pack %s would retire %d cards, starting with %s, because a template or a required field is gone; rerun with --allow-retire if that's intended", ErrWouldRetire, p.Manifest.ID, len(gone), gone[0])
+			}
 		}
 		d.Stats = &st
 		ev.SetData(d)
@@ -144,15 +174,15 @@ func importAssets(x ledger.Execer, f fs.FS, assets map[string]string) error {
 }
 
 // Both import and replay verify the revision against the actual stored bytes.
+// hash is what the content hashes to; d.Hash is what the event claims.
 // Never consult a folder for a v2 event, even when a blob is missing.
-func (e *Engine) applyRevision(x ledger.Execer, d ProposedData, at int64) (catalog.Stats, error) {
+func (e *Engine) applyRevision(x ledger.Execer, d ProposedData, hash string, at int64) (catalog.Stats, error) {
 	var st catalog.Stats
 	if d.Manifest == nil || d.Batch == nil || d.Manifest.ID == "" || d.Manifest.Version == "" {
 		return st, errors.New("incomplete pack revision")
 	}
 	id := d.Manifest.ID
-	hash, err := d.revision()
-	if err != nil || hash != d.Hash {
+	if hash != d.Hash {
 		return st, fmt.Errorf("pack %q %s: revision checksum mismatch", id, d.Manifest.Version)
 	}
 	for name, sum := range d.Assets {
@@ -182,7 +212,7 @@ func (e *Engine) applyRevision(x ledger.Execer, d ProposedData, at int64) (catal
 	if _, err := x.Exec(`UPDATE source SET cursor=? WHERE id=?`, hash, src); err != nil {
 		return st, err
 	}
-	st, err = e.Cat.Apply(x, src, *d.Batch, true, at)
+	st, err := e.Cat.Apply(x, src, *d.Batch, true, at)
 	if err != nil {
 		return st, err
 	}

@@ -34,12 +34,13 @@
   </svg>
   <form method="post" action="/maps/{{$g.Slug}}" id="board-form" class="row">
     <input type="hidden" name="mode" value="erase">
-    <input type="hidden" name="found" id="board-found-ids">
+    <input type="hidden" name="run" value="{{$b.Run}}">
+    <input type="hidden" name="places" id="board-ids">
+    <input type="hidden" name="turns" id="board-turns">
     <input type="hidden" name="seconds" id="board-seconds">
-    <input type="hidden" name="wrong" id="board-wrong">
     <input type="hidden" name="gave_up" id="board-gave-up">
     <button type="button" id="board-give-up" class="quiet">Give up and show the rest</button>
-    <button id="board-done" class="primary" hidden>Save result</button>
+    <button id="board-done" class="primary" hidden>Done</button>
   </form>
   <script type="application/json" id="board-places">{{$b.Places}}</script>
   <script src="/static/erase.js?v={{$.Asset}}" defer></script>
@@ -68,11 +69,13 @@
   </svg>
   <form method="post" action="/maps/{{$g.Slug}}" id="board-form" class="row">
     <input type="hidden" name="mode" value="name">
-    <input type="hidden" name="found" id="board-found-ids">
+    <input type="hidden" name="run" value="{{$b.Run}}">
+    <input type="hidden" name="places" id="board-ids">
+    <input type="hidden" name="turns" id="board-turns">
     <input type="hidden" name="seconds" id="board-seconds">
     <input type="hidden" name="gave_up" id="board-gave-up">
     <button type="button" id="board-give-up" class="quiet">Give up and show the rest</button>
-    <button id="board-done" class="primary" hidden>Save result</button>
+    <button id="board-done" class="primary" hidden>Done</button>
   </form>
   <div class="board-key" aria-label="Named countries"></div>
   <script type="application/json" id="board-places">{{$b.Places}}</script>

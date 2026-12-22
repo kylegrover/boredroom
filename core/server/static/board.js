@@ -1,5 +1,5 @@
 // Clear-the-map game. The page carries every place and its accepted names;
-// typing a match reveals it. Only the result is sent back.
+// typing a match reveals it. The moves are sent back at the end.
 (function () {
   "use strict";
   var root = document.getElementById("board");
@@ -49,6 +49,9 @@
   });
 
   var start = 0, timer = null, finished = false;
+  // Every move, sent with the result.
+  var turns = [];
+  function log(turn) { turn.ms = Date.now() - start; turns.push(turn); }
   function seconds() { return start ? Math.round((Date.now() - start) / 1000) : 0; }
   function tick() {
     var s = seconds();
@@ -184,25 +187,35 @@
     places.forEach(function (p) { if (!p.done) reveal(p, "missed"); });
     layout();
     message.textContent = (gaveUp ? "Missed countries are red. " : "Map cleared! ") + "Select a name below to locate it.";
-    document.getElementById("board-found-ids").value = found().map(function (p) { return p.id; }).join(",");
+    document.getElementById("board-ids").value = places.map(function (p) { return p.id; }).join(",");
+    document.getElementById("board-turns").value = JSON.stringify(turns);
     document.getElementById("board-seconds").value = seconds();
     document.getElementById("board-gave-up").value = gaveUp ? "1" : "";
+    // Save now, so leaving the page doesn't lose the game. Done sends the
+    // same run again, which is only recorded once.
+    if (turns.length && window.fetch) {
+      fetch(form.action, {method: "POST", body: new URLSearchParams(new FormData(form)), redirect: "manual", keepalive: true}).catch(function () {});
+    }
     done.hidden = false;
     done.focus({preventScroll: true});
   }
+  function begin() {
+    if (!start) { start = Date.now(); timer = setInterval(tick, 1000); }
+  }
   function guess(submit) {
     if (finished || !input.value.trim()) return;
-    if (!start) { start = Date.now(); timer = setInterval(tick, 1000); }
+    begin();
     var p = match(input.value, submit);
     if (!p) {
       var typed = norm(input.value);
-      if (submit) { message.textContent = "No new match. Try another name."; input.select(); }
+      if (submit) { log({do: "guess", text: input.value}); message.textContent = "No new match. Try another name."; input.select(); }
       else if (places.some(function (q) { return !q.done && q.keys.includes(typed); })) {
         message.textContent = "Press Enter to accept this name, or keep typing.";
       } else message.textContent = "";
       return;
     }
     unpoint();
+    log({do: "name", place: p.id, text: input.value});
     reveal(p, "found");
     layout();
     message.textContent = "✓ " + p.name;
@@ -218,6 +231,8 @@
   locate.addEventListener("click", function () {
     if (finished) return;
     do { lastMissing = (lastMissing + 1) % places.length; } while (places[lastMissing].done);
+    begin();
+    log({do: "point", place: places[lastMissing].id});
     point(places[lastMissing]);
     message.textContent = "Look inside the blue ring.";
     input.focus({preventScroll: true});

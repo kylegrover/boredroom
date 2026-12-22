@@ -125,9 +125,7 @@ func (c *Catalog) Apply(x ledger.Execer, sourceID string, b NoteBatch, prune boo
 	kinds := map[string]*KindSpec{}
 	for i := range b.Kinds {
 		k := b.Kinds[i]
-		if err := k.Validate(); err != nil {
-			return st, err
-		}
+		k.normalize() // not Validate: this also replays old batches
 		if !strings.HasPrefix(k.ID, sourceKey(sourceID)+"/") {
 			return st, fmt.Errorf("source %s may only define kinds named %s/...", sourceID, sourceKey(sourceID))
 		}

@@ -1,6 +1,6 @@
 // Erase the map. The page names one place at a time; clicking it removes it
 // from the map. Three wrong clicks show where it is and count it as missed.
-// Only the result is sent back.
+// The moves are sent back at the end.
 (function () {
   "use strict";
   var root = document.getElementById("erase");
@@ -30,6 +30,12 @@
   var cleared = [], missed = [], wrong = 0;
   var start = 0, timer = null, finished = false, flash = null;
 
+  // Every move, sent with the result.
+  var turns = [];
+  function log(turn) { turn.ms = Date.now() - start; turns.push(turn); }
+  function begin() {
+    if (!start) { start = Date.now(); timer = setInterval(tick, 1000); }
+  }
   function seconds() { return start ? Math.round((Date.now() - start) / 1000) : 0; }
   function tick() {
     var s = seconds();
@@ -57,6 +63,7 @@
     count.textContent = cleared.length;
     if (!queue.length) { finish(false); return; }
     target.textContent = queue[0].name;
+    if (queue[0].misses >= TRIES) { mark(queue[0].id, "reveal", true); point(queue[0]); }
   }
   // Take the current place off the map and move on.
   function erase(p, ok) {
@@ -69,15 +76,17 @@
 
   function clickPlace(id) {
     if (finished || !queue.length) return;
-    if (!start) { start = Date.now(); timer = setInterval(tick, 1000); }
+    begin();
     var p = queue[0];
     if (id === p.id) {
+      log({do: "pick", place: p.id, got: id});
       message.textContent = "✓ " + p.name;
       message.className = "hit";
       erase(p, p.misses < TRIES);
       return;
     }
     if (p.misses >= TRIES) { message.textContent = "Click the ringed place to go on."; return; }
+    log({do: "pick", place: p.id, got: id});
     wrong++;
     wrongEl.textContent = wrong;
     p.misses++;
@@ -102,7 +111,9 @@
   // Skip moves the current place to the back of the line; nothing is lost.
   skip.addEventListener("click", function () {
     if (finished || queue.length < 2) return;
+    begin();
     var p = queue.shift();
+    log({do: "skip", place: p.id});
     mark(p.id, "reveal", false);
     queue.push(p);
     message.textContent = "Skipped " + p.name + "; it'll come back.";
@@ -124,10 +135,15 @@
     message.textContent = gaveUp ? "The places you didn't get are red." :
       "Map erased! " + cleared.length + " of " + places.length + " within three tries, " + plural(wrong, "wrong click", "wrong clicks") + ".";
     root.classList.add("finished");
-    document.getElementById("board-found-ids").value = cleared.join(",");
+    document.getElementById("board-ids").value = places.map(function (p) { return p.id; }).join(",");
+    document.getElementById("board-turns").value = JSON.stringify(turns);
     document.getElementById("board-seconds").value = seconds();
     document.getElementById("board-gave-up").value = gaveUp ? "1" : "";
-    document.getElementById("board-wrong").value = wrong;
+    // Save now, so leaving the page doesn't lose the game. Done sends the
+    // same run again, which is only recorded once.
+    if (turns.length && window.fetch) {
+      fetch(form.action, {method: "POST", body: new URLSearchParams(new FormData(form)), redirect: "manual", keepalive: true}).catch(function () {});
+    }
     done.hidden = false;
     done.focus({preventScroll: true});
   }

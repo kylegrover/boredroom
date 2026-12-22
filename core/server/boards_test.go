@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -80,26 +81,49 @@ func TestClearTheMap(t *testing.T) {
 	for _, p := range g.Places {
 		ids[p.Name] = p.ID
 	}
-	if res := post(t, ts, "/maps/inner-sea", url.Values{"found": {ids["Zed"] + "," + "nope"}, "seconds": {"9"}}); res.StatusCode != 400 {
-		t.Fatalf("foreign place accepted: %d", res.StatusCode)
+	all := strings.Join([]string{ids["Arland"], ids["Bovaria"], ids["Côte Caldera"]}, ",")
+	run := func(id, mode, places, turns string) url.Values {
+		return url.Values{"run": {id}, "mode": {mode}, "places": {places}, "turns": {turns}, "seconds": {"75"}, "gave_up": {"1"}}
 	}
-	res := post(t, ts, "/maps/inner-sea", url.Values{"found": {ids["Arland"] + "," + ids["Bovaria"] + "," + ids["Arland"]}, "seconds": {"75"}, "gave_up": {"1"}})
-	if res.StatusCode != 303 || !strings.Contains(res.Header.Get("Location"), "Saved") {
-		t.Fatalf("finish: %d %s", res.StatusCode, res.Header.Get("Location"))
+	zed, err := e.Board("far-reaches")
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := `[{"do":"name","place":"` + ids["Arland"] + `","text":"arland","ms":0},{"do":"guess","text":"Bovria","ms":900},{"do":"point","place":"` + ids["Côte Caldera"] + `","ms":1200}]`
+	for name, form := range map[string]url.Values{
+		"unknown place":     run(ledger.NewID(), "name", "nope", "[]"),
+		"place not dealt":   run(ledger.NewID(), "name", zed.Places[0].ID, named),
+		"no run":            run("", "name", all, named),
+		"erase move naming": run(ledger.NewID(), "erase", all, named),
+		"unknown mode":      run(ledger.NewID(), "teleport", all, "[]"),
+	} {
+		if res := post(t, ts, "/maps/inner-sea", form); res.StatusCode != 400 {
+			t.Fatalf("%s accepted: %d", name, res.StatusCode)
+		}
+	}
+	// The page saves on finishing and again on Done; that is one game.
+	id := ledger.NewID()
+	for range 2 {
+		res := post(t, ts, "/maps/inner-sea", run(id, "name", all, named))
+		if res.StatusCode != 303 || !strings.Contains(res.Header.Get("Location"), "Saved") {
+			t.Fatalf("finish: %d %s", res.StatusCode, res.Header.Get("Location"))
+		}
 	}
 	_, list, _ = get(t, ts, "/maps")
-	if !strings.Contains(list, "best 2/3 · 1:15") {
+	if !strings.Contains(list, "best 1/3 · 1:15") {
 		t.Fatalf("best score missing: %.800s", list)
 	}
 	evs, err := ledger.List(e.DB, ledger.Filter{Verb: engine.BoardFinished})
-	if err != nil || len(evs) != 1 {
+	if err != nil || len(evs) != 1 || evs[0].V != 2 {
 		t.Fatalf("want one finished game, got %d %v", len(evs), err)
 	}
 	var d struct {
-		Missed []string `json:"missed"`
-		GaveUp bool     `json:"gave_up"`
+		Got, Missed, Hinted, Left []string
+		Turns                     []engine.BoardTurn
+		GaveUp                    bool `json:"gave_up"`
 	}
-	if evs[0].DataInto(&d); len(d.Missed) != 1 || d.Missed[0] != ids["Côte Caldera"] || !d.GaveUp || evs[0].ConceptID != "test.place.inner-sea" {
+	if evs[0].DataInto(&d); len(d.Got) != 1 || len(d.Missed) != 0 || len(d.Hinted) != 1 || len(d.Left) != 2 || len(d.Turns) != 3 || d.Turns[1].Text != "Bovria" ||
+		!d.GaveUp || evs[0].ConceptID != "test.place.inner-sea" {
 		t.Fatalf("event data: %+v concept %s", d, evs[0].ConceptID)
 	}
 	// A game is not a test: no answers, no reviews, no skill.
@@ -135,20 +159,36 @@ func TestEraseTheMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res := post(t, ts, "/maps/inner-sea", url.Values{"mode": {"erase"}, "found": {g.Places[0].ID + "," + g.Places[1].ID},
-		"seconds": {"40"}, "wrong": {"4"}})
-	if res.StatusCode != 303 || !strings.Contains(res.Header.Get("Location"), "4+wrong+clicks") {
-		t.Fatalf("finish: %d %s", res.StatusCode, res.Header.Get("Location"))
+	p := []string{g.Places[0].ID, g.Places[1].ID, g.Places[2].ID}
+	pick := func(want, got string) engine.BoardTurn { return engine.BoardTurn{Do: "pick", Place: want, Got: got} }
+	run := engine.BoardRun{Run: ledger.NewID(), Board: "inner-sea", Mode: engine.BoardErase, Places: p, Seconds: 40, GaveUp: true, Turns: []engine.BoardTurn{
+		pick(p[0], p[1]), pick(p[0], p[0]), // second try
+		pick(p[1], p[2]), pick(p[1], p[2]), pick(p[1], p[2]), {Do: "skip", Place: p[1]}, {Do: "skip", Place: p[2]}, pick(p[1], p[1]), // shown, then clicked
+	}}
+	if sc, err := e.FinishBoard("me", run); err != nil || sc.Found != 1 || sc.Wrong != 4 {
+		t.Fatal(sc, err)
 	}
-	if res := post(t, ts, "/maps/inner-sea", url.Values{"mode": {"teleport"}}); res.StatusCode != 303 {
-		t.Fatalf("unknown mode should fall back to naming: %d", res.StatusCode)
+	run.Turns = nil // a retry can't change what was saved
+	if sc, err := e.FinishBoard("me", run); err != nil || sc.Found != 1 {
+		t.Fatal(sc, err)
+	}
+	ev, err := ledger.List(e.DB, ledger.Filter{Verb: engine.BoardFinished})
+	if err != nil || len(ev) != 1 {
+		t.Fatal(len(ev), err)
+	}
+	var d struct{ Got, Missed, Left []string }
+	if ev[0].DataInto(&d); !slices.Equal(d.Got, p[:1]) || !slices.Equal(d.Missed, p[1:2]) || !slices.Equal(d.Left, p[2:]) {
+		t.Fatalf("a skipped place isn't a missed one: %+v", d)
 	}
 	b, err := e.Board("inner-sea")
-	if err != nil || b.EraseBest == nil || b.EraseBest.Found != 2 || b.EraseBest.Wrong != 4 || b.ErasePlays != 1 || b.Plays != 1 {
+	if err != nil || b.EraseBest == nil || b.EraseBest.Found != 1 || b.EraseBest.Wrong != 4 || b.ErasePlays != 1 || b.Plays != 0 {
 		t.Fatalf("erase results kept apart from naming: %+v %v", b.BoardInfo, err)
 	}
-	if _, err := e.FinishBoard("me", "inner-sea", "teleport", nil, 1, 0, false); err == nil {
-		t.Fatal("engine accepted an unknown mode")
+	if err := e.Void("me", ev[0].ID, "misplayed"); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := e.Board("inner-sea"); err != nil || b.ErasePlays != 0 {
+		t.Fatal("a voided game still counts", err)
 	}
 	if ans, _ := ledger.List(e.DB, ledger.Filter{Verb: ledger.Answered}); len(ans) != 0 {
 		t.Fatal("erasing wrote answers")

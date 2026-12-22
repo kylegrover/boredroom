@@ -167,6 +167,7 @@ func (k *KindSpec) TemplateNames() []string {
 // Validate checks the spec against the core's exercise, grading and
 // schedule lists, so a pack can't ship a card the engine can't show.
 func (k *KindSpec) Validate() error {
+	k.normalize()
 	if k.ID == "" || !strings.Contains(k.ID, "/") {
 		return fmt.Errorf("kind id %q must look like <pack>/<name>", k.ID)
 	}
@@ -185,10 +186,6 @@ func (k *KindSpec) Validate() error {
 		t := k.Templates[name]
 		if strings.ContainsAny(name, "#: ") {
 			return fmt.Errorf("kind %s: template name %q may not contain '#', ':' or spaces", k.ID, name)
-		}
-		if t.Exercise == "" && len(t.Formats) > 0 {
-			t.Exercise = t.Formats[0]
-			k.Templates[name] = t
 		}
 		if !Exercises[t.Exercise] {
 			return fmt.Errorf("kind %s/%s: unknown exercise %q", k.ID, name, t.Exercise)
@@ -328,4 +325,27 @@ func (t TemplateSpec) EffectiveSchedule() string {
 	default:
 		return "srs"
 	}
+}
+
+// normalize fills in what a template may leave out. Replay relies on it, so
+// it must keep giving old kinds the same result.
+func (k *KindSpec) normalize() {
+	for name, t := range k.Templates {
+		if t.Exercise == "" && len(t.Formats) > 0 {
+			t.Exercise = t.Formats[0]
+			k.Templates[name] = t
+		}
+	}
+}
+
+// Validate checks a batch's kinds against today's authoring rules. Call it
+// before publishing, never on replay: rules get stricter, and a kind that was
+// accepted once must stay readable.
+func (b NoteBatch) Validate() error {
+	for i := range b.Kinds {
+		if err := b.Kinds[i].Validate(); err != nil {
+			return err
+		}
+	}
+	return nil
 }

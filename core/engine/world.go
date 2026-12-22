@@ -201,10 +201,11 @@ func (e *Engine) cardHistory() (map[string]string, error) {
 	return out, rows.Err()
 }
 
-// boardHistory marks places found in map games as met. A game's "missed"
-// list includes places never touched, so it is never read as a mistake.
+// boardHistory marks places found or shown in map games as met. Places the
+// game never got to stay untried. In a version 1 event "missed" includes
+// those too, so only version 2's list says anything about a place.
 func (e *Engine) boardHistory(src []boardSrc, kind string, seen map[string]string) error {
-	evs, err := ledger.List(e.DB, ledger.Filter{Verb: BoardFinished})
+	evs, err := ledger.List(e.DB, ledger.Filter{Verb: BoardFinished, Live: true})
 	if err != nil {
 		return err
 	}
@@ -218,6 +219,7 @@ func (e *Engine) boardHistory(src []boardSrc, kind string, seen map[string]strin
 			Total  int      `json:"total"`
 			Got    []string `json:"got"`
 			Missed []string `json:"missed"`
+			Hinted []string `json:"hinted"`
 		}
 		if ev.DataInto(&d) != nil {
 			continue
@@ -227,16 +229,22 @@ func (e *Engine) boardHistory(src []boardSrc, kind string, seen map[string]strin
 			continue
 		}
 		b := src[i]
-		if d.Got == nil {
-			// Older games saved only what was left over. Work out the rest,
-			// unless the map has changed since.
+		if ev.V >= 2 {
+			d.Got = append(append(d.Got, d.Missed...), d.Hinted...)
+		} else if d.Got == nil {
+			// Older games saved only what was left over. Work out the rest
+			// from the places that existed then, unless some have gone since.
+			old, err := outlineIDs(e.DB, `SELECT id FROM note WHERE kind_id=? AND created_at<=?`, kind, ev.TS)
+			if err != nil {
+				return err
+			}
 			regions := b.info.Regions
 			if len(regions) == 0 {
 				regions = []string{b.info.Title}
 			}
 			n := 0
 			for _, note := range b.notes {
-				if !slices.Contains(regions, catalog.FieldString(note.Fields[b.t.Map.Near])) {
+				if !slices.Contains(regions, catalog.FieldString(note.Fields[b.t.Map.Near])) || !slices.Contains(old, note.ID) {
 					continue
 				}
 				n++

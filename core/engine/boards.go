@@ -1,18 +1,24 @@
 package engine
 
 import (
+	"database/sql"
+	"encoding/json"
 	"errors"
 	"slices"
 	"sort"
-	"strings"
 
 	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/exercise"
 	"github.com/kylegrover/boredroom/core/ledger"
+	"github.com/kylegrover/boredroom/core/model"
+	"github.com/oklog/ulid/v2"
 )
 
-// BoardFinished records one naming game. It is unscored: no card, grade or
+// BoardFinished records one map game. It is unscored: no card, grade or
 // review, so it never moves tested accuracy, skill or the schedule.
+//
+// Version 1 saved only the places found and a "missed" list that includes
+// places never touched. Version 2 saves the moves; see FinishBoard.
 const BoardFinished = "x.board.finished"
 
 // BoardInfo is a region you can clear by naming every place in it.
@@ -136,7 +142,7 @@ func (e *Engine) boards() ([]boardSrc, error) {
 
 // scores reads every finished game, keyed by board slug.
 func (e *Engine) scores() (map[string][]BoardScore, error) {
-	evs, err := ledger.List(e.DB, ledger.Filter{Verb: BoardFinished})
+	evs, err := ledger.List(e.DB, ledger.Filter{Verb: BoardFinished, Live: true})
 	if err != nil {
 		return nil, err
 	}
@@ -235,52 +241,147 @@ func (e *Engine) Board(slug string) (*BoardGame, error) {
 	return g, nil
 }
 
-// FinishBoard records a game: which places were named (or, erasing, picked
-// out within three tries), how long it took and, erasing, the wrong clicks.
-// Unknown ids are refused rather than counted.
-func (e *Engine) FinishBoard(actor, slug, mode string, found []string, seconds, wrong int, gaveUp bool) (*BoardScore, error) {
-	if mode != BoardName && mode != BoardErase {
+// eraseTries is how many wrong clicks it takes to be shown the place.
+const eraseTries = 3
+
+// BoardTurn is one move in a map game.
+type BoardTurn struct {
+	// Do is pick or skip when erasing; name, guess or point when naming.
+	Do    string `json:"do"`
+	Place string `json:"place,omitempty"` // asked for, named or pointed at
+	Got   string `json:"got,omitempty"`   // the place clicked
+	Text  string `json:"text,omitempty"`  // what was typed
+	MS    int64  `json:"ms"`              // since the first move
+}
+
+// BoardRun is a finished game as the page reports it. Run is made when the
+// page is dealt; Places is what was on that map, which a later pack update
+// may have changed.
+type BoardRun struct {
+	Run     string
+	Board   string
+	Mode    string
+	Places  []string
+	Turns   []BoardTurn
+	Seconds int
+	GaveUp  bool
+}
+
+// boardResult says how each place on the map ended up.
+type boardResult struct {
+	Got    []string `json:"got"`              // named, or picked within three tries
+	Missed []string `json:"missed"`           // asked for and shown after three wrong clicks
+	Hinted []string `json:"hinted,omitempty"` // pointed out while naming
+	Left   []string `json:"left"`             // neither: not reached, skipped or not named
+	Wrong  int      `json:"wrong"`            // wrong clicks
+}
+
+// result works out a run from its moves, so a place that was never reached
+// can't be mistaken for one that was missed.
+func (r BoardRun) result() (boardResult, error) {
+	bad := errors.New("that doesn't match this map game")
+	out := boardResult{Got: []string{}, Missed: []string{}, Left: []string{}}
+	on, wrong := map[string]bool{}, map[string]int{}
+	for _, id := range r.Places {
+		on[id] = true
+	}
+	for _, t := range r.Turns {
+		if len(t.Text) > 400 || t.MS < 0 || t.Do != "guess" && !on[t.Place] || slices.Contains(out.Got, t.Place) {
+			return out, bad
+		}
+		switch r.Mode + " " + t.Do {
+		case "erase pick":
+			switch {
+			case !on[t.Got]:
+				return out, bad
+			case t.Got != t.Place && wrong[t.Place] >= eraseTries:
+				return out, bad
+			case t.Got != t.Place:
+				out.Wrong++
+				if wrong[t.Place]++; wrong[t.Place] == eraseTries {
+					out.Missed = append(out.Missed, t.Place)
+				}
+			case wrong[t.Place] < eraseTries:
+				out.Got = append(out.Got, t.Place)
+			}
+		case "name name":
+			out.Got = append(out.Got, t.Place)
+		case "name point":
+			if !slices.Contains(out.Hinted, t.Place) {
+				out.Hinted = append(out.Hinted, t.Place)
+			}
+		case "erase skip", "name guess":
+		default:
+			return out, bad
+		}
+	}
+	for _, id := range r.Places {
+		if !slices.Contains(out.Got, id) && !slices.Contains(out.Missed, id) {
+			out.Left = append(out.Left, id)
+		}
+	}
+	return out, nil
+}
+
+// FinishBoard records a game once: the places on the map, every move and
+// what they add up to. Sending the same run again returns the saved result.
+func (e *Engine) FinishBoard(actor string, r BoardRun) (*BoardScore, error) {
+	if r.Mode != BoardName && r.Mode != BoardErase {
 		return nil, errors.New("unknown map game")
 	}
-	g, err := e.Board(slug)
+	if _, err := ulid.ParseStrict(r.Run); err != nil || len(r.Places) == 0 || len(r.Places) > 1000 || len(r.Turns) > 10000 {
+		return nil, errors.New("this map game can't be saved; reload the page")
+	}
+	b, err := e.board(r.Board)
 	if err != nil {
 		return nil, err
 	}
-	in := map[string]bool{}
-	for _, p := range g.Places {
-		in[p.ID] = true
-	}
-	got := map[string]bool{}
-	for _, id := range found {
-		if id = strings.TrimSpace(id); id == "" {
-			continue
-		}
-		if !in[id] {
-			return nil, errors.New("that place isn't on this map")
-		}
-		got[id] = true
-	}
-	named, missed := []string{}, []string(nil)
-	for _, p := range g.Places {
-		if got[p.ID] {
-			named = append(named, p.ID)
-		} else {
-			missed = append(missed, p.ID)
-		}
-	}
-	seconds = min(max(seconds, 0), 24*3600)
-	ev := &ledger.Event{Verb: BoardFinished, ConceptID: g.Concept}
-	data := map[string]any{"board": slug, "title": g.Title, "found": len(got), "total": len(g.Places),
-		"seconds": seconds, "gave_up": gaveUp, "got": named, "missed": missed}
-	if mode == BoardErase {
-		wrong = min(max(wrong, 0), 100000)
-		data["mode"], data["wrong"] = mode, wrong
-	} else {
-		wrong = 0
-	}
-	ev.SetData(data)
-	if _, err := e.AppendEvent(actor, ev); err != nil {
+	res, err := r.result()
+	if err != nil {
 		return nil, err
 	}
-	return &BoardScore{Found: len(got), Total: len(g.Places), Seconds: seconds, Wrong: wrong}, nil
+	r.Seconds = min(max(r.Seconds, 0), 24*3600)
+	score := &BoardScore{Found: len(res.Got), Total: len(r.Places), Seconds: r.Seconds, Wrong: res.Wrong}
+	err = e.Runner.Write(func(tx *model.Tx) error {
+		var saved string
+		err := tx.QueryRow(`SELECT data FROM event WHERE verb=? AND json_extract(data,'$.run')=?`, BoardFinished, r.Run).Scan(&saved)
+		if err == nil {
+			return json.Unmarshal([]byte(saved), score)
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		seen := map[string]bool{}
+		for _, id := range r.Places {
+			// Retired is fine: the map may have changed since it was dealt.
+			var ok bool
+			if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM note WHERE id=? AND kind_id=?)`, id, b.kind).Scan(&ok); err != nil {
+				return err
+			}
+			if !ok || seen[id] {
+				return errors.New("that place isn't on this map")
+			}
+			seen[id] = true
+		}
+		ev := &ledger.Event{Actor: actor, Verb: BoardFinished, V: 2, ConceptID: b.info.Concept, TS: e.Now().UnixMilli()}
+		ev.SetData(struct {
+			Run    string `json:"run"`
+			Rules  string `json:"rules"`
+			Board  string `json:"board"`
+			Title  string `json:"title"`
+			Mode   string `json:"mode"`
+			Found  int    `json:"found"`
+			Total  int    `json:"total"`
+			Secs   int    `json:"seconds"`
+			GaveUp bool   `json:"gave_up"`
+			boardResult
+			Places []string    `json:"places"`
+			Turns  []BoardTurn `json:"turns"`
+		}{r.Run, r.Mode + "/v1", r.Board, b.info.Title, r.Mode, score.Found, score.Total, r.Seconds, r.GaveUp, res, r.Places, r.Turns})
+		return tx.Emit(ev)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return score, nil
 }
