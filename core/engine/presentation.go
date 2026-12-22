@@ -130,7 +130,8 @@ func (p *presentation) evidence(verb string, j judgeResult) model.Evidence {
 		if d.Purpose == "practice" || d.Purpose == "early" || d.Purpose == "detour" || (d.Format == "map" || d.Format == "choice") && d.Options < 2 {
 			d.Kind = "practice"
 		}
-		if d.Format == "typed" && p.view.Hint != "" || d.Format == "cloze" && p.view.ClozeHint != "" {
+		// A gap's own cue ([[fui::ir]]) is part of the question, not help.
+		if d.Format == "typed" && p.view.Hint != "" {
 			d.Kind = "practice"
 			d.Assistance = "hint"
 		}

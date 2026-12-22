@@ -477,8 +477,10 @@ versioned grading method in `data.evidence`, including the optional judge's
 model and verdict. Only independent checks (including incorrect responses)
 count toward tested accuracy, skill and spaced repetition. Showing the answer,
 self-grading, saying “I know this”, reading, acknowledging a fact, early
-practice, typed or cloze exercises with a displayed hint, and forced choices
-with fewer than two options do not. Once-only and daily completion can still be recorded.
+practice, typed exercises with a displayed hint, and forced choices
+with fewer than two options do not. The cue in a cloze gap (`[[went::go]]`)
+is part of the question, so those answers count: use it for what the learner
+needs to know, not to give the answer away. Once-only and daily completion can still be recorded.
 
 The new-card budget counts the first surviving SRS review of each target on
 its local calendar day, including an initial wrong answer. Presentations,

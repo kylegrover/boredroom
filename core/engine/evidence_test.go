@@ -12,17 +12,24 @@ import (
 	"github.com/kylegrover/boredroom/core/session"
 )
 
+// A hint shown beside a typed question is help, so the answer is practice.
+// The cue inside a gap, such as the verb to conjugate, is part of the
+// question: the answer is an independent check, right or wrong.
 func TestPromptAssistance(t *testing.T) {
-	for _, format := range []string{"typed", "cloze"} {
-		t.Run(format, func(t *testing.T) {
+	for _, tc := range []struct{ format, value, kind, assistance string }{
+		{"typed", "blue", "practice", "hint"},
+		{"cloze", "blue", "independent", "none"},
+		{"cloze", "wrong", "independent", "none"},
+	} {
+		t.Run(tc.format+" "+tc.value, func(t *testing.T) {
 			e := open(t)
 			b := wordBatch()
 			tmpl := b.Kinds[0].Templates["recall"]
-			tmpl.Exercise = format
-			if format == "typed" {
+			tmpl.Exercise = tc.format
+			if tc.format == "typed" {
 				tmpl.Hint = "Starts with b"
 			} else {
-				tmpl.Text = "The sky is [[blue::starts with b]]"
+				tmpl.Text = "The sky is [[blue::a color]]"
 			}
 			b.Kinds[0].Templates["recall"] = tmpl
 			if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
@@ -36,13 +43,19 @@ func TestPromptAssistance(t *testing.T) {
 			if err != nil || c == nil {
 				t.Fatalf("advance: %v", err)
 			}
-			answerRight(t, e, c)
+			if _, err := e.Respond("me", s.ID, c.Session.AttemptID, engine.Action{Kind: "answer", Response: exercise.Response{Value: tc.value}}); err != nil {
+				t.Fatal(err)
+			}
 			ev := onlyEvent(t, e, ledger.Answered)
 			var data struct {
 				Evidence struct{ Assistance, Kind string }
 			}
-			if err := ev.DataInto(&data); err != nil || data.Evidence.Kind != "practice" || data.Evidence.Assistance != "hint" || dump(t, e)["d_card_memory"] != "" || dump(t, e)["d_concept"] != "" {
-				t.Fatalf("hint credited: %+v %v", data, err)
+			if err := ev.DataInto(&data); err != nil || data.Evidence.Kind != tc.kind || data.Evidence.Assistance != tc.assistance {
+				t.Fatalf("got %+v %v", data, err)
+			}
+			counted := tc.kind == "independent"
+			if d := dump(t, e); (d["d_card_memory"] != "") != counted || (d["d_concept"] != "") != counted {
+				t.Fatal("memory or skill disagrees with the evidence")
 			}
 		})
 	}
