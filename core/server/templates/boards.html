@@ -83,6 +83,7 @@
   {{if .Notice}}<p class="flash ok">{{.Notice}}</p>{{end}}
   <h1>Map games</h1>
   <p class="hint"><b>Erase the map:</b> it names a country, you click it, and it disappears until the map is empty. <b>Name every country:</b> type every country in the region from memory. Just for fun: games don't count toward your review schedule.</p>
+  {{if $b.List}}<p><a href="/world">Your world: what you've answered, country by country →</a></p>{{end}}
   {{if $b.Wide}}<h2>Big maps</h2><ul class="board-list wide">
   {{range $b.Wide}}{{template "board-item" .}}{{end}}
   </ul><h2>Smaller regions</h2>{{end}}

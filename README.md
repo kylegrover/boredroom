@@ -379,6 +379,17 @@ Starts pin the data revision; existing puzzles keep their original rules.
 Upgrade the engine before installing this data; older engines cannot replay
 revisions containing the new asset.
 
+### Your world
+
+`/world` (linked from Progress and Map games) colours the first installed map
+by what the ledger shows. The map's own cards are one layer; any other kind
+adds layers, one per subject, when at least half its notes are named after
+places on the map. Each place is one of: right last time, right but due again,
+missed last time, met but not checked, or not tried yet. Only independent
+answers count as right or missed. Finished map games mark the places found as
+met; their `missed` list includes places never touched, so it is not read as
+a mistake. Viewing the map records nothing.
+
 ### Border chain
 
 **Border chain** connects two countries by naming one land neighbour at a

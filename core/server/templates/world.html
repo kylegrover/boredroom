@@ -1,0 +1,25 @@
+{{define "world"}}
+<link rel="stylesheet" href="/static/board.css?v={{.Asset}}">
+<link rel="stylesheet" href="/static/world.css?v={{.Asset}}">
+<script src="/static/viewport.js?v={{.Asset}}" defer></script>
+<a href="/me">← Progress</a>
+{{with .World}}{{$l := .Layer}}
+<section class="panel world" id="world" data-layer="{{$l.ID}}">
+<h1>Your world</h1>
+<p class="hint">What your history shows, one subject at a time. Grey means not tried yet, not wrong.</p>
+<nav class="world-layers" aria-label="Subject">{{range .Layers}}<a href="/world?layer={{.ID}}" data-layer="{{.ID}}"{{if eq .ID $l.ID}} aria-current="true"{{end}}>{{.Title}}</a>{{end}}</nav>
+<ul class="world-key">{{range .States}}<li><i class="{{.ID}}"></i>{{.Label}} <b data-count="{{.ID}}">{{index $l.Counts .ID}}</b></li>{{end}}</ul>
+{{template "map-zoom"}}
+<svg class="map board-map world-map" viewBox="-180 -84 360 142" preserveAspectRatio="xMidYMid meet" role="img" aria-label="World map coloured by what you've answered. The same list is below.">
+{{range .Places}}<path d="{{.Shape}}" class="land {{with index .States $l.ID}}{{.}}{{else}}none{{end}}" data-place="{{.ID}}"></path>{{end}}
+{{range .Places}}{{if .Small}}<circle cx="{{.X}}" cy="{{.Y}}" r="1" class="land speck {{with index .States $l.ID}}{{.}}{{else}}none{{end}}" data-place="{{.ID}}"></circle>{{end}}{{end}}
+<circle class="board-ring" r="0"></circle>
+</svg>
+<div class="world-place" role="status"><p class="hint">Tap a country to see every subject for it.</p></div>
+<form method="post" action="/session"><input type="hidden" name="topic" value="{{$l.ID}}"><button class="primary">Practise <span class="world-title">{{$l.Title}}</span> ↗</button></form>
+{{$places := .Places}}<div class="world-lists">{{range .States}}{{$s := .ID}}<details data-list="{{$s}}"><summary>{{.Label}} (<span data-count="{{$s}}">{{index $l.Counts $s}}</span>)</summary><p>{{range $places}}{{if eq (index .States $l.ID) $s}}<span>{{.Name}}</span> {{end}}{{end}}</p></details>{{end}}</div>
+<p class="hint">Only independent answers in rounds count as right or missed. Games, copied answers and reveals count as met. A country with several cards shows the one that needs most attention.</p>
+<script type="application/json" id="world-data">{{.Data}}</script>
+<script src="/static/world.js?v={{$.Asset}}" defer></script>
+</section>
+{{end}}{{end}}

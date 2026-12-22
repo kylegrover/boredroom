@@ -260,16 +260,18 @@ func (e *Engine) FinishBoard(actor, slug, mode string, found []string, seconds, 
 		}
 		got[id] = true
 	}
-	var missed []string
+	named, missed := []string{}, []string(nil)
 	for _, p := range g.Places {
-		if !got[p.ID] {
+		if got[p.ID] {
+			named = append(named, p.ID)
+		} else {
 			missed = append(missed, p.ID)
 		}
 	}
 	seconds = min(max(seconds, 0), 24*3600)
 	ev := &ledger.Event{Verb: BoardFinished, ConceptID: g.Concept}
 	data := map[string]any{"board": slug, "title": g.Title, "found": len(got), "total": len(g.Places),
-		"seconds": seconds, "gave_up": gaveUp, "missed": missed}
+		"seconds": seconds, "gave_up": gaveUp, "got": named, "missed": missed}
 	if mode == BoardErase {
 		wrong = min(max(wrong, 0), 100000)
 		data["mode"], data["wrong"] = mode, wrong

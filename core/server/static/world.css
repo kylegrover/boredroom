@@ -1,0 +1,21 @@
+.page-world main { max-width: 1150px; }
+.world-layers { display: flex; flex-wrap: wrap; gap: .4rem; margin: .8rem 0; }
+.world-layers a { padding: .45rem .9rem; border: 2px solid var(--fg); border-radius: 2em; color: var(--fg); background: var(--card); text-decoration: none; font-weight: 700; }
+.world-layers a[aria-current] { background: var(--fg); color: var(--card); }
+.world-key { display: flex; flex-wrap: wrap; gap: .3rem 1rem; list-style: none; margin: 0; padding: 0; font-size: .92rem; }
+.world-key i { display: inline-block; width: .9em; height: .9em; margin-right: .4em; border: 1px solid #59685f; border-radius: 3px; vertical-align: -.08em; }
+.world-key .right, .world-map .land.right { background: #3f9d78; fill: #3f9d78; }
+.world-key .due, .world-map .land.due { background: #b5e0a8; fill: #b5e0a8; }
+.world-key .missed, .world-map .land.missed { background: #ff927c; fill: #ff927c; }
+.world-key .met, .world-map .land.met { background: #9cc3f5; fill: #9cc3f5; }
+.world-key .new, .world-map .land.new { background: #e4e1d5; fill: #e4e1d5; }
+.world-map .land { stroke: #59685f; stroke-width: .5; cursor: pointer; }
+.world-map .land.none { fill: #f5f3ea; stroke: #c3c6bb; }
+.world-map .speck { stroke-width: 1; }
+.world-map .speck.none { display: none; }
+.world-map .land.chosen { stroke: #162eca; stroke-width: 2.5; }
+.world-place { min-height: 5.5rem; margin: .8rem 0; }
+.world-place h2 { margin: 0 0 .3rem; }
+.world-place ul { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; list-style: none; margin: 0; padding: 0; }
+.world-lists { margin: 1rem 0; }
+.world-lists p span { display: inline-block; margin: .1rem .5rem .1rem 0; padding: .1rem .55rem; border-radius: 1rem; background: var(--bg); }
