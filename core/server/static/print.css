@@ -92,7 +92,7 @@ h1, h2, .hub-title, .verdict, .prompt-text { letter-spacing: -.04em; font-weight
 .arcade-head .hub-title { margin: 0; }
 .arcade-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: .55rem; }
 .arcade-tiles form { display: contents; }
-.arcade-tiles + * { margin-top: .75rem; }
+.arcade-tiles + * { display: inline-block; margin-top: .75rem; }
 .arcade-tile { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; width: 100%; min-height: 4.4rem; padding: .7rem .85rem; border: 2px solid var(--fg); border-radius: 12px; background: var(--card); color: var(--fg); text-align: left; text-decoration: none; font: inherit; }
 .arcade-tile b { font-size: 1.08rem; }
 .arcade-tile span { color: var(--muted); font-size: .88rem; }
@@ -315,7 +315,7 @@ table.defaults td:first-child { white-space: nowrap; }
   .mix .row { font-size: .9rem; }
   .mix::before { bottom: 38%; }
   .arcade-tiles { grid-template-columns: 1fr 1fr; }
-  .arcade-tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .arcade-tiles > :last-child:nth-child(odd), .arcade-tiles > :last-child:nth-child(odd) .arcade-tile { grid-column: 1 / -1; }
   .stage .mix { min-height: 220px; }
   .story .detour { padding: 1rem; }
   .stat b { font-size: 1.5rem; }
