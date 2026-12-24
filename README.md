@@ -529,7 +529,8 @@ pick is capped at Hard (still a pass); srs/v1 decisions retain their original
 ratings.
 
 Rebuilds use the recorded inputs, not today's catalog, defaults or time zone.
-Voiding a review can change the current FSRS due date: the remaining reviews
+The page at `/history` (from Progress) lists past answers and can undo one,
+which voids it. Voiding a review can change the current FSRS due date: the remaining reviews
 are recomputed in order. Their original decisions stay in the ledger.
 Missing or unsupported assessment or scheduling data stops the rebuild.
 

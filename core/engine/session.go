@@ -639,13 +639,7 @@ func (e *Engine) RoundMisses(sid string) ([]RoundMiss, error) {
 			var d presentedData
 			if ev.DataInto(&d) == nil && d.Question != nil {
 				shown[ev.ID] = d.Presented
-				p := strings.TrimSpace(d.Question.Prompt)
-				if t := strings.TrimSpace(d.Question.Title); p == "" {
-					p = t
-				} else if t != "" && !strings.Contains(t, p) {
-					p = t + ": " + p
-				}
-				prompts[ev.ID] = p
+				prompts[ev.ID] = d.Question.text()
 			}
 		}
 	}
@@ -664,31 +658,18 @@ func (e *Engine) RoundMisses(sid string) ([]RoundMiss, error) {
 			if m.Expected == "" {
 				m.Expected = catalog.First(catalog.FieldString(l.Note.Fields[l.Kind.PrimaryField()]))
 			}
-			if p, ok := shown[ev.RefID]; ok {
-				if v, err := exercise.Render(e.DB, e.Cat, l, &p); err == nil {
-					m.Image = v.Prompt.Image
-				}
+			var p *exercise.Presented
+			if v, ok := shown[ev.RefID]; ok {
+				p = &v
 			}
-			// "Which is the flag of X?" shows picture options, not a prompt
-			// picture: show the right option.
-			if o := l.T.Options; m.Image == "" && o != nil && l.Kind.Fields[o.From].Type == "image" {
-				m.Image = exercise.AssetURL(l.Note, catalog.FieldString(l.Note.Fields[o.From]))
-			}
+			m.Image = e.questionImage(l, p)
 		}
 		if missed {
 			var d struct {
 				Given string `json:"given"`
 			}
 			_ = ev.DataInto(&d)
-			m.Given = d.Given
-			// A map answer is a place id; name it.
-			if strings.Contains(m.Given, ":") && !strings.Contains(m.Given, " ") {
-				if n, err := e.Cat.Note(e.DB, m.Given); err == nil && n != nil {
-					if k, err := e.Cat.Kind(e.DB, n.KindID); err == nil {
-						m.Given = catalog.First(catalog.FieldString(n.Fields[k.PrimaryField()]))
-					}
-				}
-			}
+			m.Given = e.noteName(d.Given) // a map answer is a place id
 		}
 		if m.Expected == "" || m.Prompt == "" {
 			continue

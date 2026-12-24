@@ -345,3 +345,16 @@ table.defaults td:first-child { white-space: nowrap; }
   @keyframes pop { from { transform: scale(.94); opacity: .4; } }
   @keyframes pull { from { transform: translateY(9px); opacity: .6; } }
 }
+
+/* past answers */
+.past h2 { margin: 1.4rem 0 .4rem; font-size: 1.05rem; }
+.past-list { list-style: none; padding: 0; margin: 0; }
+.past-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; padding: .6rem 0; border-bottom: 1px solid #e6d6b2; }
+.past-list img { width: 3.6rem; max-height: 2.6rem; object-fit: contain; border-radius: 4px; }
+.past-body { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; display: grid; }
+.past-q, .past-list small { color: var(--muted); font-size: .88rem; }
+.past-right { color: #064f32; font-weight: 700; }
+.past-wrong { color: #952a17; font-weight: 700; }
+.undone b, .undone .past-q { text-decoration: line-through; }
+.past-undo summary { cursor: pointer; color: var(--blue); font-weight: 750; font-size: .88rem; padding: .6rem 0; }
+.past-undo[open] { flex-basis: 100%; }

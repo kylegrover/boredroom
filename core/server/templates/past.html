@@ -1,0 +1,20 @@
+{{define "past"}}
+{{$p := .Past}}
+<p class="hint"><a href="/me">← Progress</a></p>
+{{if .Notice}}<p class="flash ok">{{.Notice}}</p>{{end}}
+<section class="panel past">
+<h1>Your answers</h1>
+{{if $p.Days}}<p class="hint">Newest first, as asked at the time. Undo one that was a slip or graded unfairly: it stays listed here but stops counting.</p>
+{{else}}<p class="hint">{{if $p.Before}}Nothing older.{{else}}No answers yet.{{end}}</p>{{end}}
+{{range $p.Days}}<h2>{{.Title}}</h2>
+<ul class="past-list">{{range .Answers}}
+<li{{if .Undone}} class="undone"{{end}}>
+{{if .Image}}<img src="{{.Image}}" alt="" loading="lazy">{{end}}
+<div class="past-body"><span class="past-q">{{.Prompt}}</span>
+<b>{{if .Expected}}{{.Expected}}{{else}}{{.Given}}{{end}}</b>
+<small><span class="{{if .Correct}}past-right{{else}}past-wrong{{end}}">{{if .Correct}}Right{{else}}Missed{{end}}</span>{{if and .Given (not .Correct)}} · you said {{.Given}}{{end}}{{if .Undone}} · undone, doesn’t count{{else if eq .Kind "practice"}} · practice{{else if eq .Kind "self_report"}} · your own grade{{end}}</small></div>
+{{if not .Undone}}<details class="past-undo"><summary>Undo</summary><form method="post" action="/history/undo"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="before" value="{{$p.Before}}"><button class="secondary">Don’t count this</button></form></details>{{end}}
+</li>{{end}}</ul>{{end}}
+{{if or $p.Older $p.Before}}<div class="row">{{if $p.Before}}<a class="button quiet" href="/history">Newest</a>{{end}}{{if $p.Older}}<a class="button secondary" href="/history?before={{$p.Older}}">Older answers</a>{{end}}</div>{{end}}
+</section>
+{{end}}

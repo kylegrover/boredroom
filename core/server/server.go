@@ -120,6 +120,8 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /assert", s.page(s.handleAssert))
 	m.HandleFunc("POST /add", s.page(s.handleAdd))
 	m.HandleFunc("GET /saved", s.page(s.handleSaved))
+	m.HandleFunc("GET /history", s.page(s.handlePast))
+	m.HandleFunc("POST /history/undo", s.page(s.handleUndo))
 	m.HandleFunc("POST /chain", s.page(s.startChain))
 	m.HandleFunc("GET /chain/{id}", s.page(s.chainPage))
 	m.HandleFunc("POST /chain/{id}", s.page(s.chainPage))
@@ -270,6 +272,7 @@ type pageData struct {
 	Boards                 *boardsData
 	Topics                 []string
 	Saved                  []engine.SavedItem
+	Past                   *pastPageData
 	ConfigYAML             string
 	Defaults               []defaultRow
 	Quick                  quickSettings
