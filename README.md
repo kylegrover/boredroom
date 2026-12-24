@@ -13,9 +13,10 @@ to an append-only ledger; what the page shows (memory strength, skill per
 topic, settings) is rebuilt from that ledger, so nothing is lost and any
 derived state can be recomputed.
 
-Status: pre-release. Development databases are disposable. If an older
-build's database is rejected, start with a fresh `--data` folder and re-import
-your packs and settings. There is no pre-release history conversion.
+Status: pre-release, but recorded history is meant to last. Newer builds keep
+reading older events, and tests hold them to it with saved example histories.
+Before updating, run the new build's `boredroom doctor` on a backup: it checks
+that your history still reads the same and changes nothing.
 
 ## What it does
 
