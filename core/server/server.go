@@ -397,7 +397,7 @@ func (s *Server) closingFor(sid string) (*stageData, error) {
 	c := &closing{Answered: st.Answered, Correct: st.Correct, Topic: st.Topic}
 	if sum, err := s.E.LearnerSummary(); err == nil {
 		c.Streak = sum.Streak
-		if sum.Limits.DueNow == 0 && sum.Limits.AllowedNew == 0 {
+		if sum.Limits.DueNow == 0 && sum.Limits.NewLeft == 0 {
 			c.Message = "You're caught up for today. Anything more would be ahead of schedule."
 		}
 	}

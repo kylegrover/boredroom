@@ -24,7 +24,9 @@ your packs and settings. There is no pre-release history conversion.
   notes or open what you saved. The `home.panels` setting chooses which panels
   show and in what order.
 - **Short, finite sessions.** Five cards by default, then a closing screen.
-  Reopening within half an hour picks up where you left off.
+  Reopening within half an hour picks up where you left off. A mixed round
+  alternates reviews with new cards (up to `session.new_per_day`), so a backlog
+  never takes over. If both run out partway, ungraded practice fills the rest.
 - **Spaced repetition** with [FSRS](https://github.com/open-spaced-repetition/go-fsrs)
   for independently checked SRS cards, and an Elo-style skill estimate per topic to
   choose new cards you should get right about 70–85% of the time.

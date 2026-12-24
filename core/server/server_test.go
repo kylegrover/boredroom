@@ -725,8 +725,11 @@ func TestHomePanels(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, body, _ := get(t, ts, "/")
-	if !strings.Contains(body, "day streak") {
+	if !strings.Contains(body, "<span>answered</span>") {
 		t.Errorf("today panel missing")
+	}
+	if strings.Contains(body, "streak") || strings.Contains(body, "due now") {
+		t.Errorf("home counts a debt")
 	}
 	if strings.Contains(body, "Just one topic") || strings.Contains(body, "A round of everything") {
 		t.Errorf("panels left out of home.panels still show")

@@ -44,6 +44,7 @@ type Limits struct {
 	TomorrowDue int `json:"tomorrow_due"`
 	DueTarget   int `json:"due_target"`
 	AllowedNew  int `json:"allowed_new"`
+	NewLeft     int `json:"-"` // of the daily cap alone
 	DueNow      int `json:"due_now"`
 }
 
@@ -54,9 +55,9 @@ func DayStart(x ledger.Execer, t time.Time) time.Time {
 	return time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, loc)
 }
 
-// ComputeLimits works out how many new cards may still be introduced today:
-// new cards come only while tomorrow's predicted due count stays under the
-// daily due target, and never more than new_per_day.
+// ComputeLimits works out how many new cards may still be introduced today.
+// NewLeft is what remains of new_per_day; rounds use it. AllowedNew also stops
+// at the daily due target; the single question on the home page uses that.
 func ComputeLimits(x ledger.Execer, now time.Time) (Limits, error) {
 	var l Limits
 	day := DayStart(x, now)
@@ -77,10 +78,8 @@ func ComputeLimits(x ledger.Execer, now time.Time) (Limits, error) {
 	}
 	l.NewPerDay = int(config.Float(x, "session.new_per_day"))
 	l.DueTarget = int(config.Float(x, "session.daily_due_target"))
-	l.AllowedNew = min(l.NewPerDay-l.NewToday, l.DueTarget-l.TomorrowDue)
-	if l.AllowedNew < 0 {
-		l.AllowedNew = 0
-	}
+	l.NewLeft = max(0, l.NewPerDay-l.NewToday)
+	l.AllowedNew = max(0, min(l.NewLeft, l.DueTarget-l.TomorrowDue))
 	return l, nil
 }
 
@@ -90,18 +89,25 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	if s.Shown >= s.Size {
 		return nil, nil
 	}
-	// Cards already in this session, and the subject of the last one.
+	// Cards already in this session, how many came from each pool, and the
+	// subject of the last one.
 	shown := map[string]bool{}
+	pools := map[string]int{}
 	lastSubject := ""
-	rows, err := x.Query(`SELECT e.card_id, coalesce((SELECT concept_id FROM card_concept cc WHERE cc.card_id=e.card_id ORDER BY cc.weight DESC, cc.concept_id LIMIT 1),'')
+	rows, err := x.Query(`SELECT e.card_id, coalesce((SELECT concept_id FROM card_concept cc WHERE cc.card_id=e.card_id ORDER BY cc.weight DESC, cc.concept_id LIMIT 1),''),
+		coalesce(json_extract(e.data,'$.pool'),'')
 		FROM event e WHERE e.session_id=? AND e.verb='presented' ORDER BY e.id`, s.ID)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
-		var id, c string
-		rows.Scan(&id, &c)
+		var id, c, pool string
+		if err := rows.Scan(&id, &c, &pool); err != nil {
+			rows.Close()
+			return nil, err
+		}
 		shown[id] = true
+		pools[pool]++
 		lastSubject = catalog.Subject(c)
 	}
 	rows.Close()
@@ -116,6 +122,22 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 		var id string
 		rows.Scan(&id)
 		recent[id] = true
+	}
+	rows.Close()
+
+	// A mixed round never fills up with a card answered moments ago.
+	rested := map[string]bool{}
+	rows, err = x.Query(`SELECT DISTINCT card_id FROM event WHERE verb='answered' AND ts >= ? AND card_id IS NOT NULL`, now.Add(-2*time.Hour).UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rested[id] = true
 	}
 	rows.Close()
 
@@ -265,7 +287,7 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 				light = append(light, sc)
 				continue
 			}
-			if c.schedule == "srs" && limits.AllowedNew == 0 && !extra {
+			if c.schedule == "srs" && limits.NewLeft == 0 && !extra {
 				continue
 			}
 			options := 0
@@ -294,7 +316,7 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 				sc.score += 0.35 * w
 			}
 			fresh = append(fresh, sc)
-		case c.hasMem && c.retr >= 0:
+		case c.hasMem && c.retr >= 0 && (extra || !rested[c.id]):
 			sc.score = 1 - c.retr // lowest recall first
 			sc.p = c.retr
 			early = append(early, sc)
@@ -380,8 +402,12 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	if lastSlot && !lightShown && len(light) > 0 && rnd.Float64() < 0.5 {
 		return pick(light, "light"), nil
 	}
-	if p := pick(due, "due"); p != nil {
-		return p, nil
+	// A mixed round alternates reviews with new cards while it has both, so a
+	// backlog never crowds out the rest. A topic round clears reviews first.
+	if s.Topic != "" || len(fresh) == 0 || pools["due"] <= pools["new"] {
+		if p := pick(due, "due"); p != nil {
+			return p, nil
+		}
 	}
 	if p := pickFresh(fresh, lastSubject, rnd); p != nil {
 		return p, nil
@@ -395,7 +421,9 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 		byScore(practice)
 		return pick(practice, "practice"), nil
 	}
-	if extra {
+	// Nothing left to check: fill out a round that has started with ungraded
+	// early practice. A round with nothing real in it still says so instead.
+	if extra || s.Shown > 0 {
 		return pick(early, "early"), nil
 	}
 	return nil, nil

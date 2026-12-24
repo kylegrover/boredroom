@@ -16,7 +16,7 @@
 </div>
 {{end}}
 
-{{define "topic-button"}}<form method="post" action="/session" class="inline"><input type="hidden" name="topic" value="{{.ID}}"><button class="chip">{{.Title}}{{if .Due}} <span class="count">{{.Due}}</span>{{end}}</button></form>{{end}}
+{{define "topic-button"}}<form method="post" action="/session" class="inline"><input type="hidden" name="topic" value="{{.ID}}"><button class="chip">{{.Title}}</button></form>{{end}}
 
 {{define "panel-continue"}}
 <section class="panel hub-panel continue">
@@ -43,7 +43,6 @@
 <h2 class="hub-title">A round of everything</h2>
 <div class="row"><form method="post" action="/session" class="inline"><button class="primary">Start a round <span aria-hidden="true">↗</span></button></form>
 <form method="post" action="/session" class="inline"><input type="hidden" name="extra" value="1"><button class="secondary">Extra practice</button></form></div>
-{{if .DueNow}}<p class="hint">{{.DueNow}} due for review</p>{{end}}
 </section>
 {{end}}
 
@@ -51,7 +50,7 @@
 <section class="covers" aria-label="Just one topic">
 {{range .Covers}}
 <form method="post" action="/session"><input type="hidden" name="topic" value="{{.ID}}">
-<button class="cover ink" data-topic="{{.ID}}" title="Start a round: {{.Title}}"><span>{{.Title}}</span><span aria-hidden="true">↗</span><small>{{.Cards}} {{if eq .Cards 1}}card{{else}}cards{{end}}{{if .Due}} · {{.Due}} due{{end}}</small></button></form>
+<button class="cover ink" data-topic="{{.ID}}" title="Start a round: {{.Title}}"><span>{{.Title}}</span><span aria-hidden="true">↗</span><small>{{.Cards}} {{if eq .Cards 1}}card{{else}}cards{{end}}</small></button></form>
 {{end}}
 </section>
 {{if .More}}<section class="more-topics"><strong>More topics</strong>{{range .More}}{{template "topic-button" .}}{{end}}</section>{{end}}
@@ -63,8 +62,6 @@
 <div class="stat-row">
   <div class="stat"><b>{{.AnsweredDay}}</b><span>answered</span></div>
   <div class="stat"><b>{{if .AnsweredDay}}{{pct .CorrectDay .AnsweredDay}}%{{else}}–{{end}}</b><span>right</span></div>
-  <div class="stat"><b>{{.Limits.DueNow}}</b><span>due now</span></div>
-  <div class="stat"><b>{{.Streak}}</b><span>day streak</span></div>
 </div>
 </section>
 {{end}}

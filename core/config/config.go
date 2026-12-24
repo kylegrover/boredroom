@@ -53,7 +53,7 @@ var AnswerFormats = map[string]bool{"typed": true, "choice": true, "map": true, 
 var Help = map[string]string{
 	"timezone":                 "IANA time zone for day boundaries; empty uses the server's",
 	"session.size":             "cards per session",
-	"session.daily_due_target": "keep tomorrow's predicted due count under this before adding new cards",
+	"session.daily_due_target": "above this many due by tomorrow, the home page question is offered as practice instead of adding a review; rounds use new_per_day",
 	"session.new_per_day":      "most new cards to introduce in one day",
 	"session.target_success":   "predicted success band for new and frontier cards",
 	"session.learn_first":      "topics whose new game-deck cards wait for Learn a batch before rounds ask them, e.g. [music.chords]",
