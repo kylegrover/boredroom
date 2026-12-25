@@ -477,6 +477,24 @@ func splitCloze(s string) (before, gap, hint, after string) {
 	return s[:i], gap, hint, rest
 }
 
+// namesAnother reports whether a typed answer spells another note's answer to
+// the same question, so "Cerium" isn't taken as a typo for "Cesium".
+func namesAnother(x ledger.Execer, cat *catalog.Catalog, l *Loaded, given string) (bool, error) {
+	notes, err := cat.NotesOfKind(x, l.Note.KindID)
+	if err != nil {
+		return false, err
+	}
+	for _, n := range notes {
+		if n.ID == l.Note.ID {
+			continue
+		}
+		if m := FuzzyMatch(given, catalog.Alternatives(catalog.Expand(l.T.Answer, n.Fields))); m == Exact || m == AccentsOnly {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // Grade grades a response against what was presented.
 func Grade(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented, r Response) (Result, error) {
 	t := l.T
@@ -537,6 +555,15 @@ func Grade(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented, r Res
 			res.Grade = gradeFor(ok)
 		default: // fuzzy
 			m := FuzzyMatch(r.Value, catalog.Alternatives(expect))
+			if m == Typo && ex == "typed" {
+				other, err := namesAnother(x, cat, l, r.Value)
+				if err != nil {
+					return res, err
+				}
+				if other {
+					m = NoMatch
+				}
+			}
 			ok := m != NoMatch
 			res.Correct = &ok
 			switch m {

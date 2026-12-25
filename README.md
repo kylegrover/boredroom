@@ -32,7 +32,8 @@ that your history still reads the same and changes nothing.
   for independently checked SRS cards, and an Elo-style skill estimate per topic to
   choose new cards you should get right about 70–85% of the time.
 - **Eight exercise types:** multiple choice, reveal and self-grade, typed answer
-  (forgiving of accents and small typos, with other accepted names per
+  (forgiving of accents and small typos, unless the typo spells another
+  card's answer, with other accepted names per
   item), cloze, put in order, click the map, a short read, and a one-line fact.
   A card can offer several answer formats (for example typed or multiple
   choice), and the `formats` setting picks one per subject. With an API key
