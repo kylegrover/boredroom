@@ -68,6 +68,8 @@ func New(e *engine.Engine, logger *log.Logger) (*Server, error) {
 		"gapsize": func(h string) int { return max(8, len([]rune(h))+2) },
 		"when":    func(ms int64) string { return humanTime(e.Now(), time.UnixMilli(ms)) },
 		"linkify": linkify,
+		// asked tidies a recorded "Title?: prompt" for display only.
+		"asked": func(s string) string { return strings.Replace(s, "?: ", "? ", 1) },
 		// tone colours a game's feedback line without the engine knowing about CSS.
 		"tone": func(msg string) string {
 			switch {

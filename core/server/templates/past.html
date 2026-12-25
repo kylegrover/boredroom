@@ -10,7 +10,7 @@
 <ul class="past-list">{{range .Answers}}
 <li{{if .Undone}} class="undone"{{end}}>
 {{if .Image}}<img src="{{.Image}}" alt="" loading="lazy">{{end}}
-<div class="past-body"><span class="past-q">{{.Prompt}}</span>
+<div class="past-body"><span class="past-q">{{asked .Prompt}}</span>
 <b>{{if .Expected}}{{.Expected}}{{else}}{{.Given}}{{end}}</b>
 <small><span class="{{if .Correct}}past-right{{else}}past-wrong{{end}}">{{if .Correct}}Right{{else}}Missed{{end}}</span>{{if and .Given (not .Correct)}} · you said {{.Given}}{{end}}{{if .Undone}} · undone, doesn’t count{{else if eq .Kind "practice"}} · practice{{else if eq .Kind "self_report"}} · your own grade{{end}}</small></div>
 {{if not .Undone}}<details class="past-undo"><summary>Undo</summary><form method="post" action="/history/undo"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="before" value="{{$p.Before}}"><button class="secondary">Don’t count this</button></form></details>{{end}}

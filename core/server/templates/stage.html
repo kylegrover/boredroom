@@ -133,10 +133,10 @@
 <p class="verdict">{{$c.Headline}}</p>
 {{if $c.Answered}}<p class="stats">{{$c.Correct}} of {{$c.Answered}} right{{if $c.Streak}}, {{$c.Streak}}-day streak{{end}}.</p>{{end}}
 {{if $c.Lessons}}<details class="recap" open><summary>New this round</summary><ul>
-{{range $c.Lessons}}<li>{{if .Image}}<img class="recap-img" src="{{.Image}}" alt="" loading="lazy">{{end}}<span class="recap-q">{{.Prompt}}</span> <b>{{.Answer}}</b></li>{{end}}
+{{range $c.Lessons}}<li>{{if .Image}}<img class="recap-img" src="{{.Image}}" alt="" loading="lazy">{{end}}<span class="recap-q">{{asked .Prompt}}</span> <b>{{.Answer}}</b></li>{{end}}
 </ul><p class="hint">A later round will check what stuck.</p></details>{{end}}
 {{if $c.Misses}}<details class="recap" open><summary>Worth another look</summary><ul>
-{{range $c.Misses}}<li>{{if .Image}}<img class="recap-img" src="{{.Image}}" alt="" loading="lazy">{{end}}<span class="recap-q">{{.Prompt}}</span> <b>{{.Expected}}</b>{{if .Given}} <small>you said {{.Given}}</small>{{else if .Revealed}} <small>shown</small>{{end}}</li>{{end}}
+{{range $c.Misses}}<li>{{if .Image}}<img class="recap-img" src="{{.Image}}" alt="" loading="lazy">{{end}}<span class="recap-q">{{asked .Prompt}}</span> <b>{{.Expected}}</b>{{if .Given}} <small>you said {{.Given}}</small>{{else if .Revealed}} <small>shown</small>{{end}}</li>{{end}}
 </ul>{{if $c.More}}<p class="hint">…and {{$c.More}} more. They'll come back around.</p>{{else}}<p class="hint">They'll come back around soon.</p>{{end}}</details>{{end}}
 {{if $c.Message}}<p class="hint">{{$c.Message}}</p>{{end}}
 <div class="row">
