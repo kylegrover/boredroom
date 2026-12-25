@@ -353,10 +353,13 @@ week, after overdue cards. This applies only to the attempted direction, not
 the reverse. Only regular checks can earn intervals.
 
 To teach before testing, list topics in `session.learn_first`. New game-deck
-cards there stay out of rounds until Learn a batch, an answer or a reveal
-has introduced the note in either direction. Home and the end of a round
-offer the next batch, in the order the topics are listed. The first regular
-check comes after the usual cooldown.
+cards there aren't checked until a lesson, an answer or a reveal has
+introduced the note in either direction. A round teaches one or two of the
+typed ones itself (more in a round on that topic): it shows the item with its
+answer, then asks for it about three cards later. A miss comes back once.
+Both are practice, recorded with purpose `learn` and `recall`. Home and the
+end of a round also offer Learn a batch, in the order the topics are listed.
+The first regular check comes after the usual cooldown.
 
 ### Daily outline
 

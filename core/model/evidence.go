@@ -33,7 +33,7 @@ func EvidenceFor(ev *ledger.Event) (Evidence, error) {
 	}
 	switch d.Kind {
 	case "independent":
-		if ev.Verb != ledger.Answered || ev.Correct == nil || d.Assistance != "none" || d.Purpose == "practice" || d.Purpose == "early" || d.Purpose == "detour" {
+		if ev.Verb != ledger.Answered || ev.Correct == nil || d.Assistance != "none" || d.Purpose == "practice" || d.Purpose == "early" || d.Purpose == "detour" || d.Purpose == "learn" || d.Purpose == "recall" {
 			return d, errors.New("invalid independent check")
 		}
 	case "self_report", "exposure", "engagement", "practice", "external":

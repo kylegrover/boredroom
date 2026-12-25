@@ -56,7 +56,7 @@ var Help = map[string]string{
 	"session.daily_due_target": "above this many due by tomorrow, the home page question is offered as practice instead of adding a review; rounds use new_per_day",
 	"session.new_per_day":      "most new cards to introduce in one day",
 	"session.target_success":   "predicted success band for new and frontier cards",
-	"session.learn_first":      "topics whose new game-deck cards wait for Learn a batch before rounds ask them, e.g. [music.chords]",
+	"session.learn_first":      "topics whose new game-deck cards are taught, in a round or Learn a batch, before rounds check them, e.g. [music.chords]",
 	"session.resume_minutes":   "reopening the page within this many minutes continues the last session",
 	"session.default_interest": "weight for subjects not listed under interests",
 	"memory.desired_retention": "FSRS target recall probability",

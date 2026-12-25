@@ -198,7 +198,12 @@ func (e *Engine) Advance(actor, sessionID string) (*Shown, error) {
 			if format == "" {
 				format = exercise.ChooseFormat(config.Formats(tx), l.Card, l.T, e.Rand)
 			}
-			p, err := exercise.Prepare(tx, e.Cat, l, format, e.Rand)
+			var p *exercise.Presented
+			if pick.Pool == "learn" {
+				p = exercise.Teach(l)
+			} else {
+				p, err = exercise.Prepare(tx, e.Cat, l, format, e.Rand)
+			}
 			if err != nil {
 				// A card that can't be shown (bad data) is skipped, not fatal.
 				ev := &ledger.Event{Actor: "system", Verb: ledger.Rated, CardID: pick.CardID, SessionID: s.ID}
@@ -344,13 +349,15 @@ func (e *Engine) resolve(tx *model.Tx, actor string, p *presentation, a Action, 
 		if evidence.Kind == "independent" {
 			// A practice game may have opened after this question was presented.
 			var primed bool
-			if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM event WHERE note_id=? AND verb IN (?,?) AND ts>=?)`, ev.NoteID, ledger.GameShown, ledger.GameTurn, min(p.event.TS, now.Add(-session.GameCooldown).UnixMilli())).Scan(&primed); err != nil {
+			if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM event WHERE note_id=? AND ts>=?
+				AND (verb IN (?,?) OR verb IN (?,?,?) AND json_extract(data,'$.evidence.purpose') IN ('learn','recall')))`, ev.NoteID, min(p.event.TS, now.Add(-session.GameCooldown).UnixMilli()),
+				ledger.GameShown, ledger.GameTurn, ledger.Answered, ledger.Revealed, ledger.Asserted).Scan(&primed); err != nil {
 				return err
 			}
 			if primed {
 				evidence.Kind = "practice"
 				evidence.Assistance = "recent_game"
-				out.Message = "Recently practiced in a game. This answer won’t change your review schedule."
+				out.Message = "Practiced recently. This answer won’t change your review schedule."
 			}
 		}
 		return e.emitOutcome(tx, ev, pd.Assessment, evidence)

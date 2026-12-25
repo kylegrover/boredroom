@@ -20,7 +20,7 @@ import (
 // Pick is the composer's choice for the next card, with the reason.
 type Pick struct {
 	CardID string
-	Pool   string // due | new | light | early | reminder | practice
+	Pool   string // due | new | light | early | reminder | practice | learn | recall
 	Format string
 }
 
@@ -113,7 +113,7 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	rows.Close()
 	// Avoid immediate retries after a skip or seeing the answer.
 	recent := map[string]bool{}
-	rows, err = x.Query(`SELECT DISTINCT card_id FROM event WHERE (verb='revealed' OR (verb='skipped' AND `+ledger.Live+`) OR (verb='answered' AND json_extract(data,'$.evidence.purpose') IN ('detour','practice'))) AND ts >= ? AND card_id IS NOT NULL`,
+	rows, err = x.Query(`SELECT DISTINCT card_id FROM event WHERE (verb='revealed' OR (verb='skipped' AND `+ledger.Live+`) OR (verb='answered' AND json_extract(data,'$.evidence.purpose') IN ('detour','practice','learn','recall'))) AND ts >= ? AND card_id IS NOT NULL`,
 		now.Add(-2*time.Hour).UnixMilli())
 	if err != nil {
 		return nil, err
@@ -219,7 +219,16 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 	}
 	prefs := config.Formats(x)
 	counts := map[[2]string]int{}
-	var due, fresh, light, early, reminders, practice []scored
+	var due, fresh, light, early, reminders, practice, lesson []scored
+	les, err := loadLessons(x, s.ID)
+	if err != nil {
+		return nil, err
+	}
+	// Vary the subject taught when several are listed.
+	turn := map[string]float64{}
+	for _, t := range learnFirst {
+		turn[t] = rnd.Float64()
+	}
 	self, err := selfReminders(x, DayStart(x, now))
 	if err != nil {
 		return nil, err
@@ -265,9 +274,17 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 			sc.score = w + rnd.Float64()*0.3
 			light = append(light, sc)
 		case !c.hasMem:
-			// Taught before tested: Learn a batch introduces these.
-			if tmpl.GameDeck != "" && c.schedule == "srs" && !met[c.id] && slices.ContainsFunc(learnFirst, c.under) {
-				continue
+			// Taught before tested: a lesson here or Learn a batch
+			// introduces these. A lesson needs an answer to type.
+			if tmpl.GameDeck != "" && c.schedule == "srs" && !met[c.id] {
+				if i := slices.IndexFunc(learnFirst, c.under); i >= 0 {
+					if tmpl.Exercise == "typed" && (limits.NewLeft > 0 || extra) {
+						// One subject, easiest first, then by interest.
+						sc.score = 100*turn[learnFirst[i]] - c.prior + 0.2*w + rnd.Float64()*0.2
+						lesson = append(lesson, sc)
+					}
+					continue
+				}
 			}
 			if !prereqsMet(c, prereqs, skill) {
 				continue
@@ -330,6 +347,7 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 			return l[i].c.id < l[j].c.id
 		})
 	}
+	byScore(lesson)
 	byScore(reminders)
 	byScore(due)
 	byScore(fresh)
@@ -395,6 +413,25 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 		}
 		return &Pick{CardID: chosen.c.id, Pool: pool, Format: chosen.format}
 	}
+	left := s.Size - s.Shown
+	recall := func() *Pick {
+		for _, id := range les.pending {
+			if _, ok := cands[id]; ok && !intr.Flagged(id) {
+				return &Pick{CardID: id, Pool: "recall", Format: "typed"}
+			}
+		}
+		return nil
+	}
+	canTeach := !discovery && len(lesson) > 0 && les.taught < lessonQuota(s) && len(les.pending) < maxPending
+	teach := func() *Pick { return &Pick{CardID: lesson[0].c.id, Pool: "learn"} }
+	if les.ready || left <= len(les.pending) {
+		if p := recall(); p != nil {
+			return p, nil
+		}
+	}
+	if canTeach && les.last != "learn" && left > recallGap && (s.Shown > 0 || s.Topic != "") {
+		return teach(), nil
+	}
 	if p := pick(reminders, "reminder"); p != nil {
 		return p, nil
 	}
@@ -416,6 +453,13 @@ func Next(x ledger.Execer, cat *catalog.Catalog, s *State, now time.Time, rnd *r
 		if p := pick(light, "light"); p != nil {
 			return p, nil
 		}
+	}
+	// Nothing else to put between lessons: teach another, or ask sooner.
+	if canTeach && left >= len(les.pending)+2 {
+		return teach(), nil
+	}
+	if p := recall(); p != nil {
+		return p, nil
 	}
 	if len(practice) > 0 {
 		byScore(practice)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/kylegrover/boredroom/core/catalog"
 	"github.com/kylegrover/boredroom/core/ledger"
+	"github.com/kylegrover/boredroom/core/session"
 )
 
 // Two decks side by side suggest two different games.
@@ -260,7 +261,25 @@ func TestLearnFirstOffers(t *testing.T) {
 	}
 	defer res.Body.Close()
 	page, _ := io.ReadAll(res.Body)
-	if !strings.Contains(string(page), "Learn a few new ones: Names") || !strings.Contains(string(page), "Meet a few first") {
-		t.Fatalf("an empty round didn't offer the lesson: %d %.300s", res.StatusCode, page)
+	if !strings.Contains(string(page), "you’ll be asked in a moment") || !strings.Contains(string(page), "Got it") {
+		t.Fatalf("the round didn't teach: %d %.300s", res.StatusCode, page)
+	}
+	s, err := session.Latest(e.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ts.Client().PostForm(ts.URL+"/s/"+s.ID+"/answer", url.Values{"attempt_id": {s.AttemptID}, "action": {"ack"}}); err != nil {
+		t.Fatal(err)
+	}
+	if s, err = session.Get(e.DB, s.ID); err != nil {
+		t.Fatal(err)
+	}
+	res, err = ts.Client().PostForm(ts.URL+"/s/"+s.ID+"/answer", url.Values{"attempt_id": {s.AttemptID}, "action": {"end"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if page, _ = io.ReadAll(res.Body); !strings.Contains(string(page), "Learn a few new ones: Names") || !strings.Contains(string(page), "New this round") {
+		t.Fatalf("no batch offered after the round: %d %.300s", res.StatusCode, page)
 	}
 }

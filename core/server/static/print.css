@@ -358,3 +358,7 @@ table.defaults td:first-child { white-space: nowrap; }
 .undone b, .undone .past-q { text-decoration: line-through; }
 .past-undo summary { cursor: pointer; color: var(--blue); font-weight: 750; font-size: .88rem; padding: .6rem 0; }
 .past-undo[open] { flex-basis: 100%; }
+
+/* lessons inside a round */
+.lesson-tag { display: inline-block; margin: 0 auto .6rem; padding: .25rem .8rem; border-radius: 99px; background: #ffe9a8; color: #4a3600; font-weight: 750; font-size: .88rem; }
+.lesson-answer { font-size: clamp(2rem, 7vw, 2.8rem); font-weight: 800; line-height: 1.15; }

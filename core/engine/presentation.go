@@ -127,7 +127,7 @@ func (p *presentation) evidence(verb string, j judgeResult) model.Evidence {
 		d.Kind = "engagement"
 	default:
 		d.Kind = "independent"
-		if d.Purpose == "practice" || d.Purpose == "early" || d.Purpose == "detour" || (d.Format == "map" || d.Format == "choice") && d.Options < 2 {
+		if d.Purpose == "practice" || d.Purpose == "early" || d.Purpose == "detour" || d.Purpose == "recall" || (d.Format == "map" || d.Format == "choice") && d.Options < 2 {
 			d.Kind = "practice"
 		}
 		// A gap's own cue ([[fui::ir]]) is part of the question, not help.
@@ -190,7 +190,7 @@ func (p *presentation) validate(a Action) error {
 			return nil
 		}
 	case "know":
-		if p.data.Pool == "new" && ex != "fact" && ex != "read" {
+		if p.data.Pool == "learn" || p.data.Pool == "new" && ex != "fact" && ex != "read" {
 			return nil
 		}
 	case "skip", "save", "end", "rate", "steer":

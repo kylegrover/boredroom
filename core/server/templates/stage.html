@@ -59,6 +59,7 @@
 <form class="card ex-{{$v.Exercise}}" hx-post="/s/{{.SessionID}}/answer" hx-target="#stage" hx-swap="outerHTML" autocomplete="off">
 <input type="hidden" name="attempt_id" value="{{.AttemptID}}">
 <input type="hidden" name="action" value="answer">
+{{if eq .Pool "learn"}}<p class="lesson-tag">New · you’ll be asked in a moment</p>{{else if eq .Pool "recall"}}<p class="lesson-tag">From a moment ago</p>{{end}}
 {{if $v.Title}}<h1 class="title">{{$v.Title}}</h1>{{end}}
 {{if or $v.Prompt.Text $v.Prompt.Image}}<div class="prompt">{{template "prompt" $v.Prompt}}</div>{{end}}
 
@@ -102,7 +103,7 @@
 <div class="row"><button type="submit" name="action" value="finish" class="primary">Done reading</button><button type="submit" name="action" value="save" class="secondary">Save for later</button></div>
 
 {{else if eq $v.Exercise "fact"}}
-{{if and $v.Answer (ne $v.Answer $v.Prompt.Text)}}<p class="answer-text">{{$v.Answer}}</p>{{end}}
+{{if and $v.Answer (ne $v.Answer $v.Prompt.Text)}}<p class="answer-text{{if eq .Pool "learn"}} lesson-answer{{end}}">{{$v.Answer}}</p>{{end}}
 {{if $v.Extra}}<p class="extra">{{linkify $v.Extra}}</p>{{end}}
 <div class="row"><button type="submit" name="action" value="ack" class="primary" data-key=" ">Got it</button></div>
 {{end}}
@@ -131,6 +132,9 @@
 <section class="card closing">
 <p class="verdict">{{$c.Headline}}</p>
 {{if $c.Answered}}<p class="stats">{{$c.Correct}} of {{$c.Answered}} right{{if $c.Streak}}, {{$c.Streak}}-day streak{{end}}.</p>{{end}}
+{{if $c.Lessons}}<details class="recap" open><summary>New this round</summary><ul>
+{{range $c.Lessons}}<li>{{if .Image}}<img class="recap-img" src="{{.Image}}" alt="" loading="lazy">{{end}}<span class="recap-q">{{.Prompt}}</span> <b>{{.Answer}}</b></li>{{end}}
+</ul><p class="hint">A later round will check what stuck.</p></details>{{end}}
 {{if $c.Misses}}<details class="recap" open><summary>Worth another look</summary><ul>
 {{range $c.Misses}}<li>{{if .Image}}<img class="recap-img" src="{{.Image}}" alt="" loading="lazy">{{end}}<span class="recap-q">{{.Prompt}}</span> <b>{{.Expected}}</b>{{if .Given}} <small>you said {{.Given}}</small>{{else if .Revealed}} <small>shown</small>{{end}}</li>{{end}}
 </ul>{{if $c.More}}<p class="hint">…and {{$c.More}} more. They'll come back around.</p>{{else}}<p class="hint">They'll come back around soon.</p>{{end}}</details>{{end}}

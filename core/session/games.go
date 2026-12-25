@@ -37,11 +37,12 @@ func gameMisses(x ledger.Execer, now time.Time) (map[string]int64, error) {
 }
 
 // Met lists the cards whose note has been taught or tried: copied in Learn a
-// batch, answered or revealed, in any direction and at any time.
+// batch, answered, revealed or marked as known, in any direction and at any
+// time.
 func Met(x ledger.Execer) (map[string]bool, error) {
 	rows, err := x.Query(`SELECT DISTINCT c.id FROM event e JOIN card c ON e.note_id=c.note_id
- WHERE e.verb IN (?,?) OR (e.verb=? AND json_extract(e.data,'$.display')='copy')`,
-		ledger.Answered, ledger.Revealed, ledger.GameShown)
+ WHERE e.verb IN (?,?,?) OR (e.verb=? AND json_extract(e.data,'$.display')='copy')`,
+		ledger.Answered, ledger.Revealed, ledger.Asserted, ledger.GameShown)
 	if err != nil {
 		return nil, err
 	}
@@ -57,9 +58,12 @@ func Met(x ledger.Execer) (map[string]bool, error) {
 	return out, rows.Err()
 }
 
+// gamePractice maps each card to when its note was last practised, in a game
+// or in a round's own lesson, within the past week.
 func gamePractice(x ledger.Execer, now time.Time) (map[string]int64, error) {
 	rows, err := x.Query(`SELECT c.id,max(e.ts) FROM event e JOIN card c ON e.note_id=c.note_id
- WHERE e.verb IN (?,?) AND e.ts>=? GROUP BY c.id`, ledger.GameShown, ledger.GameTurn, now.AddDate(0, 0, -7).UnixMilli())
+ WHERE (e.verb IN (?,?) OR e.verb IN (?,?,?) AND json_extract(e.data,'$.evidence.purpose') IN ('learn','recall'))
+ AND e.ts>=? GROUP BY c.id`, ledger.GameShown, ledger.GameTurn, ledger.Answered, ledger.Revealed, ledger.Asserted, now.AddDate(0, 0, -7).UnixMilli())
 	if err != nil {
 		return nil, err
 	}

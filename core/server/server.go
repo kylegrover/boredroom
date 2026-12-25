@@ -298,6 +298,7 @@ type stageData struct {
 	Closing   *closing
 	Subject   string
 	CanKnow   bool
+	Pool      string // learn and recall say so on the card
 }
 
 type flash struct {
@@ -319,9 +320,10 @@ type closing struct {
 	Answered, Correct int
 	Streak            int
 	// Misses are this round's wrong answers and reveals, for a quick look back.
-	Misses []engine.RoundMiss
-	More   int
-	Learn  *engine.Deck // a deck with something new to teach first
+	Misses  []engine.RoundMiss
+	More    int
+	Lessons []engine.RoundLesson // what this round taught
+	Learn   *engine.Deck         // a deck with something new to teach first
 }
 
 func (s *Server) render(w http.ResponseWriter, name string, data any) error {
@@ -379,7 +381,7 @@ func (s *Server) advanceStage(sid string, fl *flash) (*stageData, error) {
 
 func (s *Server) cardStage(sid string, shown *engine.Shown, fl *flash) *stageData {
 	st := &stageData{SessionID: sid, AttemptID: shown.Session.AttemptID, Topic: shown.Session.Topic, Position: shown.Position, Size: shown.Session.Size,
-		Dots: dots(shown.Session, shown.Position), Card: shown.View.Question(), Flash: fl}
+		Dots: dots(shown.Session, shown.Position), Card: shown.View.Question(), Flash: fl, Pool: shown.Pool}
 	if c, err := s.E.Cat.Card(s.E.DB, shown.View.CardID); err == nil && len(c.Concepts) > 0 {
 		sub := catalog.Subject(c.Concepts[0].ID)
 		st.Subject = sub
@@ -387,7 +389,7 @@ func (s *Server) cardStage(sid string, shown *engine.Shown, fl *flash) *stageDat
 			st.Subject = cn.Title
 		}
 		// "I know this" makes sense for cards you'd otherwise be taught.
-		st.CanKnow = shown.Pool == "new" && c.Exercise != "read" && c.Exercise != "fact"
+		st.CanKnow = shown.Pool == "learn" || shown.Pool == "new" && c.Exercise != "read" && c.Exercise != "fact"
 	}
 	return st
 }
@@ -410,6 +412,9 @@ func (s *Server) closingFor(sid string) (*stageData, error) {
 	if c.Learn != nil && c.Answered == 0 && (st.Reason == "empty" || st.Reason == "caught-up") {
 		c.Message = "Nothing to check yet. Meet a few first, and a later round will ask what stuck."
 	}
+	if c.Lessons, err = s.E.RoundLessons(sid); err != nil {
+		return nil, err
+	}
 	switch st.Reason {
 	case "empty":
 		c.Headline = "Nothing due right now"
@@ -420,6 +425,8 @@ func (s *Server) closingFor(sid string) (*stageData, error) {
 		c.Headline = "That's everything for now"
 	default:
 		switch {
+		case c.Answered == 0 && len(c.Lessons) > 0:
+			c.Headline = "Something new"
 		case c.Answered == 0:
 			c.Headline = "Round over"
 		case c.Correct == c.Answered:

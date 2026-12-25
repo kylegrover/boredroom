@@ -142,3 +142,41 @@ func (e *Engine) questionImage(l *exercise.Loaded, p *exercise.Presented) string
 	}
 	return ""
 }
+
+// RoundLesson is one item a round introduced, for the recap at the end.
+type RoundLesson struct{ Prompt, Answer, Image string }
+
+// RoundLessons lists what the round taught, in order, leaving out lessons
+// that were skipped or already known. It reads only.
+func (e *Engine) RoundLessons(sid string) ([]RoundLesson, error) {
+	rows, err := e.DB.Query(`SELECT p.card_id, p.data FROM event p
+		WHERE p.session_id=? AND p.verb=? AND json_extract(p.data,'$.pool')='learn'
+		AND EXISTS(SELECT 1 FROM event a WHERE a.ref_id=p.id AND a.verb=?) ORDER BY p.id`, sid, ledger.Presented, ledger.Answered)
+	if err != nil {
+		return nil, err
+	}
+	type lesson struct{ card, data string }
+	var found []lesson
+	for rows.Next() {
+		var l lesson
+		if err := rows.Scan(&l.card, &l.data); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		found = append(found, l)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var out []RoundLesson
+	for _, f := range found {
+		var d presentedData
+		l, err := exercise.Load(e.DB, e.Cat, f.card)
+		if err != nil || json.Unmarshal([]byte(f.data), &d) != nil {
+			continue // the card has since left the catalog
+		}
+		out = append(out, RoundLesson{d.Question.text(), catalog.First(catalog.Expand(l.T.Answer, l.Note.Fields)), e.questionImage(l, &d.Presented)})
+	}
+	return out, nil
+}

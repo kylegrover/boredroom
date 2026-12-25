@@ -189,6 +189,9 @@ func Load(x ledger.Execer, cat *catalog.Catalog, cardID string) (*Loaded, error)
 	return &Loaded{Card: c, Note: n, Kind: k, T: t}, nil
 }
 
+// Teach presents a card with its answer showing, to be read, not answered.
+func Teach(l *Loaded) *Presented { return &Presented{Exercise: "fact", Kind: l.Kind.Version} }
+
 func (l *Loaded) field(name string) string { return catalog.FieldString(l.Note.Fields[name]) }
 
 // Prepare decides the random parts of a presentation: which format, which
@@ -388,6 +391,12 @@ func Render(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented) (*Vi
 		v.Options = opts
 	case "reveal", "fact":
 		v.Answer = strings.Join(catalog.Alternatives(catalog.Expand(t.Answer, l.Note.Fields)), " / ")
+		if ex == "fact" && t.Exercise != "fact" { // a lesson: one answer, said once
+			v.Answer = catalog.First(catalog.Expand(t.Answer, l.Note.Fields))
+			if strings.EqualFold(strings.TrimSpace(v.Extra), strings.TrimSpace(v.Answer)) {
+				v.Extra = ""
+			}
+		}
 		if ex == "fact" && v.Answer == "" {
 			v.Answer = v.Prompt.Text
 		}

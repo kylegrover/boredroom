@@ -19,6 +19,11 @@ func TestLearnFirst(t *testing.T) {
 	b.Kinds[0].Templates["recall"] = tmpl
 	tmpl.Prompt, tmpl.Answer, tmpl.GameDeck = tmpl.Answer, tmpl.Prompt, "Meanings"
 	b.Kinds[0].Templates["reverse"] = tmpl
+	// Self-graded, so a round can't teach it: only Learn a batch does.
+	for name, x := range b.Kinds[0].Templates {
+		x.Exercise = "reveal"
+		b.Kinds[0].Templates[name] = x
+	}
 	if _, err := e.ApplyBatch("me", "agent:helper", b); err != nil {
 		t.Fatal(err)
 	}
