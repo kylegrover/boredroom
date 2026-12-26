@@ -88,7 +88,13 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () { wire(document); });
-  document.addEventListener("htmx:afterSwap", function (ev) { wire(ev.detail.elt.parentNode || document); });
+  document.addEventListener("htmx:afterSwap", function (ev) {
+    // htmx connects new forms only once the swap settles. Until then a quick
+    // Enter or tap would submit natively, reload the page and lose the answer.
+    var fresh = stage();
+    if (fresh) htmx.process(fresh);
+    wire(ev.detail.elt.parentNode || document);
+  });
 
   // The note form is a sibling of the answer form. Don't submit the answer
   // or swap the stage: a half-typed response or ordering must survive.
