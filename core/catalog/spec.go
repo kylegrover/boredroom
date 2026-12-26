@@ -21,7 +21,9 @@ var Exercises = map[string]bool{
 }
 
 // Grading modes. Every answer in the ledger was graded by one of these.
-var Gradings = map[string]bool{"choice": true, "exact": true, "fuzzy": true, "numeric": true, "self": true, "order": true, "none": true}
+// "form" is fuzzy without the typos: accents are forgiven, but a different
+// letter is a different word form (quiere for quiero).
+var Gradings = map[string]bool{"choice": true, "exact": true, "fuzzy": true, "form": true, "numeric": true, "self": true, "order": true, "none": true}
 
 // Schedules decide when a card comes back.
 var Schedules = map[string]bool{"srs": true, "once": true, "daily": true, "never": true}

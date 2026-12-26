@@ -614,6 +614,11 @@ Two commands check a pack without touching any instance:
   retired, and changed under the same ID. Learning history attaches to card IDs
   (`pack:key#template`), so a changed answer under an old ID deserves a look.
 
+A typed or cloze template forgives small typos unless it sets `grading`.
+Use `grading: form` when one letter changes the meaning, as in verb endings:
+accents are still forgiven, but other near misses are wrong. `exact` forgives
+only case and spacing, and `numeric` compares numbers within `tolerance`.
+
 Keep note keys stable: derive them from something that won't change, never
 from a position in a list. See
 [examples/packs/demo](examples/packs/demo) for every exercise type.

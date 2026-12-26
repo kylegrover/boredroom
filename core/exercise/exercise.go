@@ -553,6 +553,17 @@ func Grade(x ledger.Execer, cat *catalog.Catalog, l *Loaded, p *Presented, r Res
 			}
 			res.Correct = &ok
 			res.Grade = gradeFor(ok)
+		case "form":
+			m := FuzzyMatch(r.Value, catalog.Alternatives(expect))
+			ok := m == Exact || m == AccentsOnly
+			res.Correct = &ok
+			res.Grade = gradeFor(ok)
+			switch m {
+			case AccentsOnly:
+				res.Note = "Right, but watch the accents."
+			case Typo:
+				res.Note = "Close: check the ending and spelling."
+			}
 		default: // fuzzy
 			m := FuzzyMatch(r.Value, catalog.Alternatives(expect))
 			if m == Typo && ex == "typed" {
